@@ -29,7 +29,7 @@ go2rtc с модулями api, ws, streams, http, rtsp, webrtc, mp4, hls, mjpeg
 
 ## Патчи
 
-Копии файлов go2rtc (`xiaomi-cs2/conn.go`, `mp4/muxer.go`) сделаны с v1.9.14: скрипт откажется собирать с другой версией,
+Копии файлов go2rtc (`xiaomi-cs2/conn.go`, `mp4/muxer.go`, `core/writebuffer.go`) сделаны с v1.9.14: скрипт откажется собирать с другой версией,
 пока их не перенесут. Остальные правки — `sed` в `build.sh` с проверкой, что замена применилась.
 
 * **Транспорт Xiaomi CS2** — своя копия `GoMobile/xiaomi-cs2/conn.go`:
@@ -66,6 +66,12 @@ go2rtc с модулями api, ws, streams, http, rtsp, webrtc, mp4, hls, mjpeg
   камеры перед каждым подключением идёт в журнал (`xiaomi: keys for … from Mi Cloud in N ms`).
 * **Очередь кадров на каждого зрителя** — 256 вместо 64 (`pkg/core/track.go`): зритель, отставший на ~3 с, терял
   кадры и стоял до следующего ключевого.
+* **Закрытый `stream.mp4` больше не роняет приложение** — своя копия `GoMobile/core/writebuffer.go` с `Close` из
+  master go2rtc (PR 2339; в релизах до v1.9.15 его нет). В v1.9.14 `Close` только отпускал `WriteTo`: обработчик
+  `/api/stream.mp4` возвращался, net/http забирал его буфер ответа, а очереди кадров зрителя (до 256) ещё писали в него —
+  nil pointer в `bufio.(*Writer).Flush` и падение всего Mac-приложения. Запись закрывает свой `stream.mp4` на каждой
+  смене камеры, и 2026-11-24 частые переключения во время тренировки уронили приложение. Теперь буфер помечается
+  закрытым, и поздние записи получают ошибку (`writebuffer_test.go` воспроизводит гонку).
 * **Запись в реальном времени** — своя копия `GoMobile/mp4/muxer.go` для `/api/stream.mp4` держит каждый кадр до
   прихода следующего и даёт ему длительность до него, так что пауза источника (кадры, которые камера не отправила,
   переподключение) остаётся в файле стоп-кадром на своём месте. В оригинале любая пауза длиннее 1 с сжимается до
@@ -128,6 +134,7 @@ go2rtc с модулями api, ws, streams, http, rtsp, webrtc, mp4, hls, mjpeg
 ```bash
 cd GoMobile/build/go2rtc
 go test ./pkg/mp4 ./pkg/xiaomi/miss ./pkg/xiaomi/miss/cs2
+go test -race ./pkg/core -run TestNoWriteAfterTheHandlerReturned   # закрытый stream.mp4
 go test ./internal/api -run WaitingPaws   # защита API
 go test ./internal/xiaomi -run 'Motor|Miot'   # поворот и настройки камеры
 go test ./pkg/p2p                    # прямая связь: соединение, пинги, перезапуск по каналу, проба NAT
