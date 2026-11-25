@@ -132,6 +132,13 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
 .isec .status svg { margin-top: 2px; }
 .isec .big { margin-top: 12px; }
 
+.sub { margin: 18px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--t2); }
+/* the History button with recovery progress: Mac capsule icon, iPhone circle */
+.hbtnring { left: 1508px; top: 12px; width: 30px; height: 26px; background: #282828; display: grid; place-items: center; }
+.hbtnring .ring { width: 17px; height: 17px; background: conic-gradient(var(--mpink) var(--f, 42%), rgba(255,255,255,.22) 0);
+  -webkit-mask: radial-gradient(circle, transparent 5.6px, #000 5.8px); mask: radial-gradient(circle, transparent 5.6px, #000 5.8px); }
+.iosring { left: 308px; top: 60px; width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(var(--pink) 42%, rgba(255,255,255,.14) 0);
+  -webkit-mask: radial-gradient(circle, transparent 17.6px, #000 18px); mask: radial-gradient(circle, transparent 17.6px, #000 18px); }
 /* choice */
 .choose { background: rgba(255,184,204,.07); border: 1px solid rgba(255,184,204,.3); border-radius: 18px; padding: 16px 20px; max-width: 960px; margin-top: 30px; scroll-margin-top: 70px; }
 .choose h3 { margin: 0 0 10px; }
@@ -284,6 +291,57 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
         <li class="con">Ещё один всплывающий элемент (но только после сбоя).</li>
       </ul>
     </div>
+    <h4 class="sub">Пока восстанавливается</h4>
+    <div class="mocks">
+      <figure>
+        <div class="mac" style="height:300px">
+          <div class="hbtnring"><span class="ring" style="--f:42%"></span></div>
+        </div>
+        <figcaption><b>B5 · Mac, главное окно.</b> Вместо часов на кнопке «История» кольцо, которое заполняется по мере
+          восстановления. Наведёте курсор, и подсказка скажет «Восстанавливаем видео от 24&nbsp;нояб. · 42 %».</figcaption>
+      </figure>
+      <figure>
+        <div class="mach">
+          <div class="r1thumb"><div><span class="ring" style="--f:42%"></span></div></div>
+          <div class="r1date">Вт, 24 нояб., 10:37</div>
+          <div class="r1title">Запись без тренировки <span>· восстанавливаем 42 %</span></div>
+          <div class="prev"><div class="t">Восстанавливаем видео · 42 %</div><div class="pbar"><i></i></div><div class="s">ещё ≈ 1 мин</div></div>
+          <div class="idate">Вт, 24 нояб. · 10:37–11:25</div>
+          <div class="isec">
+            <div class="hd"><span>Видео</span><svg class="i" style="color:rgba(255,255,255,.45)"><use href="#chev"/></svg></div>
+            <div class="kv">
+              <span>Файл:</span><span>2026-11-24_10-37-trenirovka-na-vtornik.mp4</span>
+              <span>Длина:</span><span>≈ 48 мин</span>
+              <span>Части:</span><span>13</span>
+            </div>
+            <div class="btns"><span class="mbtn pink"><svg class="i"><use href="#folder"/></svg>В Finder</span><span class="mbtn pink off"><svg class="i"><use href="#photo"/></svg>В Фото</span><span class="mbtn pink off"><svg class="i"><use href="#share"/></svg></span></div>
+            <div class="status"><svg class="i"><use href="#parts"/></svg><span>Запись оборвалась при сбое, собираем её из частей.</span></div>
+          </div>
+        </div>
+        <figcaption><b>B6 · «История» на Mac.</b> Кольцо на миниатюре и «восстанавливаем 42 %» в строке, на кадре полоса
+          с процентами и оставшимся временем, как у видео, которое готовится сейчас. «В Фото» и «Отправить» ждут конца.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph" style="background-image:url(img/ios-idle.jpg)">
+          <div class="sbt">18:47</div>
+          <div class="iosring"></div>
+        </div>
+        <figcaption><b>B7 · iPhone, главный экран.</b> Вокруг кнопки «История» тонкое кольцо прогресса, пока видео
+          восстанавливается.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph" style="background-image:url(img/ios-history.jpg)">
+          <div class="sbt">18:47</div>
+          <div class="crow" style="top:294px">
+            <div class="l"><div class="d1">Вт, 24 нояб.<small>10:37</small></div><div class="d2">Запись без тренировки · восстанавливаем</div></div>
+            <div class="r"><span class="ring" style="--f:42%"></span>42 %</div>
+          </div>
+        </div>
+        <figcaption><b>B8 · «История» на iPhone.</b> Кольцо и проценты справа в строке. На экране записи, как у видео,
+          которое готовится, полоса и «ещё ≈ 1 мин».</figcaption>
+      </figure>
+    </div>
+    <h4 class="sub">Когда готово</h4>
     <div class="mocks">
       <figure>
         <div class="mac">
