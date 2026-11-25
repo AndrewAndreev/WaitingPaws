@@ -565,19 +565,33 @@ struct LinkPillAnchorKey: PreferenceKey {
     }
 }
 
+
 /// A short tooltip under the «Mac» pill: «Синхронизировано с …» after joining, «Видео сохранено на Mac»
 /// after a recording there. Fades after a few seconds, a tap closes it at once. Without the pill (not linked:
 /// «Запись продолжена», a Mac's training gone from the screen) it is a banner under the top bar. While the link is
 /// being restored, «Нет связи…» stays under the pill.
 struct LinkNoticeOverlay: ViewModifier {
     @Environment(AppModel.self) private var model
+    /// «История» on screen (in this view's space), for a notice that stands under it.
+    @State private var historyButton: CGRect?
 
     func body(content: Content) -> some View {
         content
+            .backgroundPreferenceValue(HistoryButtonAnchorKey.self) { anchor in
+                GeometryReader { proxy in
+                    let frame = anchor.map { proxy[$0] }
+                    Color.clear.onChange(of: frame, initial: true) { historyButton = frame }
+                }
+            }
             .overlayPreferenceValue(LinkPillAnchorKey.self) { anchor in
                 GeometryReader { proxy in
                     if let notice = model.linkNotice ?? reconnectingNotice {
-                        if let anchor {
+                        if notice.underHistory, let button = historyButton {
+                            // Right edge under the button's, but always on screen.
+                            let width = min(320, proxy.size.width - 24)
+                            let left = max(12, min(button.maxX + 6, proxy.size.width - 12) - width)
+                            bubble(notice, arrowX: button.midX - left, width: width, x: left, y: button.maxY + 6)
+                        } else if let anchor {
                             let pill = proxy[anchor]
                             // Right edge under the pill's, but always on screen.
                             let width = min(290, proxy.size.width - 24)
@@ -593,9 +607,9 @@ struct LinkNoticeOverlay: ViewModifier {
                 .animation(.smooth(duration: 0.3), value: model.syncClient.reconnecting)
             }
             .task(id: model.linkNotice?.id) {
-                guard model.linkNotice != nil else { return }
-                // A newer notice cancels this wait: it must not clear that one.
-                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                guard let notice = model.linkNotice else { return }
+                // A newer notice cancels this wait: it must not clear that one. One with a button stays longer.
+                do { try await Task.sleep(for: .seconds(notice.action == nil ? 4 : 12)) } catch { return }
                 model.linkNotice = nil
             }
     }
@@ -610,7 +624,13 @@ struct LinkNoticeOverlay: ViewModifier {
     }
 
     private func bubble(_ notice: LinkNotice, arrowX: CGFloat?, width: CGFloat, x: CGFloat, y: CGFloat) -> some View {
-        LinkNoticeBubble(notice: notice, arrowX: arrowX)
+        LinkNoticeBubble(notice: notice, arrowX: arrowX) { action in
+            model.linkNotice = nil
+            switch action {
+            case .openHistory(let route): model.historyRequest = route
+            case .shareFiles(let files): ActivitySheet.present(files)
+            }
+        }
             .frame(width: width)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .offset(x: x, y: y)
@@ -625,6 +645,8 @@ private struct LinkNoticeBubble: View {
     let notice: LinkNotice
     /// Where the arrow points, from the bubble's leading edge; nil: a banner without one.
     let arrowX: CGFloat?
+    /// Its button pressed.
+    var perform: (LinkNotice.Action) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -641,9 +663,23 @@ private struct LinkNoticeBubble: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(notice.title)
                         .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                    Text(notice.detail)
-                        .font(.system(.caption, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.65))
+                    if !notice.detail.isEmpty {
+                        Text(notice.detail)
+                            .font(.system(.caption, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.65))
+                    }
+                    if let action = notice.action {
+                        Button { perform(action) } label: {
+                            Text(verbatim: action.title)
+                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 7)
+                                .background(Theme.accent, in: Capsule())
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                        .padding(.top, 8)
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

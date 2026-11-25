@@ -170,6 +170,12 @@ struct HistoryView: View {
                 }
             }
         }
+        // A note's «Открыть» (a recording put back together after a crash): its screen.
+        .onChange(of: model.historyRequest, initial: true) {
+            guard let route = model.historyRequest else { return }
+            model.historyRequest = nil
+            path = [route]
+        }
         .onAppear {
             model.reloadHistory()
             #if DEBUG
@@ -846,6 +852,8 @@ private struct ClipRow: View {
     @State private var duration: TimeInterval?
 
     private var preparing: Bool { model.finalizingFileNames.contains(clip.id) }
+    /// Its parts a crash left unjoined are being put back into it (`AppModel.recoverLeftoverParts`).
+    private var recovering: Bool { model.videoPreparations[clip.id]?.recoveredParts != nil }
     /// Still raw and not being prepared (waiting its turn): its length from the file's times, never opened.
     private var unfinished: Bool { model.unfinishedFileNames.contains(clip.id) }
 
@@ -860,7 +868,8 @@ private struct ClipRow: View {
                         .monospacedDigit()
                 }
                 .lineLimit(1)
-                Text("Recording without training")
+                // While a crash's parts go back into it, what is happening (the ring and percent are beside it).
+                Text(recovering ? LocalizedStringKey("Recovering video") : LocalizedStringKey("Recording without training"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

@@ -452,9 +452,14 @@ final class AppModel {
     }()
 
     static var storeRoot: URL {
-        isUIPreview
-            ? FileManager.default.temporaryDirectory.appendingPathComponent("WaitingPawsPreview", isDirectory: true)
-            : SessionStore.defaultRoot
+        guard isUIPreview else { return SessionStore.defaultRoot }
+        #if DEBUG
+        // `--preview-root <name>`: a preview history of its own, tmp/<name> (a test that leaves files there).
+        if let index = CommandLine.arguments.firstIndex(of: "--preview-root"), index + 1 < CommandLine.arguments.count {
+            return FileManager.default.temporaryDirectory.appendingPathComponent(CommandLine.arguments[index + 1], isDirectory: true)
+        }
+        #endif
+        return FileManager.default.temporaryDirectory.appendingPathComponent("WaitingPawsPreview", isDirectory: true)
     }
 
     /// The app's own log (stdout/stderr, go2rtc): `Library/Caches/Logs`, not among the user's files and not
@@ -833,6 +838,7 @@ final class AppModel {
         if deleteFile, let url = currentRecordingURL {
             try? FileManager.default.removeItem(at: url)
             for part in parts { try? FileManager.default.removeItem(at: part) }
+            removeRecordingManifest(of: url)
             currentRecordingURL = nil
         } else if wasRecording, let url = currentRecordingURL {
             let needsJoin = filled.count > 1 || filled.first?.url != url
@@ -844,7 +850,10 @@ final class AppModel {
             #endif
             finishingFileNames.insert(name)
             recordingFinishTasks[name] = Task {
-                if needsJoin { await joinRecording(url, segments: filled, startedAt: startedAt) }
+                // The parts' list stays until they are in the video: a join cut short (the app closed meanwhile)
+                // is finished at the next launch (`recoverLeftoverParts`).
+                let joined = needsJoin ? await joinRecording(url, segments: filled, startedAt: startedAt) : true
+                if joined { removeRecordingManifest(of: url) }
                 if deletedWhileFinishing.contains(name) {
                     print("[rec] \(name) was deleted meanwhile")
                 } else if settings.saveToPhotos {
@@ -897,14 +906,45 @@ final class AppModel {
                 guard let self, let recorder, recorder === self.recorder,
                       let last = self.recordingSegments.indices.last else { return }
                 self.recordingSegments[last].mediaStartedAt = recorder.firstFragmentAt
+                self.saveRecordingManifest()
             }
         }
     }
 
+    /// `Recordings/.parts`: a recording's parts after its first one, until they are joined into it.
+    var partsDirectory: URL {
+        store.recordingsDirectory.appendingPathComponent(RecordingParts.directoryName, isDirectory: true)
+    }
+
     private func partURL(_ main: URL, number: Int) -> URL {
-        store.recordingsDirectory
-            .appendingPathComponent(".parts", isDirectory: true)
-            .appendingPathComponent("\(main.deletingPathExtension().lastPathComponent)-part\(number).mp4")
+        partsDirectory.appendingPathComponent(RecordingParts.partName(main: main.lastPathComponent, number: number))
+    }
+
+    /// The recording's parts with their times, next to them in `.parts` (`RecordingParts.Manifest`), from its second
+    /// part on: a crash leaves the parts unjoined, and the next launch puts each one back at its own time.
+    private func saveRecordingManifest() {
+        guard let main = currentRecordingURL, recordingSegments.count > 1 else { return }
+        let manifest = RecordingParts.Manifest(parts: recordingSegments.map {
+            RecordingParts.Manifest.Part(file: $0.url.lastPathComponent, startedAt: $0.startedAt,
+                                         mediaStartedAt: $0.mediaStartedAt)
+        })
+        writeRecordingManifest(manifest, of: main.lastPathComponent)
+    }
+
+    private func writeRecordingManifest(_ manifest: RecordingParts.Manifest, of main: String) {
+        try? FileManager.default.createDirectory(at: partsDirectory, withIntermediateDirectories: true)
+        try? manifest.encoded().write(to: partsDirectory.appendingPathComponent(RecordingParts.manifestName(main: main)),
+                                      options: .atomic)
+    }
+
+    private func loadRecordingManifest(of main: String) -> RecordingParts.Manifest? {
+        let url = partsDirectory.appendingPathComponent(RecordingParts.manifestName(main: main))
+        return (try? Data(contentsOf: url)).flatMap(RecordingParts.Manifest.decoded(from:))
+    }
+
+    private func removeRecordingManifest(of main: URL) {
+        try? FileManager.default.removeItem(at: partsDirectory.appendingPathComponent(
+            RecordingParts.manifestName(main: main.lastPathComponent)))
     }
 
     /// «То, что на экране, то и записывается»: the camera on screen changed (the switcher, here or on the linked
@@ -990,6 +1030,7 @@ final class AppModel {
         recordingResuming = false
         resumeTask?.cancel()
         resumeTask = nil
+        saveRecordingManifest()
         print("[rec] part \(recordingSegments.count) from \(incoming.stream) took over")
     }
 
@@ -1045,6 +1086,7 @@ final class AppModel {
             try recorder.start(url: client.mp4URL(stream: stream),
                                authorization: client.server.authorizationHeader, to: url)
             recordingSegments.append(RecordingSegment(url: url, startedAt: recorder.startedAt ?? Date()))
+            saveRecordingManifest()
             recordingStream = stream
             recordingResuming = false
             if number != lastRequestedPart { print("[rec] waiting for the camera to write part \(number)") }
@@ -1056,7 +1098,9 @@ final class AppModel {
     }
 
     /// Puts the parts of a recording the camera broke off back into its first file (see `RecordingFinalizer.join`).
-    private func joinRecording(_ url: URL, segments: [RecordingSegment], startedAt: Date) async {
+    /// False when the join failed (its parts stay where they are).
+    @discardableResult
+    private func joinRecording(_ url: URL, segments: [RecordingSegment], startedAt: Date) async -> Bool {
         let name = url.lastPathComponent
         finalizingFileNames.insert(name)
         videoPreparations[name] = VideoPreparation()
@@ -1068,8 +1112,10 @@ final class AppModel {
             let used = try await RecordingFinalizer.join(segments, startedAt: startedAt, into: url,
                                                          progress: preparationProgress(name))
             print("[rec] joined \(used) parts into \(name)")
+            return true
         } catch {
             print("[rec] joining \(name) failed: \(error.localizedDescription)")
+            return false
         }
     }
 
@@ -1085,6 +1131,9 @@ final class AppModel {
         let startedAt = Date()
         /// Left raw by an earlier run (closed, or stuck, before it was prepared), finished now in the background.
         var leftover = false
+        /// The parts a crash left unjoined, put back into their video now (`recoverLeftoverParts`): «Восстанавливаем
+        /// видео · 42 %». How many files make it, the first one included.
+        var recoveredParts: Int?
         /// Seconds left, once the pace is clear (5 s and 3 % in): linear from the pace so far.
         var remaining: TimeInterval?
     }
@@ -1136,6 +1185,8 @@ final class AppModel {
             // The camera and the windows first.
             try? await Task.sleep(for: .seconds(8))
             guard let self else { return }
+            // Parts a crash left unjoined go back into their videos first: that also prepares those videos.
+            await recoverLeftoverParts()
             let names = unfinishedFileNames
             guard !names.isEmpty else { return }
             let files = names.map { self.store.recordingsDirectory.appendingPathComponent($0) }
@@ -1157,6 +1208,155 @@ final class AppModel {
 
     private static func creationDate(_ url: URL) -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.creationDate] as? Date
+    }
+
+    private static func fileSize(_ url: URL) -> Int64 {
+        ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value ?? 0
+    }
+
+    // MARK: - Parts a crash left unjoined
+
+    /// How the last recovery of a recording's parts came out (`recoverLeftoverParts`): the note under «История».
+    struct PartsRecoveryNotice: Identifiable, Equatable {
+        let id = UUID()
+        /// The recording's main file.
+        let fileName: String
+        /// When it was recorded (its first part began).
+        let date: Date
+        let succeeded: Bool
+        /// The parts with video it could not take (they stay in `.parts`): «Показать в Finder», «Отправить части».
+        let leftParts: [URL]
+    }
+
+    var partsRecoveryNotice: PartsRecoveryNotice? {
+        didSet {
+            #if os(iOS)
+            if let notice = partsRecoveryNotice, notice.id != oldValue?.id {
+                linkNotice = LinkNotice(partsRecovery: notice, route: historyRoute(forRecording: notice.fileName))
+            }
+            #endif
+        }
+    }
+
+    /// A row the history should open at (a note's «Открыть»): taken by the history when it shows it.
+    var historyRequest: HistoryRoute?
+
+    /// A crash's parts being put back into their video right now: which recording and how far (the ring on
+    /// «История»), nil otherwise.
+    var partsRecovery: (fileName: String, fraction: Double)? {
+        videoPreparations.first { $0.value.recoveredParts != nil }.map { ($0.key, $0.value.fraction) }
+    }
+
+    /// A recording stops by joining its parts (in `Recordings/.parts`) into its first file; a crash, or a quit before
+    /// the join ended, leaves them there, and the video holds only its first part. At launch they are joined now, one
+    /// recording at a time, each part at its own time: from the parts' list next to them, or from their files' dates for
+    /// a recording made before there was one.
+    private func recoverLeftoverParts() async {
+        let files = Set((try? FileManager.default.contentsOfDirectory(atPath: partsDirectory.path)) ?? [])
+        guard files.contains(where: { $0.lowercased().hasSuffix(".mp4") }) else { return }
+        let recordings = (try? FileManager.default.contentsOfDirectory(atPath: store.recordingsDirectory.path)) ?? []
+        let failed = Set(recordings.filter { main in
+            files.contains(RecordingParts.manifestName(main: main)) && loadRecordingManifest(of: main)?.recoveryFailed == true
+        })
+        let active = Set([currentRecordingURL?.lastPathComponent].compactMap { $0 })
+        let leftovers = RecordingParts.leftovers(recordings: recordings, parts: Array(files), excluding: active, failed: failed)
+        guard !leftovers.isEmpty else { return }
+        print("[rec] \(leftovers.count) recording(s) with parts an earlier run didn't join: recovering them now")
+        for leftover in leftovers {
+            if isQuitting { break }
+            #if os(iOS)
+            let background = beginFinishingInBackground()
+            #endif
+            await recoverParts(leftover)
+            #if os(iOS)
+            endFinishingInBackground(background)
+            #endif
+        }
+    }
+
+    private func recoverParts(_ leftover: RecordingParts.Leftover) async {
+        let name = leftover.main
+        let main = store.recordingsDirectory.appendingPathComponent(name)
+        let urls = [main] + leftover.parts.map { partsDirectory.appendingPathComponent($0) }
+        let manifest = loadRecordingManifest(of: name)
+        var created: [String: Date] = [:], modified: [String: Date] = [:]
+        for url in urls {
+            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+            created[url.lastPathComponent] = attributes?[.creationDate] as? Date
+            modified[url.lastPathComponent] = attributes?[.modificationDate] as? Date
+        }
+        guard let placed = RecordingParts.placement(of: leftover, manifest: manifest, created: created,
+                                                    modified: modified) else { return }
+        let segments = zip(urls, placed).map { url, place in
+            RecordingSegment(url: url, startedAt: place.startedAt, bytes: Self.fileSize(url), mediaStartedAt: place.mediaStartedAt)
+        }
+
+        finalizingFileNames.insert(name)
+        videoPreparations[name] = VideoPreparation(leftover: true, recoveredParts: urls.count)
+        unfinishedFileNames.remove(name)
+        preparationErrors[name] = nil
+        let how = manifest != nil ? "by its parts' list"
+            : RecordingParts.isSequential(placed) ? "one after another: the files' dates don't hold" : "by the files' dates"
+        print("[rec] recovering \(name) from \(urls.count) parts (\(how))")
+        // As a finalize: opening it in the history waits for it, deleting it meanwhile deletes it after it
+        // (`removeLeftovers`), and quitting doesn't wait (a recovery cut short runs again at the next launch).
+        let work = Task { await recoverParts(leftover, urls: urls, segments: segments, placed: placed, manifest: manifest) }
+        finalizeTasks[name] = work
+        await work.value
+        finalizeTasks[name] = nil
+    }
+
+    private func recoverParts(_ leftover: RecordingParts.Leftover, urls: [URL], segments: [RecordingSegment],
+                              placed: [RecordingParts.Placed], manifest: RecordingParts.Manifest?) async {
+        let name = leftover.main
+        let main = urls[0]
+        var joined = false
+        do {
+            // Times from the files' dates may be off: a part never cuts more than a camera switch's overlap
+            // (up to a keyframe interval) from the one before it.
+            let used = try await RecordingFinalizer.join(segments, startedAt: segments[0].placedAt, into: main,
+                                                         longestCut: 10, progress: preparationProgress(name))
+            joined = true
+            print("[rec] recovered \(name): \(used) of \(urls.count) parts went into the video")
+        } catch {
+            print("[rec] recovering \(name) failed: \(error.localizedDescription)")
+        }
+        // The parts still here: one with only go2rtc's header (the camera's first keyframe never came) held nothing; one
+        // with video was left out, and stays for the owner.
+        var left: [URL] = []
+        for url in urls.dropFirst() where FileManager.default.fileExists(atPath: url.path) {
+            if await RecordingFinalizer.isEmptyPart(url) {
+                try? FileManager.default.removeItem(at: url)
+            } else {
+                left.append(url)
+            }
+        }
+        let succeeded = joined && left.isEmpty
+        if succeeded {
+            removeRecordingManifest(of: main)
+            RecoveredParts.set(urls.count, on: main)
+        } else {
+            // Not tried again at every launch: it would only fail again (the note shows the parts).
+            var marked = manifest ?? RecordingParts.Manifest(parts: placed.map {
+                RecordingParts.Manifest.Part(file: $0.file, startedAt: $0.startedAt, mediaStartedAt: $0.mediaStartedAt)
+            })
+            marked.recoveryFailed = true
+            writeRecordingManifest(marked, of: name)
+            print("[rec] \(left.count) part(s) of \(name) stay in .parts")
+        }
+        if RecordingFinalizer.isUnfinished(main) { unfinishedFileNames.insert(name) }
+        finalizingFileNames.remove(name)
+        videoPreparations[name] = nil
+        reloadClips()
+        guard !deletedWhileFinishing.contains(name) else { return }
+        partsRecoveryNotice = PartsRecoveryNotice(fileName: name, date: placed[0].startedAt, succeeded: succeeded, leftParts: left)
+        // Where a recording that stops normally goes too.
+        if succeeded, settings.saveToPhotos { await copyToPhotos(main) }
+    }
+
+    /// The training that recorded `fileName`, or the recording itself: where «Открыть» in the recovery's note leads.
+    func historyRoute(forRecording fileName: String) -> HistoryRoute {
+        history.first { $0.recordingFileName == fileName }.map { .session($0.id) } ?? .clip(fileName)
     }
 
     /// Which recordings are still raw (a few header bytes each), leaving out the one being written and those being
@@ -1615,14 +1815,11 @@ final class AppModel {
     }
 
     private func removeParts(of url: URL) {
-        let directory = store.recordingsDirectory.appendingPathComponent(".parts", isDirectory: true)
-        let prefix = url.deletingPathExtension().lastPathComponent + "-part"
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.pathExtension == "mp4" {
-            let stem = file.deletingPathExtension().lastPathComponent
-            guard stem.hasPrefix(prefix), Int(stem.dropFirst(prefix.count)) != nil else { continue }
+        let files = (try? FileManager.default.contentsOfDirectory(at: partsDirectory, includingPropertiesForKeys: nil)) ?? []
+        for file in files where RecordingParts.partNumber(file.lastPathComponent, main: url.lastPathComponent) != nil {
             try? FileManager.default.removeItem(at: file)
         }
+        removeRecordingManifest(of: url)
     }
 
     /// Removes every saved session with its log and video, and every standalone recording (nothing is touched in Photos).
@@ -2249,6 +2446,14 @@ extension AppModel {
     #endif
 }
 
+extension AppModel.PartsRecoveryNotice {
+    /// Only the outcome: «Видео от 24 нояб. восстановлено», «Не удалось восстановить видео от 24 нояб.».
+    var title: String {
+        let day = HistoryDate.dayMonth(date)
+        return succeeded ? String(localized: "Video from \(day) recovered") : String(localized: "Couldn’t recover the video from \(day)")
+    }
+}
+
 #if os(iOS)
 /// What the tooltip under the Mac link pill (or the banner at the top without one) says.
 extension AppModel {
@@ -2288,6 +2493,35 @@ struct LinkNotice: Equatable, Identifiable {
     var systemImage = "laptopcomputer.and.iphone"
     /// Drawn in the warning colour (the link is down).
     var isWarning = false
+    /// A button under the text; the notice then stays longer.
+    var action: Action?
+    /// Under «История» while that button is on screen (the video it is about is there), not under the «Mac» pill.
+    var underHistory = false
+
+    enum Action: Equatable {
+        /// «Открыть»: the history at this row.
+        case openHistory(HistoryRoute)
+        /// «Отправить части»: the share sheet with these files (`.parts` is hidden in Files).
+        case shareFiles([URL])
+
+        var title: String {
+            switch self {
+            case .openHistory: String(localized: "Open")
+            case .shareFiles: String(localized: "Send Parts")
+            }
+        }
+    }
+}
+
+extension LinkNotice {
+    /// What the recovery of a crash's parts came to (`AppModel.recoverLeftoverParts`): only the outcome.
+    init(partsRecovery notice: AppModel.PartsRecoveryNotice, route: HistoryRoute) {
+        self.init(title: notice.title, detail: "",
+                  systemImage: notice.succeeded ? "checkmark.circle" : "exclamationmark.triangle",
+                  isWarning: !notice.succeeded,
+                  action: notice.succeeded ? .openHistory(route) : .shareFiles(notice.leftParts),
+                  underHistory: true)
+    }
 }
 #endif
 

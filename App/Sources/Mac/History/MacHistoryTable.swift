@@ -40,9 +40,18 @@ struct MacHistoryTable: View {
                 .width(min: 170, ideal: 186)
 
                 TableColumn("Training", value: \.title) { row in
-                    Text(row.title)
-                        .foregroundStyle(row.isClip ? .secondary : .primary)
-                        .help(row.title)
+                    // «Запись без тренировки · восстанавливаем 42 %» while a crash's parts go back into it.
+                    if let name = row.video?.fileName, let recovery = model.videoPreparations[name],
+                       recovery.recoveredParts != nil {
+                        Text("\(Text(row.title)) \(Text("· recovering \(PreparationText.percent(recovery.fraction))").foregroundStyle(.secondary))")
+                            .foregroundStyle(row.isClip ? .secondary : .primary)
+                            .monospacedDigit()
+                            .help(PreparationText.recovering)
+                    } else {
+                        Text(row.title)
+                            .foregroundStyle(row.isClip ? .secondary : .primary)
+                            .help(row.title)
+                    }
                 }
                 .width(min: 130, ideal: 196)
 

@@ -277,6 +277,10 @@ struct SessionScreen: View {
         .sheet(isPresented: $showHistory) {
             HistoryView().environment(model).sheetFrame(width: 720, height: 640)
         }
+        // A note's «Открыть»: the history, at its row (`HistoryView` takes the request).
+        .onChange(of: model.historyRequest) {
+            if model.historyRequest != nil { showHistory = true }
+        }
         .sheet(isPresented: $showSettings) {
             SettingsView().environment(model).sheetFrame()
         }
@@ -672,6 +676,23 @@ struct SessionScreen: View {
                 .disabled(model.isReconnecting || model.isViewOnly)
             } else {
                 IconButton(systemImage: "clock.arrow.circlepath", label: String(localized: "History")) { showHistory = true }
+                    // A crash's parts going back into a video there: a ring around the button, filling up.
+                    .overlay {
+                        if let recovery = model.partsRecovery {
+                            ZStack {
+                                Circle().stroke(.white.opacity(0.14), lineWidth: 2.5)
+                                Circle()
+                                    .trim(from: 0, to: max(0.03, min(1, recovery.fraction)))
+                                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                                    .animation(.linear(duration: 0.4), value: recovery.fraction)
+                            }
+                            .padding(-2)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
+                    }
+                    .anchorPreference(key: HistoryButtonAnchorKey.self, value: .bounds) { $0 }
                     .accessibilityShowsLargeContentViewer {
                         Label("History", systemImage: "clock.arrow.circlepath")
                     }
@@ -1227,5 +1248,13 @@ private struct StatusBarFrost: View {
             .environment(\.colorScheme, .dark)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+}
+
+/// Where «История» is, for a notice about a video there (`LinkNotice.underHistory`).
+struct HistoryButtonAnchorKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }

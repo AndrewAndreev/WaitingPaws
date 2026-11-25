@@ -210,7 +210,9 @@ enum RecordingFinalizer {
     /// out stays where it is. `output` may be one of the parts, or an empty file; if it is a part with frames that
     /// failed, nothing is joined (it would be lost under the result). Returns how many parts went into the video.
     /// `progress`: each part's finalize fills its share of the first 85 %, by size; the joined export the rest.
-    static func join(_ segments: [RecordingSegment], startedAt: Date, into output: URL,
+    /// `longestCut`: times that may be off (a recovery by the files' dates) end a part at the next one's start only
+    /// if that cuts less than this from it; more means the times are wrong, and the next part simply follows it.
+    static func join(_ segments: [RecordingSegment], startedAt: Date, into output: URL, longestCut: TimeInterval? = nil,
                      progress: ProgressHandler? = nil) async throws -> Int {
         let reporter = ProgressReporter(progress)
         let totalBytes = Double(max(1, segments.reduce(Int64(0)) { $0 + max($1.bytes, 1) }))
@@ -263,7 +265,10 @@ enum RecordingFinalizer {
             var length = range.duration
             if index + 1 < parts.count {
                 let next = time(parts[index + 1].segment)
-                if next > at { length = min(length, next - at) }
+                if next > at {
+                    let cut = length - min(length, next - at)
+                    if longestCut.map({ cut.seconds <= $0 }) ?? true { length = length - cut }
+                }
             }
             if at > end(video) {
                 video.insertEmptyTimeRange(CMTimeRange(start: end(video), end: at))
@@ -301,6 +306,12 @@ enum RecordingFinalizer {
         }
         withExtendedLifetime(assets) {}
         return parts.count
+    }
+
+    /// A part go2rtc wrote only its header to (the camera's first keyframe never came): nothing in it to lose. False
+    /// for one with video, and for one that cannot be read.
+    static func isEmptyPart(_ url: URL) async -> Bool {
+        (try? await hasFrames(url)) == false
     }
 
     /// Whether the file has any video frames: `false` for a part that got only go2rtc's header (or no video track).
@@ -813,5 +824,24 @@ enum RecordingFinalizer {
             try? FileManager.default.removeItem(at: partial)
         }
         return url
+    }
+}
+
+/// How many parts a recording's video was put back together from after a crash (`AppModel.recoverLeftoverParts`), kept
+/// on the file itself (an extended attribute) for the history's «Части: 13, восстановлено после сбоя».
+enum RecoveredParts {
+    private static let attribute = "su.comrade.waitingpaws.recovered-parts"
+
+    static func count(of url: URL) -> Int? {
+        let size = getxattr(url.path, attribute, nil, 0, 0, 0)
+        guard size > 0, size < 32 else { return nil }
+        var bytes = [UInt8](repeating: 0, count: size)
+        guard getxattr(url.path, attribute, &bytes, size, 0, 0) == size else { return nil }
+        return Int(String(decoding: bytes, as: UTF8.self))
+    }
+
+    static func set(_ count: Int, on url: URL) {
+        let bytes = Array(String(count).utf8)
+        _ = setxattr(url.path, attribute, bytes, bytes.count, 0, 0)
     }
 }

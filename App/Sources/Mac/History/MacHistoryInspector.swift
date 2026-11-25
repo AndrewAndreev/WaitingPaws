@@ -170,6 +170,12 @@ struct MacHistoryInspector: View {
                 info(String(localized: "Length"), video.duration.map(DurationText.clock)
                      ?? video.estimate.map(PreparationText.estimate) ?? "—")
                 info(String(localized: "Size"), MacHistoryFormat.bytes(video.bytes))
+                // Put back together from the parts a crash left (being, or once).
+                if let parts = model.videoPreparations[video.fileName]?.recoveredParts {
+                    info(String(localized: "Parts"), "\(parts)")
+                } else if let parts = RecoveredParts.count(of: video.url) {
+                    info(String(localized: "Parts"), String(localized: "\(parts), recovered after a crash"))
+                }
                 if let record = row.record {
                     recordingRow(RecordingReport(record: record, model: model, hasVideo: true))
                 }
@@ -216,7 +222,11 @@ struct MacHistoryInspector: View {
     @ViewBuilder
     private func videoStatus(_ video: MacHistoryVideo) -> some View {
         let status = model.photosStatus(for: video.fileName)
-        if preparing {
+        if preparing, model.videoPreparations[video.fileName]?.recoveredParts != nil {
+            Label(PreparationText.recovering, systemImage: "film.stack")
+                .font(.callout).foregroundStyle(.secondary).padding(.top, 8)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if preparing {
             MacHistoryDelayed {
                 Label(model.videoPreparations[video.fileName]?.leftover == true
                       ? PreparationText.leftover : String(localized: "Preparing the video for sharing…"),
