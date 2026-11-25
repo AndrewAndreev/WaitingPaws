@@ -29,6 +29,33 @@ export interface RecordingClip {
 
 export type XiaomiQuality = 'auto' | '1' | '2' | '3'
 
+/// A recording whose parts a crash left unjoined in `Recordings/.parts`, being put back together now
+/// (`AppBackend.recoverLeftoverParts`): «Восстанавливаем видео · 42 %».
+export interface PartsRecovery {
+  fileName: string
+  /// When it was recorded (its first part began), epoch ms: «Восстанавливаем видео от 24 нояб. · 42 %».
+  date: number
+  /// 0…1.
+  fraction: number
+  /// How many files it is put back together from, the first one included.
+  parts: number
+  /// Seconds left, once the pace is clear; null before.
+  remaining: number | null
+}
+
+/// What the last recovery of a crash's parts came to: the note by «История», only the outcome — «Видео от 24 нояб.
+/// восстановлено» [Открыть] or «Не удалось восстановить видео от 24 нояб.» [Показать в проводнике] (lab
+/// `Design/parts-recovery-lab`, variant B).
+export interface PartsRecoveryNotice {
+  id: number
+  /// The recording's main file.
+  fileName: string
+  /// When it was recorded (its first part began), epoch ms.
+  date: number
+  /// False: a part with video could not be read (it stays in `.parts`), or the video could not be written.
+  succeeded: boolean
+}
+
 export interface PairingRequest {
   id: string
   deviceName: string
@@ -76,8 +103,12 @@ export interface AppState {
   lastClip: RecordingClip | null
   /// Bumped whenever history or clips change; the UI fetches them with `history.list`.
   historyRevision: number
-  /// Recordings being joined/finalized right now (file names).
+  /// Recordings being joined/finalized right now (file names), those being recovered too.
   finalizing: string[]
+  /// Recordings a crash left in parts, being put back together now.
+  recovering: PartsRecovery[]
+  /// The note about the last recovery, until it is dismissed (`state.dismissPartsRecovery`).
+  partsRecovery: PartsRecoveryNotice | null
   camera: {
     xiaomiQuality: XiaomiQuality | null
     xiaomiSource: string | null
@@ -105,6 +136,8 @@ export interface AppState {
 export interface HistoryList {
   records: TrainingRecordJSON[]
   clips: RecordingClip[]
+  /// Recordings put back together after a crash: file name → how many parts («Части: 13, восстановлено после сбоя»).
+  recoveredParts?: Record<string, number>
 }
 
 /// Methods the UI may call. Arguments and results are JSON.
@@ -144,6 +177,7 @@ export interface BackendMethods {
   'state.dismissLastRecord'(): void
   'state.dismissLastClip'(): void
   'state.dismissError'(): void
+  'state.dismissPartsRecovery'(id: number): void
   'camera.setQuality'(quality: XiaomiQuality): void
   'camera.reportVideoSize'(width: number, height: number): void
   'camera.reconnect'(): void
@@ -159,7 +193,8 @@ export interface BackendMethods {
   'sync.setEnabled'(enabled: boolean): void
   'sync.respond'(requestId: string, allow: boolean): void
   'sync.forget'(deviceId: string): void
-  'shell.showItem'(kind: 'recordings' | 'sessions' | 'logs' | 'documents' | 'recording' | 'log' | 'go2rtcConfig', name?: string): void
+  /** `parts`: the parts a recovery could not take (`name`: the recording), selected in `Recordings\.parts`. */
+  'shell.showItem'(kind: 'recordings' | 'sessions' | 'logs' | 'documents' | 'recording' | 'log' | 'go2rtcConfig' | 'parts', name?: string): void
   'shell.openExternal'(url: string): void
   'shell.openFile'(fileName: string): void
   /// Windows: «Разрешить взаимодействие с приложением через брандмауэр».

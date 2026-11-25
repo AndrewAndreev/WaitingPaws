@@ -160,11 +160,24 @@ export function SubMenu({ icon, label, children }: { icon?: ReactNode; label: Re
 
 export const Popover = RPopover.Root
 export const PopoverTrigger = RPopover.Trigger
+/// What a popover opened by the app (not by a click) points at: the note by «История».
+export const PopoverAnchor = RPopover.Anchor
 
-export function PopoverContent({ children, align = 'end', side = 'bottom', width, className, label }: { children: ReactNode; align?: 'start' | 'center' | 'end'; side?: 'top' | 'bottom' | 'left' | 'right'; width?: number; className?: string; label?: string }) {
+/// `takesFocus`: false for a popover that opens by itself (a note), which must not take the keyboard from what the
+/// user is doing.
+export function PopoverContent({ children, align = 'end', side = 'bottom', width, className, label, takesFocus = true }: { children: ReactNode; align?: 'start' | 'center' | 'end'; side?: 'top' | 'bottom' | 'left' | 'right'; width?: number; className?: string; label?: string; takesFocus?: boolean }) {
   return (
     <RPopover.Portal>
-      <RPopover.Content className={'popover' + (className ? ' ' + className : '')} align={align} side={side} sideOffset={6} collisionPadding={8} style={width ? { width } : undefined} aria-label={label}>
+      <RPopover.Content
+        className={'popover' + (className ? ' ' + className : '')}
+        align={align}
+        side={side}
+        sideOffset={6}
+        collisionPadding={8}
+        style={width ? { width } : undefined}
+        aria-label={label}
+        onOpenAutoFocus={takesFocus ? undefined : (event) => event.preventDefault()}
+      >
         {children}
       </RPopover.Content>
     </RPopover.Portal>
@@ -313,6 +326,23 @@ export function Checkbox({ checked, onChange, children, disabled }: { checked: b
 
 export function Spinner({ large }: { large?: boolean }) {
   return <span className={'spinner' + (large ? ' spinner--lg' : '')} aria-label={t('Loading')} />
+}
+
+/// The part of a work done, as a ring on a faint track in the text colour (the Mac's `PreparationRing`): a thumbnail
+/// tile, the «История» button. Never quite empty, so it reads as started.
+export function ProgressRing({ fraction, size = 16, label }: { fraction: number; size?: number; label?: string }) {
+  const value = Math.max(0.03, Math.min(1, fraction))
+  return (
+    <span
+      className="pring"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(fraction * 100)}
+      style={{ width: size, height: size, ['--pring' as string]: `${value * 100}%` }}
+    />
+  )
 }
 
 export function InfoBar({ kind = 'info', icon, title, children, action }: { kind?: 'info' | 'warning' | 'danger' | 'neutral'; icon?: ReactNode; title?: ReactNode; children?: ReactNode; action?: ReactNode }) {

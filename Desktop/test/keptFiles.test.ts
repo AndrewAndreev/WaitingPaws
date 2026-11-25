@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { removeKeptFiles, removeRecordingParts, restoreKeptFiles } from '../src/main/files'
+import { mayHoldMedia, removeKeptFiles, removeRecordingParts, restoreKeptFiles } from '../src/main/files'
 
 function box(type: string, body: number, size = 8 + body): Buffer {
   const data = Buffer.alloc(8 + body)
@@ -77,10 +77,27 @@ describe('kept finished recordings', () => {
 
   it('removes the parts of a deleted recording only', () => {
     mkdirSync(path('.parts'))
-    for (const name of ['g-part2.mp4', 'g-part3.mp4', 'g-2-part2.mp4', 'g-party.mp4']) writeFileSync(path(join('.parts', name)), 'part')
+    for (const name of ['g-part2.mp4', 'g-part3.mp4', 'g-2-part2.mp4', 'g-party.mp4', 'g.json', 'g-2.json']) writeFileSync(path(join('.parts', name)), 'part')
     removeRecordingParts(directory, 'g.mp4')
-    expect(readdirSync(path('.parts')).sort()).toEqual(['g-2-part2.mp4', 'g-party.mp4'])
+    // Its parts' list (`g.json`) goes with them.
+    expect(readdirSync(path('.parts')).sort()).toEqual(['g-2-part2.mp4', 'g-2.json', 'g-party.mp4'])
     // No `.parts` at all: nothing to do.
     removeRecordingParts(join(directory, 'missing'), 'g.mp4')
+  })
+
+  /// A recovery drops a part with nothing in it (go2rtc's header before the camera's first keyframe) and must keep any
+  /// other: one with fragments, a regular MP4, a damaged one.
+  it('tells go2rtc’s bare header from a part that may hold media', () => {
+    const write = (name: string, data: Buffer | string) => (writeFileSync(path(name), data), path(name))
+    expect(mayHoldMedia(write('header.mp4', Buffer.concat([box('ftyp', 16), box('moov', 600)])))).toBe(false)
+    expect(mayHoldMedia(write('fragments.mp4', Buffer.concat([box('ftyp', 16), box('moov', 600), box('moof', 40), box('mdat', 400)])))).toBe(true)
+    expect(mayHoldMedia(write('regular.mp4', finished(100)))).toBe(true)
+    // A fragment cut short by the crash still counts.
+    expect(mayHoldMedia(write('cut.mp4', Buffer.concat([box('ftyp', 16), box('moov', 600), box('moof', 40, 4000)])))).toBe(true)
+    // Damaged: garbage after the header, a box running to the end, a few stray bytes.
+    expect(mayHoldMedia(write('garbage.mp4', Buffer.concat([box('ftyp', 16), Buffer.from([0, 0, 0x10, 0, 0xff, 0x01, 0x02, 0x03, 9, 9, 9, 9])])))).toBe(true)
+    expect(mayHoldMedia(write('open.mp4', Buffer.concat([box('ftyp', 16), box('free', 20, 0)])))).toBe(true)
+    expect(mayHoldMedia(write('short.mp4', 'video'))).toBe(true)
+    expect(mayHoldMedia(path('missing.mp4'))).toBe(false)
   })
 })

@@ -1,5 +1,6 @@
 import { closeSync, existsSync, fstatSync, openSync, readdirSync, readSync, renameSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
+import { RecordingParts } from '@core/recordingParts'
 import { write as log } from './log'
 
 /// Moves `source` over `target` in one step: Windows replaces an existing file too, so there is never a moment
@@ -65,17 +66,59 @@ export function removeKeptFiles(directory: string, fileName: string): void {
   for (const path of keptFiles(directory).get(fileName) ?? []) removeQuietly(path)
 }
 
-/// A deleted recording's parts in `.parts` (`<name>-part<N>.mp4`: one left out of a join, or a join cut short).
-export function removeRecordingParts(directory: string, fileName: string): void {
-  const prefix = `${fileName.replace(/\.mp4$/i, '')}-part`
+/// A recording's parts in `.parts` (`<name>-part<N>.mp4`: one left out of a join, or a join cut short), in order.
+export function recordingParts(directory: string, fileName: string): string[] {
   let names: string[]
   try {
-    names = readdirSync(join(directory, '.parts'))
+    names = readdirSync(join(directory, RecordingParts.directoryName))
   } catch {
-    return
+    return []
   }
-  for (const name of names) {
-    if (name.startsWith(prefix) && /^\d+\.mp4$/i.test(name.slice(prefix.length))) removeQuietly(join(directory, '.parts', name))
+  return names
+    .flatMap((name) => {
+      const number = RecordingParts.partNumber(name, fileName)
+      return number === null ? [] : [{ path: join(directory, RecordingParts.directoryName, name), number }]
+    })
+    .sort((a, b) => a.number - b.number)
+    .map((part) => part.path)
+}
+
+/// A deleted recording's parts in `.parts`, and their list (`<name>.json`, see `RecordingParts.manifestName`).
+export function removeRecordingParts(directory: string, fileName: string): void {
+  for (const path of recordingParts(directory, fileName)) removeQuietly(path)
+  removeQuietly(join(directory, RecordingParts.directoryName, RecordingParts.manifestName(fileName)))
+}
+
+/// Whether `path` may hold media: one of its top-level boxes is a `moof` or an `mdat` with data, or its boxes can't be
+/// walked (a damaged file: it may). False only for a file of boxes without media, as go2rtc's header (`ftyp` + `moov`)
+/// before the camera's first keyframe; and for no file at all.
+export function mayHoldMedia(path: string): boolean {
+  let fd: number
+  try {
+    fd = openSync(path, 'r')
+  } catch {
+    return false
+  }
+  try {
+    const size = fstatSync(fd).size
+    const header = Buffer.alloc(16)
+    let position = 0
+    while (position < size) {
+      const read = readSync(fd, header, 0, 16, position)
+      if (read < 8) return true
+      let length = header.readUInt32BE(0)
+      if (length === 1) length = read < 16 ? 0 : Number(header.readBigUInt64BE(8))
+      const type = header.toString('latin1', 4, 8)
+      if (type === 'moof' || (type === 'mdat' && length !== 8)) return true
+      // 0 is "up to the end of the file"; less than a header can't be a box.
+      if (length < 8 || !/^[\x20-\x7e]{4}$/.test(type)) return true
+      position += length
+    }
+    return false
+  } catch {
+    return true
+  } finally {
+    closeSync(fd)
   }
 }
 

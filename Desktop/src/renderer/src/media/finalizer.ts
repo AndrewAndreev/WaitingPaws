@@ -61,14 +61,17 @@ function source(io: MediaIO, path: string): CustomSource {
 /// Writes `parts` into `outputPath` as one regular MP4 with AAC sound and returns the paths of the parts it used. A
 /// part without video frames (only go2rtc's header) is left out, and so is one that can't be read — unless it is
 /// `replacing`, the file the result is to replace: its video must not be lost to the others, so then nothing is
-/// written. Throws when nothing could be read. As the Mac's `RecordingFinalizer.join`.
+/// written. Throws when nothing could be read. As the Mac's `RecordingFinalizer.join`. `progress` gets the part of
+/// the work done (0…1): each part fills its share by size, half for copying its video, half for its sound.
 export async function writeRecording(
   io: MediaIO,
   parts: RecordingPart[],
   outputPath: string,
   replacing: string | null = null,
+  progress: ((fraction: number) => void) | null = null,
 ): Promise<{ duration: number; used: string[] }> {
-  const inputs: { input: Input; video: InputVideoTrack; audio: InputAudioTrack | null; offset: number; path: string }[] = []
+  const inputs: { input: Input; video: InputVideoTrack; audio: InputAudioTrack | null; offset: number; path: string; size: number }[] = []
+  const reporter = new ProgressReporter(progress)
   try {
     for (const part of parts) {
       const input = new Input({ source: source(io, part.path), formats: ALL_FORMATS })
@@ -80,7 +83,7 @@ export async function writeRecording(
           continue
         }
         const audio = (await input.getAudioTracks())[0] ?? null
-        inputs.push({ input, video, audio, offset: part.offset, path: part.path })
+        inputs.push({ input, video, audio, offset: part.offset, path: part.path, size: Math.max(1, await io.size(part.path)) })
       } catch (error) {
         input.dispose()
         if (part.path === replacing) throw error
@@ -110,9 +113,14 @@ export async function writeRecording(
       // video in it) the wait from the start stays empty. The first part is the file the result replaces: the backend
       // passes only parts that got bytes, so `parts[0]` may be a later one. As the Mac's `RecordingFinalizer.join`.
       const start = inputs[0].path === (replacing ?? parts[0].path) ? inputs[0].offset : 0
+      const totalBytes = inputs.reduce((sum, item) => sum + item.size, 0)
+      let doneBytes = 0
       let end = 0
       let previousVideoEnd = 0
       for (const [index, item] of inputs.entries()) {
+        const share = item.size / totalBytes
+        const base = doneBytes / totalBytes
+        doneBytes += item.size
         // Video: packets copied as they are, moved to the part's place on the recording's timeline.
         const sink = new EncodedPacketSink(item.video)
         const firstPacket = await sink.getFirstPacket()
@@ -123,26 +131,34 @@ export async function writeRecording(
         const shift = Math.max(item.offset - start, previousVideoEnd) - origin
         let firstOfPart = true
         let lastEnd = previousVideoEnd
+        let videoBytes = 0
         for await (const packet of sink.packets()) {
           const timestamp = packet.timestamp + shift
           const moved = new EncodedPacket(packet.data, packet.type, timestamp, packet.duration)
           await videoSource.add(moved, firstOfPart && config ? { decoderConfig: config } : undefined)
           firstOfPart = false
           lastEnd = Math.max(lastEnd, timestamp + packet.duration)
+          // The video is nearly all of the file: its bytes so far are how far this part's copy is.
+          videoBytes += packet.data.byteLength
+          reporter.report(base + share * 0.5 * Math.min(1, videoBytes / item.size))
         }
+        const partStart = Math.max(item.offset - start, previousVideoEnd)
         previousVideoEnd = lastEnd
         end = Math.max(end, lastEnd)
 
         // Sound: decoded, put at the same place (silence before it and in its pauses), encoded as AAC.
         if (item.audio && (await item.audio.canDecode())) {
           const audioSink = new AudioSampleSink(item.audio)
+          const length = Math.max(0.001, lastEnd - partStart)
           for await (const sample of audioSink.samples()) {
             await audio.place(sample, sample.timestamp + shift)
+            reporter.report(base + share * (0.5 + 0.5 * Math.min(1, Math.max(0, sample.timestamp + shift - partStart) / length)))
             sample.close()
           }
         } else if (item.audio) {
           io.log(`[rec] part ${index + 1}: sound ${item.audio.codec} can't be decoded here, silence instead`)
         }
+        reporter.report(base + share)
       }
       // Silence up to the end of the video: a track without sound, or sound that ended early.
       await audio.silenceUntil(end)
@@ -158,6 +174,36 @@ export async function writeRecording(
     }
   } finally {
     for (const item of inputs) item.input.dispose()
+  }
+}
+
+/// Whether the file's video track has any frames: false for a part that got only go2rtc's header (the camera's first
+/// keyframe never came). Throws when the file cannot be read, and when it has no video track at all: mediabunny reads a
+/// damaged file (its header without the movie box) as one without tracks, and such a part must not pass for an empty
+/// one. As the Mac's `hasFrames`.
+export async function hasFrames(io: MediaIO, path: string): Promise<boolean> {
+  const input = new Input({ source: source(io, path), formats: ALL_FORMATS })
+  try {
+    const video = await input.getPrimaryVideoTrack()
+    if (!video) throw new Error('no video track')
+    return !!(await new EncodedPacketSink(video).getFirstPacket())
+  } finally {
+    input.dispose()
+  }
+}
+
+/// Passes the part of the work done on, never backwards, in steps of at least half a percent (each one is a message
+/// to the main process and a new state for the windows).
+class ProgressReporter {
+  private last = 0
+
+  constructor(private readonly handler: ((fraction: number) => void) | null) {}
+
+  report(fraction: number): void {
+    const value = Math.min(1, Math.max(0, fraction))
+    if (!this.handler || value <= this.last || (value < 1 && value < this.last + 0.005)) return
+    this.last = value
+    this.handler(value)
   }
 }
 

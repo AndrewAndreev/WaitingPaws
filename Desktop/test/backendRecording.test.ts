@@ -7,7 +7,7 @@ import { createServer, type Server, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PlannedExit, TrainingPlan, setCoreLanguage } from '@core/index'
+import { PlannedExit, RecordingParts, TrainingPlan, setCoreLanguage } from '@core/index'
 import type { AppBackend as Backend } from '../src/main/backend'
 import type { MediaFinalizer, RecordingPart } from '../src/main/finalizer'
 
@@ -228,6 +228,33 @@ describe('AppBackend recording', () => {
     expect(parts[1].offset - parts[0].offset).toBeGreaterThan(2)
     // The finalizer left the second part out: it stays in `.parts`.
     expect(existsSync(parts[1].path)).toBe(true)
+  })
+
+  it('keeps the parts’ list next to them from the second part on, until they are joined', async () => {
+    camera.keyframeDelay = 100
+    await backend.startRecording()
+    await until(recordingNow)
+    const main = backend.recorder.filePath!
+    const list = join(recordings, '.parts', RecordingParts.manifestName(basename(main)))
+    await until(() => backend.recorder.firstFragmentAt !== null)
+    // One part: nothing to list.
+    expect(existsSync(list)).toBe(false)
+    camera.dropOut()
+    await until(() => backend.recorder.isRecording && backend.recorder.filePath !== main, 5000)
+    const second = backend.recorder.filePath!
+    expect(RecordingParts.decodeManifest(readFileSync(list, 'utf8'))?.parts.map((part) => [part.file, part.mediaStartedAt === null])).toEqual([
+      [basename(main), false],
+      [basename(second), true],
+    ])
+    // Its first frame came: the list says when (a crash now leaves the parts placed exactly).
+    await until(() => backend.recorder.firstFragmentAt !== null)
+    const listed = RecordingParts.decodeManifest(readFileSync(list, 'utf8'))!
+    expect(listed.parts[1].mediaStartedAt).toBeCloseTo(backend.recorder.firstFragmentAt!, 0)
+    expect(listed.parts[1].startedAt).toBeCloseTo(backend.recorder.startedAt!, 0)
+    expect(listed.recoveryFailed).toBeNull()
+    await backend.stopRecording(false)
+    await until(() => writes.length === 1)
+    await until(() => !existsSync(list))
   })
 
   it('finalizing a recording from the history waits for its join instead of writing it alongside', async () => {

@@ -482,6 +482,9 @@
   color: var(--text-tertiary);
   overflow: hidden;
 }
+.hthumb .pring {
+  color: var(--text-primary);
+}
 .hthumb svg {
   width: 14px;
   height: 14px;
@@ -582,6 +585,23 @@
   font-size: var(--text-small);
   pointer-events: none;
   animation: fade-in var(--duration-normal) var(--ease);
+}
+/* «Восстанавливаем видео · 42 %», the bar and «ещё ≈ 1 мин»: white on the player's black (the Mac's poster). */
+.hplayer__status--progress {
+  gap: 7px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.hplayer__status--progress .progressbar {
+  width: 160px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.hplayer__status--progress .progressbar__value {
+  background: rgba(255, 255, 255, 0.85);
+}
+.hplayer__remaining {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: var(--text-caption);
 }
 .hnovideo {
   display: flex;
