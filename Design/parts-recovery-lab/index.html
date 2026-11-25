@@ -268,16 +268,19 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
 
   <!-- ───────────────────────── B ───────────────────────── -->
   <section class="variant rec" id="B">
-    <div class="vhead"><span class="vid">B</span><h3>Тихо, плюс одна заметка, когда готово</h3><span class="tag rec">рекомендую</span></div>
+    <div class="vhead"><span class="vid">B</span><h3>Тихо, плюс одна заметка, когда готово</h3><span class="tag rec">выбран</span></div>
     <div class="why">
       <div>
-        <p>Всё как в A, но когда сборка закончилась, под кнопкой «История» один раз появляется заметка «Видео от 24 нояб.
-          восстановлено · Целиком, 48 мин» с кнопкой «Открыть»: она открывает эту запись в «Истории». Заметка исчезает сама, как «Синхронизировано с …» на iPhone.</p>
-        <p>Если какую-то часть прочитать не удалось, заметка жёлтая и говорит, сколько не хватает, а вторая кнопка показывает эту часть в Finder.</p>
+        <p>Всё как в A, а когда сборка закончилась, под кнопкой «История» один раз появляется заметка. Исходов два:
+          <b>«Видео от 24 нояб. восстановлено»</b> с кнопкой «Открыть» или <b>«Не удалось восстановить видео от 24 нояб.»</b>
+          с кнопкой, которая показывает папку частей. Заметка исчезает сама, как «Синхронизировано с …» на iPhone.</p>
+        <p>«Не удалось» значит, что хотя бы одна часть с видео не прочиталась или видео не записалось. То, что прочиталось,
+          всё равно попадает в видео, а остальные части остаются в <code>.parts</code>, и кнопка открывает их в Finder.
+          Пустые части (камера не успела прислать ни кадра) за неудачу не считаются: в них нечего терять.</p>
       </div>
       <ul>
         <li class="pro">Узнаёте, что видео было неполным и уже исправлено, даже не открывая «Историю».</li>
-        <li class="pro">Если собралось не всё, это сразу видно, а не только в инспекторе.</li>
+        <li class="pro">Если что-то пошло не так, это сразу видно, и части под рукой.</li>
         <li class="con">Ещё один всплывающий элемент (но только после сбоя).</li>
       </ul>
     </div>
@@ -286,38 +289,47 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
         <div class="mac">
           <div class="mbub" style="top:54px; right:10px; --arrow:44px">
             <div class="ic"><svg class="i"><use href="#check"/></svg></div>
-            <div><b>Видео от 24 нояб. восстановлено</b>
-              <p>Целиком, 48 мин.</p>
+            <div><b>Видео от 24&nbsp;нояб. восстановлено</b>
               <div class="btns"><span class="mbtn pri">Открыть</span><span class="mbtn">Понятно</span></div></div>
           </div>
         </div>
-        <figcaption><b>B1 · Mac, сборка закончилась.</b> Заметка висит под кнопкой «История», потому что видео там.
+        <figcaption><b>B1 · Mac, всё собралось.</b> Заметка висит под кнопкой «История», потому что видео там.
           «Открыть» открывает «Историю» с этой записью.</figcaption>
       </figure>
       <figure>
         <div class="mac">
           <div class="mbub" style="top:54px; right:10px; --arrow:44px">
             <div class="ic y"><svg class="i"><use href="#warn"/></svg></div>
-            <div><b>Видео от 24 нояб. восстановлено не целиком</b>
-              <p>Не хватает 40 с (11:22).</p>
-              <div class="btns"><span class="mbtn pri">Открыть</span><span class="mbtn">Показать в Finder</span></div></div>
+            <div><b>Не удалось восстановить видео от 24&nbsp;нояб.</b>
+              <div class="btns"><span class="mbtn pri">Показать в Finder</span><span class="mbtn">Понятно</span></div></div>
           </div>
         </div>
-        <figcaption><b>B2 · Mac, если одна часть повреждена.</b> Та же заметка жёлтым. «Показать в Finder» открывает
-          нечитаемую часть.</figcaption>
+        <figcaption><b>B2 · Mac, что-то не собралось.</b> Та же заметка жёлтым. «Показать в Finder» открывает
+          <code>Recordings/.parts</code> с выделенными оставшимися частями.</figcaption>
       </figure>
       <figure>
         <div class="ph" style="background-image:url(img/ios-idle.jpg)">
           <div class="sbt">18:47</div>
           <div class="notice" style="top:108px; left:auto; right:12px; --arrow:calc(100% - 46px)">
             <div class="ic"><svg class="i"><use href="#check"/></svg></div>
-            <div><b>Видео от 24 нояб. восстановлено</b>
-              <p>Целиком, 48 мин.</p>
+            <div><b>Видео от 24&nbsp;нояб. восстановлено</b>
               <div class="btns"><span class="cap p">Открыть</span></div></div>
           </div>
         </div>
-        <figcaption><b>B3 · iPhone без Mac.</b> Та же заметка под кнопкой «История». Если iPhone связан с Mac, видео на Mac,
-          и заметка будет там (B1).</figcaption>
+        <figcaption><b>B3 · iPhone без Mac, всё собралось.</b> Та же заметка под кнопкой «История». Если iPhone связан с Mac,
+          видео на Mac, и заметка будет там (B1).</figcaption>
+      </figure>
+      <figure>
+        <div class="ph" style="background-image:url(img/ios-idle.jpg)">
+          <div class="sbt">18:47</div>
+          <div class="notice" style="top:108px; left:auto; right:12px; --arrow:calc(100% - 46px)">
+            <div class="ic y"><svg class="i"><use href="#warn"/></svg></div>
+            <div><b>Не удалось восстановить видео от 24&nbsp;нояб.</b>
+              <div class="btns"><span class="cap p">Отправить части</span></div></div>
+          </div>
+        </div>
+        <figcaption><b>B4 · iPhone без Mac, что-то не собралось.</b> В «Файлах» папка <code>.parts</code> скрыта (имя с точки),
+          поэтому вместо неё кнопка «Отправить части»: обычное меню «Поделиться» с этими файлами (AirDrop на Mac, Telegram).</figcaption>
       </figure>
     </div>
   </section>
@@ -373,7 +385,7 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
     <h3>Выбрать</h3>
     <div class="q">Вариант</div>
     <label><input type="radio" name="variant" value="A"> A · тихо</label>
-    <label><input type="radio" name="variant" value="B" checked> B · тихо + заметка</label>
+    <label><input type="radio" name="variant" value="B" checked> B · тихо + заметка (выбран)</label>
     <label><input type="radio" name="variant" value="C"> C · по кнопке</label>
     <div class="q">Если включено «Сохранять в Фото»: класть туда собранное видео (как после обычного «Стоп»)</div>
     <label><input type="radio" name="photos" value="yes" checked> да</label>
