@@ -43,16 +43,6 @@
         }
       }
     },
-    "· recovering %@" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· восстанавливаем %@"
-          }
-        }
-      }
-    },
     "“%@” Is Nearby" : {
       "localizations" : {
         "ru" : {
@@ -7295,16 +7285,6 @@
         }
       }
     },
-    "Recording without training · recovering" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Запись без тренировки · восстанавливаем"
-          }
-        }
-      }
-    },
     "recording|in progress" : {
       "localizations" : {
         "en" : {
@@ -7327,6 +7307,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Записи — в этом же качестве"
+          }
+        }
+      }
+    },
+    "Recovering video" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстанавливаем видео"
           }
         }
       }

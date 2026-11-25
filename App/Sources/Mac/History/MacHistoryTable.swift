@@ -40,11 +40,11 @@ struct MacHistoryTable: View {
                 .width(min: 170, ideal: 186)
 
                 TableColumn("Training", value: \.title) { row in
-                    // «Запись без тренировки · восстанавливаем 42 %» while a crash's parts go back into it.
+                    // «Восстанавливаем видео · 42 %» while a crash's parts go back into it (as the iPhone's row).
                     if let name = row.video?.fileName, let recovery = model.videoPreparations[name],
                        recovery.recoveredParts != nil {
-                        Text("\(Text(row.title)) \(Text("· recovering \(PreparationText.percent(recovery.fraction))").foregroundStyle(.secondary))")
-                            .foregroundStyle(row.isClip ? .secondary : .primary)
+                        Text(verbatim: PreparationText.title(recovery))
+                            .foregroundStyle(.secondary)
                             .monospacedDigit()
                             .help(PreparationText.recovering)
                     } else {

@@ -170,10 +170,8 @@ struct MacHistoryInspector: View {
                 info(String(localized: "Length"), video.duration.map(DurationText.clock)
                      ?? video.estimate.map(PreparationText.estimate) ?? "—")
                 info(String(localized: "Size"), MacHistoryFormat.bytes(video.bytes))
-                // Put back together from the parts a crash left (being, or once).
-                if let parts = model.videoPreparations[video.fileName]?.recoveredParts {
-                    info(String(localized: "Parts"), "\(parts)")
-                } else if let parts = RecoveredParts.count(of: video.url) {
+                // Put back together from the parts a crash left (while that runs, the line under the buttons says so).
+                if model.videoPreparations[video.fileName]?.recoveredParts == nil, let parts = RecoveredParts.count(of: video.url) {
                     info(String(localized: "Parts"), String(localized: "\(parts), recovered after a crash"))
                 }
                 if let record = row.record {

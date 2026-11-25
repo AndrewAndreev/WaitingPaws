@@ -1276,6 +1276,8 @@ final class AppModel {
 
     private func recoverParts(_ leftover: RecordingParts.Leftover) async {
         let name = leftover.main
+        // Opened in the history meanwhile, its main file is being prepared: the join waits for that, not over it.
+        if let running = finalizeTasks[name] { await running.value }
         let main = store.recordingsDirectory.appendingPathComponent(name)
         let urls = [main] + leftover.parts.map { partsDirectory.appendingPathComponent($0) }
         let manifest = loadRecordingManifest(of: name)
@@ -1311,11 +1313,12 @@ final class AppModel {
         let name = leftover.main
         let main = urls[0]
         var joined = false
+        var used = 0
         do {
             // Times from the files' dates may be off: a part never cuts more than a camera switch's overlap
             // (up to a keyframe interval) from the one before it.
-            let used = try await RecordingFinalizer.join(segments, startedAt: segments[0].placedAt, into: main,
-                                                         longestCut: 10, progress: preparationProgress(name))
+            used = try await RecordingFinalizer.join(segments, startedAt: segments[0].placedAt, into: main,
+                                                     longestCut: 10, progress: preparationProgress(name))
             joined = true
             print("[rec] recovered \(name): \(used) of \(urls.count) parts went into the video")
         } catch {
@@ -1334,7 +1337,8 @@ final class AppModel {
         let succeeded = joined && left.isEmpty
         if succeeded {
             removeRecordingManifest(of: main)
-            RecoveredParts.set(urls.count, on: main)
+            // The parts the video is made of (an empty one held nothing).
+            RecoveredParts.set(used, on: main)
         } else {
             // Not tried again at every launch: it would only fail again (the note shows the parts).
             var marked = manifest ?? RecordingParts.Manifest(parts: placed.map {
