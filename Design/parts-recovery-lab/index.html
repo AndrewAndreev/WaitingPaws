@@ -72,7 +72,7 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
 .ph > * { position: absolute; }
 .sbt { left: 36px; top: 17px; width: 76px; height: 32px; background: #000; font: 600 17px/32px var(--sf); text-align: center; }
 /* the notice under a top-bar button (as «Синхронизировано с …» under the Mac pill) */
-.notice { left: 12px; right: 12px; background: #1a1a1a; border-radius: 18px; padding: 13px 14px; display: flex; gap: 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.5); }
+.notice { left: 12px; max-width: 378px; background: #1a1a1a; border-radius: 18px; padding: 13px 14px; display: flex; gap: 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.5); }
 .notice::before { content: ""; position: absolute; top: -7px; width: 14px; height: 14px; background: #1a1a1a; transform: rotate(45deg); box-shadow: -1px -1px 0 rgba(255,255,255,.08); left: var(--arrow, 300px); }
 .notice .ic { font-size: 22px; color: var(--blue); margin-top: 1px; }
 .notice .ic.y { color: var(--yellow); }
@@ -95,7 +95,7 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
 .mac { width: 1617px; height: 905px; position: relative; overflow: hidden; border-radius: 12px; background: #1e1e1e url(img/mac-idle.jpg) 0 0 / 1617px 905px no-repeat; flex: none;
   box-shadow: 0 0 0 .5px rgba(255,255,255,.18), 0 22px 60px rgba(0,0,0,.6); zoom: .47; font: 13px/1.38 var(--sf); color: #ececef; }
 .mac > * { position: absolute; }
-.mbub { width: 410px; background: rgba(34,34,36,.97); border-radius: 14px; padding: 14px 16px; box-shadow: 0 0 0 .5px rgba(255,255,255,.16), 0 14px 40px rgba(0,0,0,.55); display: flex; gap: 12px; font-size: 14px; }
+.mbub { width: max-content; max-width: 410px; background: rgba(34,34,36,.97); border-radius: 14px; padding: 14px 16px; box-shadow: 0 0 0 .5px rgba(255,255,255,.16), 0 14px 40px rgba(0,0,0,.55); display: flex; gap: 12px; font-size: 14px; }
 .mbub::before { content: ""; position: absolute; top: -7px; right: var(--arrow, 40px); width: 14px; height: 14px; background: rgba(34,34,36,.97); transform: rotate(45deg); box-shadow: -.5px -.5px 0 rgba(255,255,255,.16); }
 .mbub .ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 17px; background: rgba(140,191,255,.16); color: var(--blue); }
 .mbub .ic.y { background: rgba(255,184,77,.16); color: var(--yellow); }
@@ -205,8 +205,8 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
     <div class="why">
       <div>
         <p>Сборка идёт в фоне. В «Истории» у записи то же кольцо с процентами, что у видео, которое ещё готовится, а в инспекторе
-          надпись «Собираем видео из частей · 42 %». Строка под кнопками объясняет, откуда это взялось. Когда сборка закончилась,
-          у записи полная длина, а в разделе «Видео» появляется строка «Части: 13, собраны после сбоя». Больше нигде ничего не показывается.</p>
+          надпись «Восстанавливаем видео · 42 %», а под кнопками одна строка: «Запись оборвалась при сбое, собираем её из частей». Когда сборка закончилась,
+          у записи полная длина, а в разделе «Видео» строка «Части: 13, восстановлено после сбоя». Больше нигде ничего не показывается.</p>
       </div>
       <ul>
         <li class="pro">Ничего лишнего: сбой бывает редко, и видео просто становится целым.</li>
@@ -218,17 +218,17 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
         <div class="mach">
           <div class="r1thumb"><div><span class="ring" style="--f:42%"></span></div></div>
           <div class="r1date">Вт, 24 нояб., 10:37</div>
-          <div class="prev"><div class="t">Собираем видео из частей · 42 %</div><div class="pbar"><i></i></div><div class="s">ещё ≈ 1 мин</div></div>
+          <div class="prev"><div class="t">Восстанавливаем видео · 42 %</div><div class="pbar"><i></i></div><div class="s">ещё ≈ 1 мин</div></div>
           <div class="idate">Вт, 24 нояб. · 10:37–11:25</div>
           <div class="isec">
             <div class="hd"><span>Видео</span><svg class="i" style="color:rgba(255,255,255,.45)"><use href="#chev"/></svg></div>
             <div class="kv">
               <span>Файл:</span><span>2026-11-24_10-37-trenirovka-na-vtornik.mp4</span>
               <span>Длина:</span><span>≈ 48 мин</span>
-              <span>Части:</span><span>13, собираем после сбоя</span>
+              <span>Части:</span><span>13</span>
             </div>
             <div class="btns"><span class="mbtn pink"><svg class="i"><use href="#folder"/></svg>В Finder</span><span class="mbtn pink off"><svg class="i"><use href="#photo"/></svg>В Фото</span><span class="mbtn pink off"><svg class="i"><use href="#share"/></svg></span></div>
-            <div class="status"><svg class="i"><use href="#parts"/></svg><span>Запись оборвалась при сбое приложения, и в видео попала только первая часть (13:30). Собираем все 13 частей в фоне.</span></div>
+            <div class="status"><svg class="i"><use href="#parts"/></svg><span>Запись оборвалась при сбое, собираем её из частей.</span></div>
           </div>
         </div>
         <figcaption><b>A1 · «История» на Mac, пока идёт сборка.</b> Кольцо в строке и экран в инспекторе такие же, как у видео,
@@ -244,7 +244,7 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
               <span>Файл:</span><span>2026-11-24_10-37-trenirovka-na-vtornik.mp4</span>
               <span>Длина:</span><span>48:12</span>
               <span>Размер:</span><span>112 МБ</span>
-              <span>Части:</span><span>13, собраны после сбоя</span>
+              <span>Части:</span><span>13, восстановлено после сбоя</span>
             </div>
             <div class="btns"><span class="mbtn pink"><svg class="i"><use href="#folder"/></svg>В Finder</span><span class="mbtn pink"><svg class="i"><use href="#photo"/></svg>В Фото</span><span class="mbtn pink"><svg class="i"><use href="#share"/></svg></span></div>
           </div>
@@ -256,7 +256,7 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
         <div class="ph" style="background-image:url(img/ios-history.jpg)">
           <div class="sbt">18:47</div>
           <div class="crow" style="top:294px">
-            <div class="l"><div class="d1">Вт, 24 нояб.<small>10:37</small></div><div class="d2">Запись без тренировки · собираем</div></div>
+            <div class="l"><div class="d1">Вт, 24 нояб.<small>10:37</small></div><div class="d2">Запись без тренировки · восстанавливаем</div></div>
             <div class="r"><span class="ring" style="--f:42%"></span>42 %</div>
           </div>
         </div>
@@ -271,9 +271,9 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
     <div class="vhead"><span class="vid">B</span><h3>Тихо, плюс одна заметка, когда готово</h3><span class="tag rec">рекомендую</span></div>
     <div class="why">
       <div>
-        <p>Всё как в A, но когда сборка закончилась, под кнопкой «История» один раз появляется заметка «Видео от 24 нояб. собрано
-          целиком» с кнопкой «Открыть», которая открывает эту запись в «Истории». Заметка исчезает сама, как «Синхронизировано с …» на iPhone.</p>
-        <p>Если какую-то часть прочитать не удалось, заметка жёлтая и говорит, сколько минут не хватает, а кнопка ведёт к файлу в Finder.</p>
+        <p>Всё как в A, но когда сборка закончилась, под кнопкой «История» один раз появляется заметка «Видео от 24 нояб.
+          восстановлено · Целиком, 48 мин» с кнопкой «Открыть»: она открывает эту запись в «Истории». Заметка исчезает сама, как «Синхронизировано с …» на iPhone.</p>
+        <p>Если какую-то часть прочитать не удалось, заметка жёлтая и говорит, сколько не хватает, а вторая кнопка показывает эту часть в Finder.</p>
       </div>
       <ul>
         <li class="pro">Узнаёте, что видео было неполным и уже исправлено, даже не открывая «Историю».</li>
@@ -286,8 +286,8 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
         <div class="mac">
           <div class="mbub" style="top:54px; right:10px; --arrow:44px">
             <div class="ic"><svg class="i"><use href="#check"/></svg></div>
-            <div><b>Видео от 24 нояб. собрано целиком</b>
-              <p>Запись оборвалась при сбое приложения. Собрали её из 13 частей: теперь в ней все 48 минут, а не первые 13.</p>
+            <div><b>Видео от 24 нояб. восстановлено</b>
+              <p>Целиком, 48 мин.</p>
               <div class="btns"><span class="mbtn pri">Открыть</span><span class="mbtn">Понятно</span></div></div>
           </div>
         </div>
@@ -298,8 +298,8 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
         <div class="mac">
           <div class="mbub" style="top:54px; right:10px; --arrow:44px">
             <div class="ic y"><svg class="i"><use href="#warn"/></svg></div>
-            <div><b>Видео от 24 нояб. собрано не целиком</b>
-              <p>Из 13 частей одна не читается: в видео нет 40 секунд (11:22). Эта часть осталась в папке частей.</p>
+            <div><b>Видео от 24 нояб. восстановлено не целиком</b>
+              <p>Не хватает 40 с (11:22).</p>
               <div class="btns"><span class="mbtn pri">Открыть</span><span class="mbtn">Показать в Finder</span></div></div>
           </div>
         </div>
@@ -309,10 +309,10 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
       <figure>
         <div class="ph" style="background-image:url(img/ios-idle.jpg)">
           <div class="sbt">18:47</div>
-          <div class="notice" style="top:108px; --arrow:308px">
+          <div class="notice" style="top:108px; left:auto; right:12px; --arrow:calc(100% - 46px)">
             <div class="ic"><svg class="i"><use href="#check"/></svg></div>
-            <div><b>Видео от 24 нояб. собрано</b>
-              <p>Запись оборвалась, когда приложение закрылось. Теперь в ней все 48 минут.</p>
+            <div><b>Видео от 24 нояб. восстановлено</b>
+              <p>Целиком, 48 мин.</p>
               <div class="btns"><span class="cap p">Открыть</span></div></div>
           </div>
         </div>
@@ -350,7 +350,7 @@ svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: cu
               <span>Длина:</span><span>13:30 (первая часть)</span>
               <span>Части:</span><span class="ylw">ещё 12 не собраны</span>
             </div>
-            <div class="status" style="color:#efe2cc"><svg class="i ylw"><use href="#warn"/></svg><span>Запись оборвалась при сбое приложения. В видео только первая часть, остальные ≈ 34 мин лежат отдельно.</span></div>
+            <div class="status" style="color:#efe2cc"><svg class="i ylw"><use href="#warn"/></svg><span>Запись оборвалась при сбое, в видео только первая часть.</span></div>
             <div class="big"><span class="mbtn pri"><svg class="i"><use href="#parts"/></svg>Собрать видео</span></div>
           </div>
         </div>
