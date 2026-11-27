@@ -1254,6 +1254,8 @@ private struct HistoryProgressFigures: View {
 private struct RecordingSection: View {
     @Environment(AppModel.self) private var model
     let url: URL
+    /// The training's title, which Telegram gets after the video (`VideoShareButton`); none for a lone recording.
+    var title: String?
 
     @State private var player: AVPlayer?
     /// The video's length, for the preview.
@@ -1302,7 +1304,7 @@ private struct RecordingSection: View {
                 duration = await RecordingClip(url: url, date: .now).loadDuration()
             }
         HStack {
-            ShareLink(item: url) {
+            VideoShareButton(url, title: title) {
                 Label(preparing ? "Preparing video…" : "Share", systemImage: "square.and.arrow.up")
             }
             .disabled(preparing)
@@ -1461,7 +1463,7 @@ struct HistoryDetailView: View {
                             .padding(.vertical, 4)
                             .id(Self.bottomID)
                         } else {
-                            VStack(alignment: .leading, spacing: 12) { RecordingSection(url: videoURL) }
+                            VStack(alignment: .leading, spacing: 12) { RecordingSection(url: videoURL, title: record.plan.title) }
                                 .padding(.vertical, 4)
                                 .id(Self.bottomID)
                         }
@@ -1510,7 +1512,7 @@ struct HistoryDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .navigationDestination(item: $openedPart) { part in
-            RecordingPartView(url: part.url, title: part.caption)
+            RecordingPartView(url: part.url, title: part.caption, trainingTitle: record.plan.title)
         }
         // Deletion out of the way of «Отправить тренеру» (Fable, round 8): in «···», as Apple's own detail screens
         // keep it, with the same question before it.
@@ -1879,11 +1881,13 @@ extension VerticalAlignment {
 private struct RecordingPartView: View {
     let url: URL
     let title: String
+    /// What Telegram gets after the video: the training's title, not the part's.
+    let trainingTitle: String
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                RecordingSection(url: url)
+                RecordingSection(url: url, title: trainingTitle)
             }
             .padding(16)
         }

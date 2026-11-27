@@ -6254,6 +6254,16 @@
         }
       }
     },
+    "Open Telegram" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть Telegram"
+          }
+        }
+      }
+    },
     "Open Waiting Paws on a Mac on the same Wi‑Fi — it will show up here" : {
       "localizations" : {
         "ru" : {
@@ -6662,6 +6672,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вставьте сообщение: выходы и перерывы пойдут по таймеру"
+          }
+        }
+      }
+    },
+    "Paste the Video in Telegram" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставьте видео в Telegram"
           }
         }
       }
@@ -9333,6 +9353,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Видео появится в истории"
+          }
+        }
+      }
+    },
+    "The video will be copied. Open a chat in Telegram and press ⌘V: Telegram sends it as a video, compressed and playable in the chat, and the caption is typed there. Telegram’s share menu would send a file." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видео будет скопировано. Откройте чат в Telegram и нажмите ⌘V — Telegram отправит его как видео: сжатое, с воспроизведением прямо в чате, а подпись вводится там же. Через меню «Поделиться» Telegram получил бы файл."
           }
         }
       }

@@ -94,7 +94,7 @@ struct ClipSavedCard: View {
                         .foregroundStyle(Theme.warning)
                 }
                 HStack(spacing: 8) {
-                    ShareLink(item: clip.url) {
+                    VideoShareButton(clip.url) {
                         Label(preparing ? "Preparing…" : "Share", systemImage: "square.and.arrow.up")
                             .font(.system(size: 15, weight: .semibold, design: .rounded))
                             .frame(maxWidth: .infinity)

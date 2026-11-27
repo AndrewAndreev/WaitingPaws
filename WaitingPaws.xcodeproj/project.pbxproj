@@ -228,6 +228,7 @@
 		B23E3B2BBF4360DFB3B3A4F9 /* P2PLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37F626BDF06DC1237EC8F94 /* P2PLinks.swift */; };
 		B4375582930106AE2E15D9C5 /* MacSettingsPanes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F500699389109EAB319D6074 /* MacSettingsPanes.swift */; };
 		B5667475471B3E49CD11609A /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF078E66FEB0548DFDA1B148 /* HistoryView.swift */; };
+		B86F8C5E846754EFFE716F5B /* VideoShareButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1BAA5EBA59A22AE0E4CE107 /* VideoShareButton.swift */; };
 		B8AF3D7E6F3119FB13242691 /* CameraModesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A9E12D5DF46378F7F1F746E /* CameraModesModel.swift */; };
 		B909F3E973BE793BCA0619EE /* SyncChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98694143DBF7C1033313F1E6 /* SyncChannel.swift */; };
 		BA849AF98A691F670729D8B2 /* PrivacyPolicy-ru.md in Resources */ = {isa = PBXBuildFile; fileRef = CEA5D093822E9CAD83CAB5D2 /* PrivacyPolicy-ru.md */; };
@@ -269,6 +270,7 @@
 		D9014AC08ADDDD8F7CB84E48 /* AppModel+PanTilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 346A8A39B13E33AAF999D38E /* AppModel+PanTilt.swift */; };
 		D9184D276F723BF00C0DAF9D /* SetupServerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B8926C868E48F0B98130EB /* SetupServerSheet.swift */; };
 		DA7232AB2D7B28082EB2C53A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1261108E95A90E5810FED4AD /* PrivacyInfo.xcprivacy */; };
+		DB2739ECDC987CD09D3B34B1 /* VideoShareButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1BAA5EBA59A22AE0E4CE107 /* VideoShareButton.swift */; };
 		DB3D3AC56DBA5EAB958C2243 /* VideoPreparationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC4824E50726B55F2CABBDA /* VideoPreparationViews.swift */; };
 		DBF4668E5888FA93DEA29DA8 /* GlassStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB61697BF2273ACAA76C184E /* GlassStyles.swift */; };
 		DE2802CCAC890B6DB0E26ED5 /* RecordingFinalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211DB8FF998A35A50DDD6C12 /* RecordingFinalizer.swift */; };
@@ -293,6 +295,7 @@
 		F58BAECE36FF7C289DEF3BA1 /* StepIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4D07D1D62842451078C3B3 /* StepIcon.swift */; };
 		F5D95F9011DEE08BD89B6048 /* MacHistoryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F6FD9E1E7F9DFB08BC251BF /* MacHistoryModel.swift */; };
 		F6014534F7B547988B28A1EC /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33FBF8C4AC36235FAB18DEDF /* SettingsView.swift */; };
+		F6D277DF25722CF414A36976 /* VideoShareButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1BAA5EBA59A22AE0E4CE107 /* VideoShareButton.swift */; };
 		F6FA3B31527FB5E795C47C41 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = FA2645E678A49495282A8E8B /* InfoPlist.xcstrings */; };
 		F8474A9694A1545255DF52DC /* CameraPanTilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A126E5AF78BEE277CC91B1A6 /* CameraPanTilt.swift */; };
 		F8579DD16D5D4609CBAECB93 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA8ACA4F9B1F210B85715C4 /* WelcomeView.swift */; };
@@ -435,6 +438,7 @@
 		ECE70FC878886DBB4722CDA4 /* CameraModeControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraModeControls.swift; sourceTree = "<group>"; };
 		ED7215EFEBA5E10D48634455 /* TrainingGlance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingGlance.swift; sourceTree = "<group>"; };
 		F11EADBDF0032628198F53CE /* ExitConditionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExitConditionViews.swift; sourceTree = "<group>"; };
+		F1BAA5EBA59A22AE0E4CE107 /* VideoShareButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoShareButton.swift; sourceTree = "<group>"; };
 		F500699389109EAB319D6074 /* MacSettingsPanes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsPanes.swift; sourceTree = "<group>"; };
 		FA2645E678A49495282A8E8B /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -628,6 +632,7 @@
 				C12AA8AD184DFA81BBF19749 /* PanTiltPad.swift */,
 				9E4D07D1D62842451078C3B3 /* StepIcon.swift */,
 				BF657A0F361124C3C62F22AA /* TimerRing.swift */,
+				F1BAA5EBA59A22AE0E4CE107 /* VideoShareButton.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -1108,6 +1113,7 @@
 				97425938A3637C039FF6AB0D /* TrainingAlerts.swift in Sources */,
 				04C5CD81483DCE220A8538CF /* TrainingGlance.swift in Sources */,
 				F9A9D8A162FE0834C92CF5CC /* VideoPreparationViews.swift in Sources */,
+				B86F8C5E846754EFFE716F5B /* VideoShareButton.swift in Sources */,
 				CD446916425199904EA7EED1 /* WaitingPawsApp.swift in Sources */,
 				4F91CFE9C2454313C4B9C21B /* WelcomeView.swift in Sources */,
 				EA18A48009935560A16D3E9D /* XiaomiSignInSheet.swift in Sources */,
@@ -1203,6 +1209,7 @@
 				FD82A5203933C0995E4F71C7 /* TrainingAlerts.swift in Sources */,
 				297FC7A426CBCAF5A8DD60EF /* TrainingGlance.swift in Sources */,
 				DB3D3AC56DBA5EAB958C2243 /* VideoPreparationViews.swift in Sources */,
+				F6D277DF25722CF414A36976 /* VideoShareButton.swift in Sources */,
 				752FA620AB9037863557996C /* WaitingPawsApp.swift in Sources */,
 				3CE6BE0550737779EE08C1D2 /* WelcomeView.swift in Sources */,
 				AFD7F0527EE4B3C3C0EDF404 /* XiaomiSignInSheet.swift in Sources */,
@@ -1311,6 +1318,7 @@
 				447EF8DD5C25C3C621440184 /* TrainingGlance.swift in Sources */,
 				89EAA2472728E0086AECC7CA /* TrainingStepIntent.swift in Sources */,
 				38D6C97B6C7E48BAF2ABDE3D /* VideoPreparationViews.swift in Sources */,
+				DB2739ECDC987CD09D3B34B1 /* VideoShareButton.swift in Sources */,
 				5F41A4B2A6D07C968B890BCB /* WaitingPawsApp.swift in Sources */,
 				F8579DD16D5D4609CBAECB93 /* WelcomeView.swift in Sources */,
 				A4F5865DCD85736A07D8AD85 /* XiaomiSignInSheet.swift in Sources */,
