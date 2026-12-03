@@ -43,6 +43,9 @@ cp "$HERE"/p2p/*.go "$SRC/pkg/p2p/"
 cp "$HERE"/xiaomi/*.go "$SRC/internal/xiaomi/"
 cp "$HERE"/streams/*.go "$SRC/internal/streams/"
 cp "$HERE"/api/*.go "$SRC/internal/api/"
+# The live stream to Telegram (GoMobile/mobile/broadcast.go) publishes with go2rtc's RTMP client (pkg/rtmp, pkg/flv),
+# without the internal/rtmp module: no RTMP server and no /api/stream.flv input. rtmp/waitingpaws.go adds time limits.
+cp "$HERE"/rtmp/*.go "$SRC/pkg/rtmp/"
 
 # Local patches for the in-app build (see GoMobile/README.md):
 # 1-2. Xiaomi CS2 transport: our copy of pkg/xiaomi/miss/cs2/conn.go (bigger UDP and reorder buffers, a full command
