@@ -58,6 +58,10 @@ type broadcastStatus struct {
 	CameraError  string `json:"cameraError,omitempty"`
 	// ServerSaid: the server's last status message ("NetStream.Publish.Start …"), as it said it.
 	ServerSaid string `json:"serverSaid,omitempty"`
+	// ServerAcks: acknowledgements from the server on the current connection; ServerReceived: the bytes it last
+	// said it got (an experiment: does Telegram acknowledge a stream nobody is waiting for?).
+	ServerAcks     int   `json:"serverAcks"`
+	ServerReceived int64 `json:"serverReceived"`
 }
 
 // Broadcast is one live stream to an RTMP(S) server (a Telegram channel's stream): camera frames go to the app
@@ -320,7 +324,11 @@ func (b *Broadcast) run() {
 		b.mu.Unlock()
 		b.publishState()
 
-		conn, err := dialPublish(b.dst, video, audio, b.serverSaid)
+		b.mu.Lock()
+		b.status.ServerAcks = 0
+		b.status.ServerReceived = 0
+		b.mu.Unlock()
+		conn, err := dialPublish(b.dst, video, audio, b.serverSaid, b.serverAck)
 		started := time.Now()
 		if err == nil {
 			b.mu.Lock()
@@ -386,6 +394,14 @@ func (b *Broadcast) serverSaid(code, description string) {
 	b.status.ServerSaid = cleanError(errors.New(text), b.dst)
 	b.mu.Unlock()
 	b.publishState()
+}
+
+// serverAck counts the server's acknowledgements.
+func (b *Broadcast) serverAck(received uint32) {
+	b.mu.Lock()
+	b.status.ServerAcks++
+	b.status.ServerReceived = int64(received)
+	b.mu.Unlock()
 }
 
 // report sends the status every few seconds while the stream runs (traffic, camera frames).
@@ -463,7 +479,7 @@ type publishConn struct {
 	once      sync.Once
 }
 
-func dialPublish(dst string, videoCodec, audioCodec *core.Codec, onStatus rtmp.StatusFunc) (*publishConn, error) {
+func dialPublish(dst string, videoCodec, audioCodec *core.Codec, onStatus rtmp.StatusFunc, onAck rtmp.AckFunc) (*publishConn, error) {
 	c := &publishConn{cons: flv.NewConsumer()}
 
 	vmedia := &core.Media{Kind: core.KindVideo, Direction: core.DirectionRecvonly, Codecs: []*core.Codec{videoCodec}}
@@ -479,7 +495,7 @@ func dialPublish(dst string, videoCodec, audioCodec *core.Codec, onStatus rtmp.S
 		}
 	}
 
-	conn, err := rtmp.DialPublishTimeout(dst, c.cons, broadcastDialTimeout, broadcastWriteTimeout, onStatus)
+	conn, err := rtmp.DialPublishTimeout(dst, c.cons, broadcastDialTimeout, broadcastWriteTimeout, onStatus, onAck)
 	if err != nil {
 		_ = c.cons.Stop()
 		return nil, err

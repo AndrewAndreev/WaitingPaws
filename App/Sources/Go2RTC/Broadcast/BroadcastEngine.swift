@@ -20,6 +20,8 @@ struct BroadcastStatus: Decodable, Equatable {
     var cameraFrames: Int64
     var cameraError: String?
     var serverSaid: String?
+    var serverAcks: Int?
+    var serverReceived: Int64?
 
     static let idle = BroadcastStatus(state: "stopped", attempt: 0, sent: 0, rate: 0, dropped: 0, cameraFrames: 0)
 }

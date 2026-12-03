@@ -3,6 +3,7 @@ package rtmp
 // Waiting Paws addition, copied into go2rtc's pkg/rtmp by GoMobile/build.sh.
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
@@ -19,6 +20,12 @@ import (
 // ("NetStream.Publish.Start", "NetStream.Publish.BadName"…) with its description.
 type StatusFunc func(code, description string)
 
+// AckFunc receives the server's acknowledgements: the bytes it has received so far (RTMP sequence number).
+type AckFunc func(received uint32)
+
+// ackWindow: we ask the server to acknowledge every this many bytes (RTMP Window Acknowledgement Size).
+const ackWindow = 250_000
+
 // DialPublishTimeout is DialPublish for a long live stream:
 //   - time limits: the handshake and the commands get dialTimeout as a whole, every later write gets writeTimeout
 //     (upstream has none, so a stream to a server that went silent hangs for as long as the system's TCP retries last);
@@ -29,7 +36,7 @@ type StatusFunc func(code, description string)
 //     takes a closed connection as success); later status messages go to onStatus while the stream lives.
 //
 // The returned Conn is also the writer for cons.WriteTo; Close ends the stream.
-func DialPublishTimeout(rawURL string, cons *flv.Consumer, dialTimeout, writeTimeout time.Duration, onStatus StatusFunc) (*Conn, error) {
+func DialPublishTimeout(rawURL string, cons *flv.Consumer, dialTimeout, writeTimeout time.Duration, onStatus StatusFunc, onAck AckFunc) (*Conn, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, err
@@ -53,7 +60,7 @@ func DialPublishTimeout(rawURL string, cons *flv.Consumer, dialTimeout, writeTim
 	}
 	_ = raw.SetReadDeadline(time.Time{})
 
-	go c.watch(onStatus)
+	go c.watch(onStatus, onAck)
 
 	cons.FormatName = "rtmp"
 	cons.Protocol = "rtmp"
@@ -79,6 +86,10 @@ func (c *Conn) publishChecked(u *url.URL, onStatus StatusFunc) error {
 	}
 	if code := getString(v, 3, "code"); v[0] != "_result" || code != "NetConnection.Connect.Success" {
 		return statusError("connect", v)
+	}
+	// Ask for acknowledgements of what we send: the server's count of received bytes.
+	if err = c.writeMessage(2, TypeServerBandwidth, 0, binary.BigEndian.AppendUint32(nil, ackWindow)); err != nil {
+		return err
 	}
 
 	if err = c.writeReleaseStream(); err != nil {
@@ -128,14 +139,18 @@ func (c *Conn) readAnswer(id float64) ([]any, error) {
 	})
 }
 
-// watch reads the server's messages while the stream lives (acknowledgements, status) and reports the statuses.
-func (c *Conn) watch(onStatus StatusFunc) {
+// watch reads the server's messages while the stream lives (acknowledgements, status) and reports them.
+func (c *Conn) watch(onStatus StatusFunc, onAck AckFunc) {
 	for {
 		msgType, _, b, err := c.readMessage()
 		if err != nil {
 			return
 		}
 		switch msgType {
+		case typeAcknowledgement:
+			if len(b) >= 4 && onAck != nil {
+				onAck(binary.BigEndian.Uint32(b))
+			}
 		case TypeSetPacketSize:
 			if len(b) >= 4 {
 				c.rdPacketSize = uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
@@ -148,6 +163,8 @@ func (c *Conn) watch(onStatus StatusFunc) {
 		}
 	}
 }
+
+const typeAcknowledgement = 3
 
 func statusError(command string, v []any) error {
 	code, description := getString(v, 3, "code"), getString(v, 3, "description")
