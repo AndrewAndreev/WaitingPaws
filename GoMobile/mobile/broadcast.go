@@ -56,6 +56,8 @@ type broadcastStatus struct {
 	Source       string `json:"source,omitempty"`
 	CameraFrames int64  `json:"cameraFrames"`
 	CameraError  string `json:"cameraError,omitempty"`
+	// ServerSaid: the server's last status message ("NetStream.Publish.Start …"), as it said it.
+	ServerSaid string `json:"serverSaid,omitempty"`
 }
 
 // Broadcast is one live stream to an RTMP(S) server (a Telegram channel's stream): camera frames go to the app
@@ -318,7 +320,7 @@ func (b *Broadcast) run() {
 		b.mu.Unlock()
 		b.publishState()
 
-		conn, err := dialPublish(b.dst, video, audio)
+		conn, err := dialPublish(b.dst, video, audio, b.serverSaid)
 		started := time.Now()
 		if err == nil {
 			b.mu.Lock()
@@ -375,6 +377,15 @@ func (b *Broadcast) run() {
 		case <-b.wake: // Stop, or new parameters: try at once
 		}
 	}
+}
+
+// serverSaid keeps the server's latest status message for the status.
+func (b *Broadcast) serverSaid(code, description string) {
+	text := strings.TrimSpace(code + " " + description)
+	b.mu.Lock()
+	b.status.ServerSaid = cleanError(errors.New(text), b.dst)
+	b.mu.Unlock()
+	b.publishState()
 }
 
 // report sends the status every few seconds while the stream runs (traffic, camera frames).
@@ -452,7 +463,7 @@ type publishConn struct {
 	once      sync.Once
 }
 
-func dialPublish(dst string, videoCodec, audioCodec *core.Codec) (*publishConn, error) {
+func dialPublish(dst string, videoCodec, audioCodec *core.Codec, onStatus rtmp.StatusFunc) (*publishConn, error) {
 	c := &publishConn{cons: flv.NewConsumer()}
 
 	vmedia := &core.Media{Kind: core.KindVideo, Direction: core.DirectionRecvonly, Codecs: []*core.Codec{videoCodec}}
@@ -468,7 +479,7 @@ func dialPublish(dst string, videoCodec, audioCodec *core.Codec) (*publishConn, 
 		}
 	}
 
-	conn, err := rtmp.DialPublishTimeout(dst, c.cons, broadcastDialTimeout, broadcastWriteTimeout)
+	conn, err := rtmp.DialPublishTimeout(dst, c.cons, broadcastDialTimeout, broadcastWriteTimeout, onStatus)
 	if err != nil {
 		_ = c.cons.Stop()
 		return nil, err
