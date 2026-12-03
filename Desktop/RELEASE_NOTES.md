@@ -1,6 +1,17 @@
 **Waiting Paws for Windows** — the training console of the Mac app as a Windows desktop app.
 
-**New in 1.7.24**
+**New in 1.7.26**
+
+* An exit of several times («4 выход - 50мин - 1ч 10мин - 1ч 30мин») is the last time with marks at the others: the
+  big number counts up from the start of the exit, the line has a tick at each time and the rest is hatched pink.
+  History and summaries show «50:00–1:30:00».
+* «Фальстарт» (False Start) folds away 20 seconds into an exit when the schedule has no window of its own for it.
+* A recording a crash left in parts (Recordings/.parts) is put back together at the next launch, with its progress
+  in the history.
+* Switching cameras during a recording no longer crashes the built-in go2rtc.
+* The direct iPhone ↔ Mac link away from home of iPhone and Mac 1.7.26 is not in the Windows app.
+
+**In 1.7.24**
 
 * Choosing the second camera as the main one (Choose Camera…) swaps the two cameras: the old main camera becomes the
   second one instead of disappearing, and the chosen one stays on screen. Before, picking the second camera to bring
