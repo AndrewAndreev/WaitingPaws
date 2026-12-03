@@ -470,7 +470,7 @@ public struct TrainingPlan: Codable, Equatable, Hashable, Identifiable {
     }
 
     /// «🔖 Фальстарт: если пошла к двери в первые 20 секунд длинного выхода…»: how long into an exit a return still
-    /// counts as a false start. `nil` when the schedule doesn't say (the button stays the whole exit).
+    /// counts as a false start. `nil` when the schedule doesn't say (`falseStartButtonWindow` then).
     public var falseStartWindow: TimeInterval? {
         for note in notes where PlanParser.isFalseStartRule(PlanParser.stripDecorations(note).lowercased()) {
             let range = NSRange(note.startIndex..., in: note)
@@ -481,6 +481,14 @@ public struct TrainingPlan: Codable, Equatable, Hashable, Identifiable {
         }
         return nil
     }
+
+    /// How long into an exit «Фальстарт» stays on screen: the trainer's window, else `defaultFalseStartWindow`.
+    public var falseStartButtonWindow: TimeInterval { falseStartWindow ?? Self.defaultFalseStartWindow }
+
+    /// Without the trainer's rule: 20 seconds, the trainer's own number where the rule is written. A button that stood
+    /// the whole exit in the schedules without it looked broken beside the one that folded away in those with it
+    /// (2026-11-20).
+    public static let defaultFalseStartWindow: TimeInterval = 20
 
     /// «в первые 20 секунд», «в течение первых 30 секунд», "in the first 20 seconds".
     private static let firstSecondsRegex = try! NSRegularExpression(
@@ -549,6 +557,23 @@ public struct TrainingPlan: Codable, Equatable, Hashable, Identifiable {
             return "\(Self.dateFormatter.string(from: date)) · \(trimmed)"
         }
         return trimmed
+    }
+
+    /// What a training's video is sent with: the schedule's first line as the trainer wrote it ("🐹 Тренировка на
+    /// понедельник - Андрей - 16.11.2026"), so the trainer sees which schedule it was. A schedule without such a
+    /// line (no title of its own) gets one made of its parts: "Тренировка - Андрей - 16.11.2026".
+    public var shareTitle: String {
+        let name = title.trimmingCharacters(in: .whitespaces)
+        if name != Self.defaultTitle,
+           let first = rawText.split(whereSeparator: \.isNewline).lazy
+            .map({ $0.trimmingCharacters(in: .whitespaces) }).first(where: { !$0.isEmpty }),
+           first.contains(name) {
+            return first
+        }
+        let trainerNames = trainers.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: " · ", with: "/")
+        return ([name.isEmpty ? Self.defaultTitle : name, trainerNames] + [date.map { Self.dateFormatter.string(from: $0) } ?? ""])
+            .filter { !$0.isEmpty }
+            .joined(separator: " - ")
     }
 
     /// The schedule's date: "05.10.2026" / "10/5/2026".

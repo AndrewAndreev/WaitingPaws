@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waiting Paws — тренировка переживает сбой приложения</title>
+<style>
+:root {
+  color-scheme: dark;
+  --pink: #FFB8CC; --blue: #8CBFFF; --yellow: #FFB84D; --red: #FF6B6B; --green: #6EE7A0;
+  --t2: rgba(235,235,245,.62); --t3: rgba(235,235,245,.32);
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --rounded: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 var(--sf); background: #131315; color: #ececef; }
+code { background: rgba(127,127,127,.18); padding: 1px 5px; border-radius: 5px; font-size: .92em; }
+header.top { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
+  padding: 12px 24px; background: rgba(19,19,21,.9); backdrop-filter: blur(14px); border-bottom: 1px solid rgba(255,255,255,.08); }
+header.top h1 { font-size: 16px; margin: 0 10px 0 0; }
+header.top nav { display: flex; gap: 6px; flex-wrap: wrap; }
+header.top nav a { border: 1px solid rgba(127,127,127,.35); border-radius: 999px; padding: 4px 11px; font-size: 13px; color: inherit; text-decoration: none; }
+main { padding: 0 24px 90px; max-width: 1760px; }
+.intro { padding: 26px 0 6px; max-width: 1080px; }
+.intro h2 { font-size: 22px; margin: 0 0 8px; }
+.intro p, .intro li { color: #cfcfd4; }
+.box { border-radius: 16px; padding: 12px 18px; max-width: 1080px; margin: 14px 0 6px; font-size: 14.5px; }
+.box h4 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; }
+.box ul { margin: 0; padding-left: 18px; color: #d4d4da; }
+.box li { margin: 3px 0; }
+.box.common { background: rgba(140,191,255,.06); border: 1px solid rgba(140,191,255,.2); }
+.box.common h4 { color: var(--blue); }
+.box.warn { background: rgba(255,184,77,.07); border: 1px solid rgba(255,184,77,.3); }
+.box.warn h4 { color: var(--yellow); }
+.variant { background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); border-radius: 22px; padding: 18px 20px 24px; margin: 22px 0; scroll-margin-top: 70px; }
+.variant.rec { border-color: rgba(110,231,160,.45); box-shadow: 0 0 0 1px rgba(110,231,160,.2) inset; }
+.vhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.vid { font: 800 15px/1 var(--rounded); background: #ececef; color: #111; padding: 7px 10px; border-radius: 9px; }
+.vhead h3 { margin: 0; font-size: 19px; }
+.tag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; color: #000; }
+.tag.rec { background: var(--green); }
+.why { display: grid; grid-template-columns: minmax(280px, 1.2fr) minmax(280px, 1fr); gap: 8px 28px; margin: 10px 0 16px; max-width: 1240px; color: #d6d6db; font-size: 14.5px; }
+.why p { margin: 0 0 6px; }
+.why ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.why li { padding-left: 20px; position: relative; }
+.why li::before { position: absolute; left: 0; top: 0; font-weight: 800; }
+.why li.pro::before { content: "+"; color: var(--green); }
+.why li.con::before { content: "−"; color: var(--red); }
+@media (max-width: 800px) { .why { grid-template-columns: 1fr; } }
+.mocks { display: flex; flex-wrap: wrap; gap: 26px 30px; align-items: flex-start; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+figcaption { font-size: 13px; color: var(--t2); max-width: 360px; line-height: 1.4; }
+figcaption b { color: #ececef; }
+svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ───── iPhone: a 402×874 pt screenshot with things drawn over it ───── */
+.ph { width: 402px; height: 874px; position: relative; overflow: hidden; border-radius: 54px; background: #000 0 0 / 402px 874px no-repeat; flex: none;
+  box-shadow: 0 0 0 1px #2a2a2c, 0 0 0 9px #141416, 0 0 0 10px #3a3a3c, 0 18px 50px rgba(0,0,0,.55); zoom: .74; font: 17px/1.3 var(--sf); color: #fff; }
+.ph > * { position: absolute; }
+.sbt { left: 36px; top: 17px; width: 76px; height: 32px; background: #000; font: 600 17px/32px var(--sf); text-align: center; }
+.topbar-mac { left: 0; top: 56px; width: 402px; height: 46px; background: url(img/ios-mirror-notice.jpg) 0 -56px / 402px 874px; }
+.cover { background: #000; }
+/* the restore strip in the free space between the camera and the session card */
+.rstrip { left: 12px; right: 12px; background: #191919; border-radius: 22px; padding: 11px 14px 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); display: flex; gap: 11px; }
+.rstrip .ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 17px; margin-top: 1px; }
+.rstrip .ic.y { background: rgba(255,184,77,.16); color: var(--yellow); }
+.rstrip .ic.b { background: rgba(140,191,255,.16); color: var(--blue); }
+.rstrip b { font: 600 15.5px/1.25 var(--rounded); display: block; }
+.rstrip p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.3; color: rgba(255,255,255,.62); }
+.rstrip .btns { display: flex; gap: 8px; margin-top: 8px; }
+.cap { font: 600 14px/1 var(--rounded); padding: 9px 13px; border-radius: 999px; background: rgba(255,255,255,.1); white-space: nowrap; }
+.cap.b { background: var(--blue); color: #000; }
+.cap.p { background: var(--pink); color: #000; }
+.cap.ghost { background: transparent; color: rgba(255,255,255,.62); padding-left: 4px; padding-right: 4px; }
+.xbtn { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.1); display: grid; place-items: center; font-size: 13px; color: rgba(255,255,255,.75); flex: none; }
+/* iPhone result / question card (GlassCard) */
+.gcard { left: 12px; right: 12px; background: #191919; border-radius: 28px; padding: 18px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 13px; }
+.gcard .h { display: flex; align-items: flex-start; gap: 10px; }
+.gcard .h .grow { flex: 1; }
+.gcard .h b { font: 700 22px/1.15 var(--rounded); display: block; }
+.gcard .h span { font: 15px/1.3 var(--rounded); color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; }
+.gcard .xb { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.12); display: grid; place-items: center; font-size: 16px; }
+.callout { display: flex; gap: 9px; align-items: flex-start; font-size: 14.5px; line-height: 1.32; color: #f1e3cc; background: rgba(255,184,77,.11); border-radius: 13px; padding: 9px 11px; }
+.callout svg { color: var(--yellow); margin-top: 2px; font-size: 16px; }
+.stats { display: flex; gap: 24px; }
+.stats b { font: 700 22px/1.1 var(--rounded); display: block; font-variant-numeric: tabular-nums; }
+.stats small { font: 13px var(--rounded); color: rgba(255,255,255,.6); }
+.rtab { background: #272727; border-radius: 12px; padding: 10px 12px; font: 15.5px/1.15 var(--rounded); font-variant-numeric: tabular-nums; }
+.rtab .r { display: grid; grid-template-columns: 1fr 50px 50px; align-items: baseline; padding: 3.5px 0; }
+.rtab .r span:nth-child(2), .rtab .r span:nth-child(3) { text-align: right; }
+.rtab .r span:nth-child(2) { color: rgba(255,255,255,.55); }
+.rtab .r span:nth-child(3) { font-weight: 700; }
+.rtab .hd { font-size: 13.5px; color: rgba(255,255,255,.55); }
+.rtab .hd span:nth-child(3) { font-weight: 500; color: rgba(255,255,255,.55); }
+.rtab .note { grid-column: 1 / -1; font-size: 12.5px; color: var(--yellow); margin-top: 1px; }
+.bigbtn { height: 52px; border-radius: 16px; background: var(--pink); color: #000; display: flex; align-items: center; justify-content: center; gap: 9px; font: 600 17px var(--rounded); }
+.bigbtn.sec { background: rgba(255,255,255,.1); color: #fff; }
+/* iPhone history row */
+.hrow { left: 17px; width: 369px; height: 60px; background: #2c2c2e; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 10px; }
+.hrow::after { content: ""; position: absolute; left: 16px; right: 0; bottom: 0; height: .5px; background: rgba(255,255,255,.14); }
+.hrow .l { flex: 1; min-width: 0; }
+.hrow .d1 { font: 600 17px/1.2 var(--sf); display: flex; gap: 7px; align-items: baseline; }
+.hrow .d1 svg { font-size: 15px; color: rgba(255,255,255,.55); stroke-width: 1.6; }
+.hrow .d2 { font-size: 15px; color: rgba(235,235,245,.6); line-height: 1.25; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.hrow .v { font: 600 20px var(--rounded); font-variant-numeric: tabular-nums; }
+.hrow .ch { color: rgba(255,255,255,.3); font-size: 15px; }
+.ylw { color: var(--yellow); }
+
+/* ───── Mac: the 1617×905 pt console window ───── */
+.mac { width: 1617px; height: 905px; position: relative; overflow: hidden; border-radius: 12px; background: #1e1e1e url(img/mac-break.jpg) 0 0 / 1617px 905px no-repeat; flex: none;
+  box-shadow: 0 0 0 .5px rgba(255,255,255,.18), 0 22px 60px rgba(0,0,0,.6); zoom: .47; font: 13px/1.38 var(--sf); color: #ececef; }
+.mac.crop { height: 672px; }
+.mac > * { position: absolute; }
+.dim { inset: 0; background: rgba(0,0,0,.42); }
+.mbub { left: 92px; top: 56px; width: 430px; background: rgba(34,34,36,.97); border-radius: 14px; padding: 14px 16px 14px; box-shadow: 0 0 0 .5px rgba(255,255,255,.16), 0 14px 40px rgba(0,0,0,.55); display: flex; gap: 12px; font-size: 14px; }
+.mbub::before { content: ""; position: absolute; top: -7px; left: 40px; width: 14px; height: 14px; background: rgba(34,34,36,.97); transform: rotate(45deg); box-shadow: -.5px -.5px 0 rgba(255,255,255,.16); }
+.mbub .ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 17px; background: rgba(255,184,77,.16); color: var(--yellow); }
+.mbub b { font-size: 15px; display: block; margin-bottom: 2px; }
+.mbub p { margin: 0; color: rgba(255,255,255,.66); line-height: 1.38; }
+.mbub .btns { display: flex; gap: 8px; margin-top: 10px; }
+.mbtn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 12px; border-radius: 7px; background: rgba(255,255,255,.13); color: #f2f2f4; font-size: 13px; white-space: nowrap; }
+.mbtn.pri { background: #0a84ff; color: #fff; }
+.mbtn.blue { background: var(--blue); color: #000; font-weight: 600; }
+/* the console's right card, redrawn for an exit under way */
+.mcard { left: 1126px; top: 69px; width: 474px; height: 258px; background: #141414; border-radius: 16px; padding: 30px 22px 0 18px; }
+.chips { display: flex; align-items: center; gap: 4px; font: 600 16px var(--rounded); }
+.chips span { padding: 4px 9px; border-radius: 999px; background: #262626; color: rgba(255,255,255,.45); }
+.chips span.on { background: var(--pink); color: #000; }
+.chips i { width: 7px; height: 2px; background: #3a3a3a; display: block; font-style: normal; }
+.mcard .t { font: 700 22px var(--rounded); margin-top: 18px; }
+.mcard .n { font: 600 92px/1 var(--rounded); margin-top: 16px; color: var(--yellow); font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.mcard .bar { height: 5px; border-radius: 3px; background: var(--yellow); margin-top: 16px; }
+.mbig { left: 1124px; top: 344px; width: 476px; height: 42px; border-radius: 10px; background: var(--blue); color: #000; display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 15.5px var(--sf); }
+/* timeline gap */
+.gap { top: 787px; height: 34px; border-radius: 4px; background: repeating-linear-gradient(135deg, rgba(255,255,255,.16) 0 6px, rgba(255,255,255,.05) 6px 12px), #2e2e30; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); display: grid; place-items: center; font: 600 11.5px var(--sf); color: rgba(255,255,255,.8); }
+.gaplab { top: 763px; font: 11.5px var(--sf); color: var(--yellow); white-space: nowrap; }
+/* sheets */
+.sheet { top: 52px; background: #2b2b2d; border-radius: 12px; box-shadow: 0 0 0 .5px rgba(255,255,255,.2), 0 24px 70px rgba(0,0,0,.6); padding: 20px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+.sheet .t1 { font: 600 20px/1.2 var(--sf); }
+.sheet .t2 { color: rgba(255,255,255,.55); font-variant-numeric: tabular-nums; }
+.sheet .mcall { display: flex; gap: 9px; align-items: flex-start; background: rgba(255,184,77,.1); border-radius: 9px; padding: 9px 11px; color: #efe2cc; line-height: 1.38; }
+.sheet .mcall svg { color: var(--yellow); font-size: 15px; margin-top: 1px; }
+.sheet .mstats { display: flex; background: rgba(255,255,255,.06); border-radius: 10px; padding: 10px 0; }
+.sheet .mstats div { flex: 1; text-align: center; }
+.sheet .mstats div + div { border-left: 1px solid rgba(255,255,255,.1); }
+.sheet .mstats b { display: block; font: 600 20px var(--rounded); font-variant-numeric: tabular-nums; }
+.sheet .mstats small { color: rgba(255,255,255,.55); font-size: 12px; }
+.sheet .mtab { display: grid; grid-template-columns: 1fr 60px 60px; gap: 5px 16px; font-variant-numeric: tabular-nums; }
+.sheet .mtab .hd { font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,.55); }
+.sheet .mtab .rt { text-align: right; }
+.sheet .mtab .dim2 { color: rgba(255,255,255,.55); }
+.sheet .mtab .hr { grid-column: 1 / -1; height: 1px; background: rgba(255,255,255,.1); }
+.sheet .mtab .note { grid-column: 1 / -1; color: var(--yellow); font-size: 12px; margin-top: -3px; }
+.sheet .file { display: flex; align-items: center; gap: 10px; }
+.sheet .file .grow { flex: 1; min-width: 0; }
+.sheet .file small { display: block; color: rgba(255,255,255,.55); font-size: 11.5px; }
+.sheet .foot { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 14px; }
+
+/* ───── Mac: the 1360×840 pt History window ───── */
+.mach { width: 1360px; height: 840px; position: relative; overflow: hidden; border-radius: 12px; background: #232427 url(img/mac-history.jpg) 0 0 / 1360px 840px no-repeat; flex: none;
+  box-shadow: 0 0 0 .5px rgba(255,255,255,.18), 0 22px 60px rgba(0,0,0,.6); zoom: .55; font: 13px/1.35 var(--sf); color: #ececef; }
+.mach > * { position: absolute; }
+.mhrow { left: 11px; top: 366px; width: 1018px; height: 32px; background: #464646; border-radius: 6px; display: grid; grid-template-columns: 288px 303px 213px 1fr; align-items: center; font-variant-numeric: tabular-nums; }
+.mhrow span { padding-left: 60px; white-space: nowrap; }
+.mhrow span + span { padding-left: 10px; }
+.minsp { left: 1041px; top: 120px; width: 319px; height: 56px; background: #323639; padding: 6px 14px; }
+.minsp b { font-size: 15px; }
+.minsp b small { font-weight: 400; color: rgba(255,255,255,.6); font-size: 15px; }
+.minsp div { color: rgba(255,255,255,.6); font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+/* the inspector's exit strip and log, redrawn for this training */
+.mstrip { left: 1041px; top: 62px; width: 319px; height: 56px; background: #323639; padding: 6px 14px 0; font-size: 11px; color: rgba(255,255,255,.8); }
+.mstrip .nums { position: relative; height: 16px; }
+.mstrip .nums span { position: absolute; top: 0; }
+.mstrip .track { position: relative; height: 5px; border-radius: 3px; background: #56647c; margin-top: 3px; }
+.mstrip .track i { position: absolute; top: 0; height: 5px; background: var(--pink); border-radius: 1px; }
+.mstrip .track i.cut { background: var(--yellow); }
+.mstrip .times { position: relative; height: 16px; color: rgba(255,255,255,.55); margin-top: 7px; }
+.mstrip .times span { position: absolute; top: 0; }
+.mlog { left: 1041px; top: 186px; width: 319px; height: 440px; background: #323639; padding: 6px 14px; font-variant-numeric: tabular-nums; }
+.mlog .lh { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: rgba(255,255,255,.8); margin-bottom: 9px; }
+.mlog .g { display: grid; grid-template-columns: 26px 64px 52px 70px; gap: 6px 0; font-size: 12.5px; align-items: baseline; }
+.mlog .g span { text-align: center; }
+.mlog .g span:first-child { text-align: left; }
+.mlog .g .hd { font-size: 11.5px; color: rgba(255,255,255,.6); }
+.mlog .g .hr { grid-column: 1 / -1; height: 1px; background: rgba(255,255,255,.08); }
+.mlog .g .p { color: rgba(255,255,255,.6); }
+.mlog .g b { font-weight: 700; }
+.mlog .g .note { grid-column: 1 / -1; padding-left: 26px; text-align: left !important; font-size: 11.5px; color: var(--yellow); margin-top: -4px; }
+/* the console's trainer text rows 4–5, current exit highlighted */
+.trows { left: 1128px; top: 545px; width: 470px; height: 50px; background: #171717; font: 600 13.5px/1 var(--sf); color: rgba(255,255,255,.42); }
+.trows div { height: 23px; display: flex; align-items: center; gap: 11px; padding: 0 10px; border-radius: 6px; margin-bottom: 1px; }
+.trows div.on { background: #2e2729; color: #fff; }
+.trows em { font-style: normal; width: 17px; height: 15px; border-radius: 4px; background: #262626; display: grid; place-items: center; font-size: 10.5px; color: rgba(255,255,255,.4); }
+.trows div.on em { background: #F4BBCC; color: #000; }
+.trows .pk { color: var(--pink); }
+.trows .bl { color: rgba(140,191,255,.5); }
+
+@media (max-width: 960px) { .mac { zoom: .38; } .mach { zoom: .45; } .logtxt { width: 100%; max-width: 560px; } }
+
+/* plain-text log */
+.logtxt { width: 560px; background: #1d1d20; border-radius: 14px; padding: 14px 16px; font: 13px/1.5 ui-monospace, Menlo, monospace; color: #dcdce0; white-space: pre-wrap; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+.logtxt mark { background: rgba(255,184,77,.18); color: #ffd59a; border-radius: 3px; padding: 0 2px; }
+
+/* table */
+table.cmp { border-collapse: separate; border-spacing: 0; max-width: 1240px; font-size: 14px; margin-top: 8px; }
+table.cmp th, table.cmp td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.07); }
+table.cmp th { color: var(--t2); font-weight: 600; font-size: 13px; }
+table.cmp td:first-child { color: #ececef; font-weight: 600; white-space: nowrap; }
+table.cmp td { color: #d4d4da; }
+
+/* choice */
+.choose { background: rgba(255,184,204,.07); border: 1px solid rgba(255,184,204,.3); border-radius: 18px; padding: 16px 20px; max-width: 960px; margin-top: 30px; scroll-margin-top: 70px; }
+.choose h3 { margin: 0 0 10px; }
+.choose .q { margin: 10px 0 4px; font-weight: 600; font-size: 14.5px; }
+.choose label { display: inline-flex; align-items: center; gap: 6px; margin: 0 16px 6px 0; font-size: 15px; }
+.choose textarea { width: 100%; min-height: 70px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: #1d1d20; color: inherit; font: 14px var(--sf); padding: 8px 10px; margin: 6px 0 10px; }
+.choose button { background: var(--pink); color: #000; border: 0; border-radius: 10px; padding: 8px 16px; font: 600 15px var(--sf); cursor: pointer; }
+.choose .saved { margin-left: 12px; color: var(--green); font-size: 14px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="restore" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/><path d="M12 8v4.5l3 2"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5"/><path d="M12 17.3v.2"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10.5 9.5 4 2.5-4 2.5z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h11"/><path d="m10 8 4 4-4 4"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="cont" viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></symbol>
+  <symbol id="mac" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></symbol>
+</svg>
+
+<header class="top">
+  <h1>Тренировка переживает сбой приложения</h1>
+  <nav><a href="#now">Что случилось</a><a href="#A">A · прерванная</a><a href="#B">B · вернуть</a><a href="#C">C · спросить</a><a href="#cmp">iPhone, ПК</a><a href="#pick">Выбрать</a></nav>
+</header>
+<main>
+  <section class="intro" id="now">
+    <h2>Что случилось 24 ноября и что теряется сейчас</h2>
+    <p>Mac-приложение упало посреди тренировки (go2rtc при переключении камер, уже исправлено). После перезапуска видео нашлось,
+      а записи в «Истории» нет. Идущая тренировка живёт только в памяти: в «Историю» она пишется лишь при «Завершить»,
+      ⌘Q или закрытии окна на ПК. Всё, что убивает приложение без спроса, теряет её целиком: сбой, «Завершить принудительно»,
+      пропавшее питание, а на iPhone ещё и iOS, которая закрывает приложение в фоне, пока экран заблокирован.</p>
+    <p>Связанный iPhone в это время пишет «Тренировка продолжается на Mac», хотя на Mac её уже нет, а когда Mac
+      возвращается, лог не приходит и на iPhone.</p>
+    <div class="box warn">
+      <h4>Видео 24 ноября, скорее всего, неполное</h4>
+      <ul>
+        <li>Запись идёт частями: каждое переключение камеры или обрыв потока начинает новую часть
+          в <code>Recordings/.parts</code>, а при «Завершить» части склеиваются в один файл.</li>
+        <li>После сбоя склеивать было некому: после запуска подготовилась только первая часть (до первого переключения камеры).
+          Остальные лежат в <code>.parts</code> того Mac. Их можно склеить отдельно, если нужно.</li>
+        <li>Это видео сейчас в «Истории» как «Видео без тренировки».</li>
+      </ul>
+    </div>
+    <div class="box common">
+      <h4>Одинаково во всех вариантах (за кадром)</h4>
+      <ul>
+        <li>Устройство, на котором идёт тренировка (Mac, или iPhone без Mac), после каждого нажатия, отметки и правки расписания
+          сохраняет её состояние в файл. Раз в 15 с оно ещё отмечает, что живо, поэтому время сбоя известно с точностью
+          до 15 с. Связанный iPhone такой файл не пишет: тренировка не его.</li>
+        <li>Вместе с ней сохраняется список частей записи, и после сбоя видео склеивается из всех частей, а не только из первой.</li>
+        <li>Обычное «Завершить», ⌘Q, «Отменить без сохранения» и закрытие окна на ПК работают как сейчас, файл удаляется.</li>
+        <li>Домашняя тренировка не меняется: без входа и без ограничений, ничего не уходит в сеть.</li>
+        <li>Время на макетах условное: Mac сфотографирован на демо-тренировке в 12:47–13:00, iPhone в 18:47.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── A ───────────────────────── -->
+  <section class="variant" id="A">
+    <div class="vhead"><span class="vid">A</span><h3>Сохранить как прерванную</h3></div>
+    <div class="why">
+      <div>
+        <p>При следующем запуске приложение само кладёт тренировку в «Историю» с пометкой <b>«прервана»</b>.
+          В неё попадает всё до последнего признака жизни: выходы, отметки, перерывы и видео, склеенное из всех частей.
+          Вместо «Тренировка завершена» показывается её итог «Тренировка прервана» с одной строкой о том, почему.</p>
+        <p>Выход, который шёл в момент сбоя, записывается как «прерван» с тем временем за дверью, которое успело набежать.
+          Продолжить можно только новой тренировкой («Повторить» начнёт с 1-го выхода).</p>
+      </div>
+      <ul>
+        <li class="pro">Проще всего, решать ничего не нужно, сюрпризов нет.</li>
+        <li class="pro">Сбой при запуске не может повториться по кругу: после перезапуска тренировки уже нет.</li>
+        <li class="con">Оставшиеся выходы сегодня в эту запись не попадут. Продолжение будет отдельной тренировкой, и начнётся она с 1-го выхода.</li>
+        <li class="con">На iPhone без Mac: если iOS закрыла приложение в фоне, после разблокировки вместо идущей тренировки будет «прервана».</li>
+      </ul>
+    </div>
+    <div class="mocks">
+      <figure>
+        <div class="mac">
+          <div class="dim"></div>
+          <div class="sheet" style="left:508px; width:600px">
+            <div><div class="t1">Тренировка прервана</div><div class="t2">Вт, 24 нояб. · 12:47–12:56 · 9 мин</div></div>
+            <div class="mcall"><svg class="i"><use href="#warn"/></svg><span>Mac-приложение закрылось с ошибкой в 12:56, когда шёл 4‑й выход.
+              Всё до этого момента сохранено, видео тоже (до 12:56).</span></div>
+            <div class="mstats"><div><b>3 из 5</b><small>выходов</small></div><div><b>1:03</b><small>дольше всего</small></div></div>
+            <div class="mtab">
+              <span class="hd">Выход</span><span class="hd rt">План</span><span class="hd rt">Факт</span>
+              <span class="hr"></span>
+              <span>1 выход</span><span class="rt dim2">0:15</span><span class="rt"><b>0:18</b></span>
+              <span>2 выход</span><span class="rt dim2">0:30</span><span class="rt"><b>0:33</b></span>
+              <span>3 выход</span><span class="rt dim2">1:00</span><span class="rt"><b>1:03</b></span>
+              <span>4 выход</span><span class="rt dim2">0:45</span><span class="rt"><b>0:26</b></span>
+              <span class="note">прерван: приложение закрылось</span>
+            </div>
+            <div class="file"><svg class="i" style="font-size:18px;color:rgba(255,255,255,.55)"><use href="#film"/></svg>
+              <div class="grow">2026-11-24_12-47-trenirovka-na-ponedelnik.mp4<small>9 мин · 126 МБ · склеено из 3 частей</small></div>
+              <span class="mbtn">Показать в Finder</span></div>
+            <div class="foot"><span class="mbtn">Готово</span><span class="mbtn pri">Отправить тренеру…</span></div>
+          </div>
+        </div>
+        <figcaption><b>A1 · Mac при следующем запуске.</b> Тот же итог, что после «Завершить», но с заголовком «Тренировка прервана»
+          и жёлтой строкой. Выход, на котором случился сбой, отмечен «прерван».</figcaption>
+      </figure>
+      <figure>
+        <div class="ph" style="background-image:url(img/ios-finish.jpg)">
+          <div class="sbt">18:47</div>
+          <div class="gcard" style="top:424px">
+            <div class="h"><div class="grow"><b>Тренировка прервана</b><span>Вт, 24 нояб. · 18:21–18:42 · 21 мин</span></div><div class="xb"><svg class="i"><use href="#x"/></svg></div></div>
+            <div class="callout"><svg class="i"><use href="#warn"/></svg><span>Приложение закрылось в 18:42. Всё до этого момента сохранено.</span></div>
+            <div class="stats"><div><b>3 из 5</b><small>выходов</small></div><div><b>1:03</b><small>дольше всего</small></div></div>
+            <div class="rtab">
+              <div class="r hd"><span>Выходы</span><span>План</span><span>Факт</span></div>
+              <div class="r"><span>Выход 1</span><span>0:15</span><span>0:18</span></div>
+              <div class="r"><span>Выход 2</span><span>0:30</span><span>0:33</span></div>
+              <div class="r"><span>Выход 3</span><span>1:00</span><span>1:03</span></div>
+              <div class="r"><span>Выход 4</span><span>0:45</span><span>0:26</span><span class="note">прерван: приложение закрылось</span></div>
+            </div>
+            <div class="bigbtn"><svg class="i"><use href="#share"/></svg>Отправить тренеру</div>
+          </div>
+        </div>
+        <figcaption><b>A2 · iPhone после запуска</b> (сам по себе, или связанный: Mac прислал прерванную тренировку,
+          как присылает обычную). Карточка итога та же, заголовок и строка другие.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph" style="background-image:url(img/ios-history.jpg)">
+          <div class="sbt">18:47</div>
+          <div class="hrow" style="top:296px; height:62px; border-radius: 22px 22px 0 0">
+            <div class="l"><div class="d1">Вт, 24 нояб. <svg class="i"><use href="#play"/></svg></div>
+              <div class="d2">21 мин · 3 из 5 выходов · <span class="ylw">прервана</span></div></div>
+            <div class="v">1:03</div><div class="ch">›</div>
+          </div>
+        </div>
+        <figcaption><b>A3 · «История» на iPhone.</b> В строке написано «прервана» тем же оранжевым, что фальстарты.
+          На экране тренировки повторяется жёлтая строка из A2.</figcaption>
+      </figure>
+      <figure>
+        <div class="mach">
+          <div class="mhrow"><span>Вт, 24 нояб., 12:47</span><span>Тренировка на понедельник</span><span>3 из 5 · <span class="ylw" style="padding:0">прервана</span></span><span>1:03</span></div>
+          <div class="mstrip">
+            <div class="nums"><span style="left:3px">1</span><span style="left:80px">2</span><span style="left:172px">3</span><span style="left:263px" class="ylw">4</span></div>
+            <div class="track"><i style="left:0; width:10px"></i><i style="left:74px; width:18px"></i><i style="left:158px; width:34px"></i><i class="cut" style="left:259px; width:14px"></i></div>
+            <div class="times"><span style="left:18px">12:48</span><span style="left:115px">12:51</span><span style="left:212px">12:54</span></div>
+          </div>
+          <div class="minsp"><b>Тренировка на понедельник</b><div>Вт, 24 нояб. · 12:47–12:56 · <span class="ylw">прервана в 12:56</span></div></div>
+          <div class="mlog">
+            <div class="lh"><span>Лог</span><span style="color:rgba(255,255,255,.45)">⌄</span></div>
+            <div class="g">
+              <span class="hd">№</span><span class="hd">План</span><span class="hd">Факт</span><span class="hd">Перерыв</span>
+              <span class="hr"></span>
+              <span>1</span><span class="p">0:15</span><b style="text-align:center">0:18</b><span>2:00</span>
+              <span>2</span><span class="p">0:30</span><b style="text-align:center">0:33</b><span>2:01</span>
+              <span>3</span><span class="p">1:00</span><b style="text-align:center">1:03</b><span>2:02</span>
+              <span class="ylw">4</span><span class="p">0:45</span><b style="text-align:center">0:26</b><span class="p">—</span>
+              <span class="note">прерван: приложение закрылось</span>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>A4 · «История» на Mac.</b> В колонке «Выходы» стоит «3 из 5 · прервана», в инспекторе указано, когда.
+          Видео привязано к тренировке, «Видео без тренировки» больше не появляется.</figcaption>
+      </figure>
+      <figure>
+        <div class="logtxt">Тренировка на понедельник · Аня/Марк
+24.11.2026, 18:21–18:42 (21 мин) · выходов 3 из 5 · <mark>прервана: приложение закрылось</mark>
+
+1 выход — 15 с: за дверью 0:18 ✅ · перерыв после 2:00
+2 выход — 30 с: за дверью 0:33 ✅ · перерыв после 2:01
+3 выход — 1 мин: за дверью 1:03 ✅ · перерыв после 2:02
+4 выход — 45 с: <mark>прерван, за дверью 0:26</mark></div>
+        <figcaption><b>A5 · Текст тренеру.</b> В итоговую строку добавляется «прервана», а выход, на котором случился сбой,
+          отмечен своей строкой. Писать ли об этом тренеру, можно выбрать внизу.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── B ───────────────────────── -->
+  <section class="variant rec" id="B">
+    <div class="vhead"><span class="vid">B</span><h3>Вернуть тренировку как была</h3><span class="tag rec">рекомендую</span></div>
+    <div class="why">
+      <div>
+        <p>Если после сбоя прошло меньше часа, после запуска тренировка снова на экране в том же месте. Таймеры идут по часам,
+          как после возврата из фона. Запись включается сама и в конце склеится в одно видео с тем, что было до сбоя:
+          на минуты, пока приложение было закрыто, в видео пропуск. Сверху висит строка «Тренировка восстановлена»
+          с тем, когда приложение закрылось и когда открылось. В лог тренеру уходит заметка об этом промежутке.</p>
+        <p>Если сбой случился за дверью, приложение не знает, когда вы вернулись. В строке будет кнопка «Вернулись в 12:53»
+          (выход закончится моментом сбоя), а обычное «Вернулись» закончит его сейчас.
+          Если прошло больше часа или приложение снова упало в первые 2 минуты после возврата, тренировка сохраняется как в A.
+          Так сбой при запуске не повторится по кругу.</p>
+      </div>
+      <ul>
+        <li class="pro">Ничего не теряется: оставшиеся выходы идут в ту же запись, видео одно.</li>
+        <li class="pro">Связанный iPhone сам подхватывает вернувшуюся тренировку, ничего нажимать не надо.</li>
+        <li class="pro">На iPhone без Mac работает так, как от него ждут: iOS закрыла приложение в фоне, а после разблокировки тренировка на месте.</li>
+        <li class="con">Пока приложение было закрыто, нажатия не записывались. Выход, на котором случился сбой, нужно закончить вручную, кнопкой в строке.</li>
+        <li class="con">Работы больше всего: продолжение записи, защита от повторного сбоя, строка на трёх устройствах.</li>
+      </ul>
+    </div>
+    <div class="mocks">
+      <figure>
+        <div class="mac">
+          <div class="gap" style="left:800px; width:86px"></div>
+          <div class="gaplab" style="left:800px; top:829px">закрыто 12:54–12:55</div>
+          <div class="mbub">
+            <div class="ic"><svg class="i"><use href="#restore"/></svg></div>
+            <div><b>Тренировка восстановлена</b>
+              <p>Mac-приложение закрылось с ошибкой в 12:54 и открылось в 12:55. Всё до сбоя на месте, запись идёт в то же видео.
+                Нажатий и видео за эту минуту нет.</p>
+              <div class="btns"><span class="mbtn">Понятно</span></div></div>
+          </div>
+        </div>
+        <figcaption><b>B1 · Mac, сбой был в перерыве.</b> Строка висит под названием тренировки, пока её не закроют.
+          На ленте снизу промежуток заштрихован.</figcaption>
+      </figure>
+      <figure>
+        <div class="mac crop">
+          <div class="mcard">
+            <div class="chips"><span>15с</span><i></i><span>30с</span><i></i><span>1м</span><i></i><span class="on">45с</span><i></i><span>2м</span></div>
+            <div class="t">Выход 4</div>
+            <div class="n">+2:31</div>
+            <div class="bar"></div>
+          </div>
+          <div class="mbig"><svg class="i" style="font-size:18px"><use href="#back"/></svg>Вернулись</div>
+          <div class="trows">
+            <div class="on"><em>4</em><span>4 выход <span style="color:rgba(255,255,255,.45)">-</span> <span class="pk">45 секунд</span></span></div>
+            <div><em>5</em><span>5 выход - 2 минуты <span class="bl">ИЛИ до вставания</span></span></div>
+          </div>
+          <div class="mbub">
+            <div class="ic"><svg class="i"><use href="#restore"/></svg></div>
+            <div><b>Тренировка восстановлена</b>
+              <p>Mac-приложение закрылось в 12:53, когда шёл 4‑й выход, и открылось в 12:55. Если вы уже вошли, выход можно закончить моментом сбоя.</p>
+              <div class="btns"><span class="mbtn blue">Вернулись в 12:53</span><span class="mbtn">Ещё за дверью</span></div></div>
+          </div>
+        </div>
+        <figcaption><b>B2 · Mac, сбой был за дверью.</b> Таймер выхода всё это время шёл и ушёл в оранжевый.
+          «Вернулись в 12:53» заканчивает выход моментом сбоя, большая кнопка заканчивает его сейчас, «Ещё за дверью» просто закрывает строку.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph" style="background-image:url(img/ios-away200.jpg)">
+          <div class="sbt">18:47</div>
+          <div class="topbar-mac"></div>
+          <div class="rstrip" style="top:442px">
+            <div class="ic y"><svg class="i"><use href="#restore"/></svg></div>
+            <div><b>Тренировка снова на Mac</b>
+              <p>Mac был закрыт 18:42–18:46, шёл 4‑й выход.</p>
+              <div class="btns"><span class="cap b">Вернулись в 18:42</span><span class="cap ghost">Ещё за дверью</span></div></div>
+          </div>
+        </div>
+        <figcaption><b>B3 · Связанный iPhone, когда Mac вернулся.</b> Тренировка появляется сама, как при обычном переподключении.
+          Та же строка с той же кнопкой стоит между камерой и карточкой. Нажать можно на любом устройстве, на другом строка исчезнет.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph" style="background-image:url(img/ios-breakover.jpg)">
+          <div class="sbt">18:47</div>
+          <div class="rstrip" style="top:458px">
+            <div class="ic y"><svg class="i"><use href="#restore"/></svg></div>
+            <div style="flex:1"><b>Тренировка восстановлена</b>
+              <p>Приложение было закрыто, пока перерыв шёл. Всё на месте.</p></div>
+            <div class="xbtn"><svg class="i"><use href="#x"/></svg></div>
+          </div>
+        </div>
+        <figcaption><b>B4 · iPhone без Mac.</b> iOS закрыла приложение в фоне, а после разблокировки тренировка на месте:
+          перерыв всё это время шёл (+2:37). Live Activity на экране блокировки продолжает ту же тренировку.</figcaption>
+      </figure>
+      <figure>
+        <div class="logtxt">Тренировка на понедельник · Аня/Марк
+24.11.2026, 18:21–18:58 (37 мин) · выходов 5 из 5
+
+1 выход — 15 с: за дверью 0:18 ✅ · перерыв после 2:00
+2 выход — 30 с: за дверью 0:33 ✅ · перерыв после 2:01
+3 выход — 1 мин: за дверью 1:03 ✅ · перерыв после 2:02
+4 выход — 45 с: за дверью 0:26 ✅ · перерыв после 5:40 (план 2 мин)
+5 выход — 2 мин: за дверью 2:03 ✅
+
+<mark>18:42 (выход 4): приложение было закрыто до 18:46, видео за это время нет</mark></div>
+        <figcaption><b>B5 · Текст тренеру.</b> Обычная тренировка плюс заметка внизу, как другие заметки.
+          В «Истории» запись выглядит как обычная.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── C ───────────────────────── -->
+  <section class="variant" id="C">
+    <div class="vhead"><span class="vid">C</span><h3>Спросить при запуске</h3></div>
+    <div class="why">
+      <div>
+        <p>При запуске появляется вопрос «Тренировка прервалась» с тем, что успели сделать, и двумя кнопками:
+          <b>«Продолжить»</b> (как B) и <b>«Сохранить как прерванную»</b> (как A). Пока не ответили, тренировка не идёт.</p>
+        <p>На связанном iPhone та же карточка: ответить можно и там, ответ уйдёт на Mac.</p>
+      </div>
+      <ul>
+        <li class="pro">Каждый раз решаете сами.</li>
+        <li class="con">Лишний вопрос в неудобную минуту: собака ждёт, а тут надо читать и выбирать.</li>
+        <li class="con">На iPhone без Mac спрашивает после каждого закрытия приложения в фоне, а это случается часто.</li>
+        <li class="con">Тот же объём работы, что A и B вместе, плюс вопрос на трёх устройствах.</li>
+      </ul>
+    </div>
+    <div class="mocks">
+      <figure>
+        <div class="mac">
+          <div class="dim"></div>
+          <div class="sheet" style="left:568px; width:480px">
+            <div style="display:flex; gap:12px; align-items:flex-start">
+              <div class="ic" style="width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,184,77,.16);color:var(--yellow);font-size:20px;flex:none"><svg class="i"><use href="#warn"/></svg></div>
+              <div><div class="t1">Тренировка прервалась</div>
+                <div class="t2" style="margin-top:4px; line-height:1.4">Mac-приложение закрылось с ошибкой в 12:56, когда шёл 4‑й выход. Сделано 3 из 5 выходов, видео 9 мин.</div></div>
+            </div>
+            <div class="foot" style="border-top:0; padding-top:4px"><span class="mbtn">Сохранить как прерванную</span><span class="mbtn pri">Продолжить</span></div>
+          </div>
+        </div>
+        <figcaption><b>C1 · Mac при запуске.</b> Return нажимает «Продолжить», а «Сохранить как прерванную» ведёт к итогу из A1.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph" style="background-image:url(img/ios-away200.jpg)">
+          <div class="sbt">18:47</div>
+          <div class="cover" style="left:0; right:0; top:440px; bottom:0"></div>
+          <div class="gcard" style="top:560px">
+            <div class="h"><div class="grow"><b>Тренировка прервалась</b><span>Приложение было закрыто в 18:44, шёл 4‑й выход. Сделано 3 из 5.</span></div></div>
+            <div class="bigbtn"><svg class="i"><use href="#cont"/></svg>Продолжить</div>
+            <div class="bigbtn sec">Сохранить как прерванную</div>
+          </div>
+        </div>
+        <figcaption><b>C2 · iPhone без Mac.</b> Вместо карточки тренировки стоит вопрос. Камера работает.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph" style="background-image:url(img/ios-away200.jpg)">
+          <div class="sbt">18:47</div>
+          <div class="topbar-mac"></div>
+          <div class="cover" style="left:0; right:0; top:440px; bottom:0"></div>
+          <div class="gcard" style="top:560px">
+            <div class="h"><div class="grow"><b>На Mac прервалась тренировка</b><span>Mac закрылся в 18:42, шёл 4‑й выход. Ответ уйдёт на Mac.</span></div></div>
+            <div class="bigbtn"><svg class="i"><use href="#cont"/></svg>Продолжить</div>
+            <div class="bigbtn sec">Сохранить как прерванную</div>
+          </div>
+        </div>
+        <figcaption><b>C3 · Связанный iPhone.</b> Тот же вопрос, ответ уходит на Mac. Ответили на одном устройстве, и на другом вопрос исчезает.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="intro" id="cmp" style="max-width:1260px; scroll-margin-top:70px">
+    <h2>Что видно на других устройствах</h2>
+    <table class="cmp">
+      <tr><th></th><th>A · прерванная</th><th>B · вернуть</th><th>C · спросить</th></tr>
+      <tr><td>Связанный iPhone, пока Mac упал</td>
+        <td colspan="3">Во всех вариантах вместо «Тренировка продолжается на Mac» будет «Mac не отвечает, тренировка сохранена».
+          Нажимать за дверью в это время нельзя, как и сейчас при потере связи.</td></tr>
+      <tr><td>Связанный iPhone, когда Mac вернулся</td>
+        <td>Подключается сам и получает итог «Тренировка прервана» с логом, как обычный итог.</td>
+        <td>Подключается сам, тренировка снова на экране, со строкой и кнопкой «Вернулись в …» (B3).</td>
+        <td>Подключается сам и показывает тот же вопрос. Ответить можно там.</td></tr>
+      <tr><td>iPhone без Mac</td>
+        <td>Итог «прервана» после следующего открытия.</td>
+        <td>Тренировка на месте (B4). Live Activity не прерывается.</td>
+        <td>Вопрос после каждого закрытия в фоне (C2).</td></tr>
+      <tr><td>Windows (ПК)</td>
+        <td colspan="3">То же поведение и те же тексты в приложении для ПК, где тренировку тоже ведёт сам компьютер.
+          Пометка «прервана» в записи общая для всех трёх приложений, поэтому iPhone, связанный с ПК, видит её так же.
+          Можно сделать в этом же раунде или следующим, отдельным.</td></tr>
+      <tr><td>Старые сборки</td>
+        <td colspan="3">iPhone и ПК со старой версией покажут прерванную тренировку как обычную (пометку они просто не прочтут).
+          Вернувшаяся тренировка (B) им видна как всегда.</td></tr>
+    </table>
+  </section>
+
+  <section class="choose" id="pick">
+    <h3>Выбрать</h3>
+    <div class="q">Вариант</div>
+    <label><input type="radio" name="variant" value="A"> A · сохранить как прерванную</label>
+    <label><input type="radio" name="variant" value="B" checked> B · вернуть тренировку</label>
+    <label><input type="radio" name="variant" value="C"> C · спросить при запуске</label>
+    <div class="q">B и C: сколько времени после сбоя тренировку ещё можно вернуть (дальше она сохраняется как прерванная)</div>
+    <label><input type="radio" name="limit" value="30m"> 30 мин</label>
+    <label><input type="radio" name="limit" value="1h" checked> 1 час</label>
+    <label><input type="radio" name="limit" value="3h"> 3 часа</label>
+    <div class="q">Писать ли тренеру о сбое (A5, B5)</div>
+    <label><input type="radio" name="trainer" value="yes" checked> да, как на макетах</label>
+    <label><input type="radio" name="trainer" value="no"> нет, только в «Истории»</label>
+    <div class="q">Windows</div>
+    <label><input type="radio" name="windows" value="same" checked> в этом же раунде</label>
+    <label><input type="radio" name="windows" value="next"> следующим раундом</label>
+    <div class="q">Комментарий</div>
+    <textarea id="comment" placeholder="Что поменять в текстах, где поставить строку, что убрать…"></textarea>
+    <button id="save">Сохранить выбор</button><span class="saved" id="saved"></span>
+  </section>
+</main>
+<script>
+document.getElementById('save').addEventListener('click', async () => {
+  const pick = (name) => (document.querySelector(`input[name="${name}"]:checked`) || {}).value || null;
+  const choice = { variant: pick('variant'), limit: pick('limit'), trainerText: pick('trainer'), windows: pick('windows'),
+    comment: document.getElementById('comment').value.trim() };
+  const out = document.getElementById('saved');
+  try {
+    const response = await fetch('/choice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(choice) });
+    out.textContent = response.ok ? 'Сохранено ✓' : 'Не сохранилось: ' + response.status;
+  } catch (error) {
+    out.textContent = 'Не сохранилось: ' + error.message;
+  }
+});
+</script>
+</body>
+</html>

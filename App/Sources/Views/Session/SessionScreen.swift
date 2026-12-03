@@ -121,8 +121,13 @@ struct SessionScreen: View {
                     }
                 }
             }
+            // Upright on an iPhone with the home indicator, the card stands a little higher over it: the swipe home
+            // starts at the bottom edge, and a press on «Вернулись» as the app went away ended an hour's exit after
+            // six minutes (the owner, 2026-11-20).
             .padding(wide ? EdgeInsets(top: edge, leading: edge, bottom: edge, trailing: edge)
-                          : EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
+                          : EdgeInsets(top: 0, leading: 0,
+                                       bottom: !clipMode && geometry.safeAreaInsets.bottom > 0 ? Self.overHomeIndicator : 4,
+                                       trailing: 0))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // The clock and the battery over a zoomed picture run up behind them: a frosted band from the screen's
             // edge to just above the bar's buttons (the owner, 2026-11-06, from the variants in Design/shade-lab).
@@ -271,6 +276,10 @@ struct SessionScreen: View {
         }
         .sheet(isPresented: $showHistory) {
             HistoryView().environment(model).sheetFrame(width: 720, height: 640)
+        }
+        // A note's «Открыть»: the history, at its row (`HistoryView` takes the request).
+        .onChange(of: model.historyRequest) {
+            if model.historyRequest != nil { showHistory = true }
         }
         .sheet(isPresented: $showSettings) {
             SettingsView().environment(model).sheetFrame()
@@ -528,6 +537,10 @@ struct SessionScreen: View {
     /// buttons, which start right at that edge.
     static let frostGap: CGFloat = 6
 
+    /// The card's gap over the home indicator's area (4 pt without it, on an iPhone with the Home button): its buttons
+    /// some 70 pt over the screen's edge instead of 55.
+    static let overHomeIndicator: CGFloat = 20
+
     /// The shown camera's zoomed picture reaches above `y` (screen points from the top).
     private func pictureRunsUp(to y: CGFloat) -> Bool {
         guard cameraFrame.height > 0, !hasNoCamera else { return false }
@@ -630,7 +643,7 @@ struct SessionScreen: View {
                 }
                 if showsRecordingPill {
                     RecordingPill(onStop: { confirmStopRecording = true })
-                        .disabled(model.isReconnecting)
+                        .disabled(model.isReconnecting || model.isViewOnly)
                         // Folds last: the cameras' names and «Mac» go first.
                         .layoutPriority(1)
                         .transition(.opacity)
@@ -660,9 +673,26 @@ struct SessionScreen: View {
                             },
                             onFinish: { confirmFinish = true },
                             onAbandon: { confirmAbandon = true })
-                .disabled(model.isReconnecting)
+                .disabled(model.isReconnecting || model.isViewOnly)
             } else {
                 IconButton(systemImage: "clock.arrow.circlepath", label: String(localized: "History")) { showHistory = true }
+                    // A crash's parts going back into a video there: a ring around the button, filling up.
+                    .overlay {
+                        if let recovery = model.partsRecovery {
+                            ZStack {
+                                Circle().stroke(.white.opacity(0.14), lineWidth: 2.5)
+                                Circle()
+                                    .trim(from: 0, to: max(0.03, min(1, recovery.fraction)))
+                                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                                    .animation(.linear(duration: 0.4), value: recovery.fraction)
+                            }
+                            .padding(-2)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
+                    }
+                    .anchorPreference(key: HistoryButtonAnchorKey.self, value: .bounds) { $0 }
                     .accessibilityShowsLargeContentViewer {
                         Label("History", systemImage: "clock.arrow.circlepath")
                     }
@@ -707,7 +737,7 @@ struct SessionScreen: View {
         if let session = model.session {
             SessionHUD(session: session, compact: compact, onFinish: { confirmFinish = true })
                 // A Mac's training while its link is being restored: presses could not reach it.
-                .disabled(model.isReconnecting)
+                .disabled(model.isReconnecting || model.isViewOnly)
                 .frame(maxWidth: 560)
         } else if let record = model.lastRecord {
             SummaryCard(record: record, onClose: { model.lastRecord = nil }, onHistory: { showHistory = true })
@@ -936,7 +966,7 @@ private struct CameraSwitcher: View {
             .buttonStyle(.plain)
             // The Mac's link is being restored: the switch could not reach it, and the Mac would go on recording the
             // other camera.
-            .disabled(model.isReconnecting)
+            .disabled(model.isReconnecting || model.isViewOnly)
             .accessibilityLabel(String(localized: "Show camera “\(title)”"))
             .accessibilityShowsLargeContentViewer {
                 Label(title, systemImage: "arrow.triangle.2.circlepath.camera")
@@ -1218,5 +1248,13 @@ private struct StatusBarFrost: View {
             .environment(\.colorScheme, .dark)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+}
+
+/// Where «История» is, for a notice about a video there (`LinkNotice.underHistory`).
+struct HistoryButtonAnchorKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }

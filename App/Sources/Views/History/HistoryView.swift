@@ -170,6 +170,12 @@ struct HistoryView: View {
                 }
             }
         }
+        // A note's «Открыть» (a recording put back together after a crash): its screen.
+        .onChange(of: model.historyRequest, initial: true) {
+            guard let route = model.historyRequest else { return }
+            model.historyRequest = nil
+            path = [route]
+        }
         .onAppear {
             model.reloadHistory()
             #if DEBUG
@@ -846,6 +852,8 @@ private struct ClipRow: View {
     @State private var duration: TimeInterval?
 
     private var preparing: Bool { model.finalizingFileNames.contains(clip.id) }
+    /// Its parts a crash left unjoined are being put back into it (`AppModel.recoverLeftoverParts`).
+    private var recovering: Bool { model.videoPreparations[clip.id]?.recoveredParts != nil }
     /// Still raw and not being prepared (waiting its turn): its length from the file's times, never opened.
     private var unfinished: Bool { model.unfinishedFileNames.contains(clip.id) }
 
@@ -860,7 +868,8 @@ private struct ClipRow: View {
                         .monospacedDigit()
                 }
                 .lineLimit(1)
-                Text("Recording without training")
+                // While a crash's parts go back into it, what is happening (the ring and percent are beside it).
+                Text(recovering ? LocalizedStringKey("Recovering video") : LocalizedStringKey("Recording without training"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -1245,6 +1254,8 @@ private struct HistoryProgressFigures: View {
 private struct RecordingSection: View {
     @Environment(AppModel.self) private var model
     let url: URL
+    /// The training's title, which Telegram gets after the video (`VideoShareButton`); none for a lone recording.
+    var title: String?
 
     @State private var player: AVPlayer?
     /// The video's length, for the preview.
@@ -1293,7 +1304,7 @@ private struct RecordingSection: View {
                 duration = await RecordingClip(url: url, date: .now).loadDuration()
             }
         HStack {
-            ShareLink(item: url) {
+            VideoShareButton(url, title: title) {
                 Label(preparing ? "Preparing video…" : "Share", systemImage: "square.and.arrow.up")
             }
             .disabled(preparing)
@@ -1452,7 +1463,7 @@ struct HistoryDetailView: View {
                             .padding(.vertical, 4)
                             .id(Self.bottomID)
                         } else {
-                            VStack(alignment: .leading, spacing: 12) { RecordingSection(url: videoURL) }
+                            VStack(alignment: .leading, spacing: 12) { RecordingSection(url: videoURL, title: record.plan.title) }
                                 .padding(.vertical, 4)
                                 .id(Self.bottomID)
                         }
@@ -1501,7 +1512,7 @@ struct HistoryDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .navigationDestination(item: $openedPart) { part in
-            RecordingPartView(url: part.url, title: part.caption)
+            RecordingPartView(url: part.url, title: part.caption, trainingTitle: record.plan.title)
         }
         // Deletion out of the way of «Отправить тренеру» (Fable, round 8): in «···», as Apple's own detail screens
         // keep it, with the same question before it.
@@ -1870,11 +1881,13 @@ extension VerticalAlignment {
 private struct RecordingPartView: View {
     let url: URL
     let title: String
+    /// What Telegram gets after the video: the training's title, not the part's.
+    let trainingTitle: String
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                RecordingSection(url: url)
+                RecordingSection(url: url, title: trainingTitle)
             }
             .padding(16)
         }

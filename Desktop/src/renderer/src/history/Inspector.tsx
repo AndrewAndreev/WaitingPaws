@@ -37,14 +37,30 @@ import {
 } from './logic'
 import { longDay } from './format'
 import { useMedia, videoURL } from './media'
+import { recoveryTitle, remainingText } from './recovery'
+import { ProgressBar } from '../shell/UpdateButton'
+import type { PartsRecovery } from '@shared/api'
 import { historyUI, player, useHistoryUI, usePlayer } from './state'
 import type { RowActions } from './HistoryTable'
 import { useDelayed } from './useDelayed'
 import { useSize } from './useSize'
 
 /// Details pane of the selected row (MacHistoryInspector): video with the exit strip, totals, the per-exit log
-/// for the trainer, the file and delete.
-export function Inspector({ row, preparing, actions }: { row: HistoryRow | null; preparing: boolean; actions: RowActions }) {
+/// for the trainer, the file and delete. `recovery`: the video is being put back together from the parts a crash left
+/// (`AppBackend.recoverLeftoverParts`); `recoveredParts`: it was, from that many.
+export function Inspector({
+  row,
+  preparing,
+  recovery,
+  recoveredParts,
+  actions,
+}: {
+  row: HistoryRow | null
+  preparing: boolean
+  recovery: PartsRecovery | null
+  recoveredParts: number | null
+  actions: RowActions
+}) {
   if (!row) {
     return (
       <div className="empty-state hinspector__empty">
@@ -58,7 +74,7 @@ export function Inspector({ row, preparing, actions }: { row: HistoryRow | null;
   return (
     <div className="hinspector__content">
       <div className="hinspector__top">
-        {row.video ? <VideoPlayer fileName={row.video.fileName} exists={row.video.exists} preparing={preparing} /> : <NoVideo record={record} />}
+        {row.video ? <VideoPlayer fileName={row.video.fileName} exists={row.video.exists} preparing={preparing} recovery={recovery} /> : <NoVideo record={record} />}
         {record && <Strip row={row} record={record} />}
         <div className="hinspector__heading">
           <div className="hinspector__title selectable">{row.title}</div>
@@ -76,7 +92,7 @@ export function Inspector({ row, preparing, actions }: { row: HistoryRow | null;
         </Section>
       )}
       <Section id="video" title={t('Video')}>
-        <VideoInfoSection row={row} preparing={preparing} actions={actions} />
+        <VideoInfoSection row={row} preparing={preparing} recovery={recovery} recoveredParts={recoveredParts} actions={actions} />
       </Section>
       <div className="hinspector__footer">
         <DeleteButton row={row} actions={actions} />
@@ -91,7 +107,7 @@ export function Inspector({ row, preparing, actions }: { row: HistoryRow | null;
 /// loads the new file when it is done.
 const finalizeChecked = new Set<string>()
 
-function VideoPlayer({ fileName, exists, preparing }: { fileName: string; exists: boolean | null; preparing: boolean }) {
+function VideoPlayer({ fileName, exists, preparing, recovery }: { fileName: string; exists: boolean | null; preparing: boolean; recovery: PartsRecovery | null }) {
   const element = useRef<HTMLVideoElement | null>(null)
   const version = useMedia((store) => store.generations[fileName] ?? 0)
   const [checked, setChecked] = useState(() => finalizeChecked.has(fileName))
@@ -162,7 +178,14 @@ function VideoPlayer({ fileName, exists, preparing }: { fileName: string; exists
           onError={() => setFailed(true)}
         />
       )}
-      {(waiting || failed) && (
+      {recovery ? (
+        // «Восстанавливаем видео · 42 %» with a bar and «ещё ≈ 1 мин», as the Mac's `PreparationPoster`.
+        <div className="hplayer__status hplayer__status--progress">
+          <span className="tabular">{recoveryTitle(recovery)}</span>
+          {recovery.fraction > 0 && <ProgressBar value={recovery.fraction * 100} />}
+          {remainingText(recovery) && <span className="hplayer__remaining tabular">{remainingText(recovery)}</span>}
+        </div>
+      ) : (waiting || failed) && (
         <div className="hplayer__status">
           {failed ? (
             <span>{t('Couldn’t open the video')}</span>
@@ -411,7 +434,19 @@ function ExitLine({ record, result, isLast, canJump }: { record: TrainingRecord;
   )
 }
 
-function VideoInfoSection({ row, preparing, actions }: { row: HistoryRow; preparing: boolean; actions: RowActions }) {
+function VideoInfoSection({
+  row,
+  preparing,
+  recovery,
+  recoveredParts,
+  actions,
+}: {
+  row: HistoryRow
+  preparing: boolean
+  recovery: PartsRecovery | null
+  recoveredParts: number | null
+  actions: RowActions
+}) {
   const delayed = useDelayed(preparing)
   const video = row.video
   if (!video) {
@@ -432,6 +467,8 @@ function VideoInfoSection({ row, preparing, actions }: { row: HistoryRow; prepar
         <Fact label={t('File')} value={<span className="hfacts__file" title={video.fileName}>{video.fileName}</span>} />
         <Fact label={t('Length')} value={video.duration !== null ? DurationText.clock(video.duration) : '—'} />
         <Fact label={t('Size')} value={preparing ? t('preparing…') : video.bytes ? formatBytes(video.bytes) : '—'} />
+        {/* Put back together from the parts a crash left (while that runs, the line under the buttons says so). */}
+        {!recovery && recoveredParts !== null && <Fact label={t('Parts')} value={t('%lld, recovered after a crash', recoveredParts)} />}
       </dl>
       <div className="row" style={{ flexWrap: 'wrap' }}>
         <Button size="sm" icon={<FolderIcon />} onClick={() => actions.reveal(row)}>
@@ -443,7 +480,11 @@ function VideoInfoSection({ row, preparing, actions }: { row: HistoryRow; prepar
           </Button>
         </Tooltip>
       </div>
-      {delayed && (
+      {recovery ? (
+        <div className="muted" style={{ fontSize: 13 }}>
+          {t('The recording broke off in a crash. Putting it back together from its parts.')}
+        </div>
+      ) : delayed && (
         <div className="row muted" style={{ fontSize: 13 }}>
           <Spinner />
           {t('Preparing the video for sharing…')}

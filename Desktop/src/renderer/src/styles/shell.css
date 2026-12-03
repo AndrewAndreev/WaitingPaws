@@ -256,6 +256,11 @@ html.mica .app {
 .rail__item[aria-current='page'] svg {
   color: var(--accent-text);
 }
+/* The ring in the History icon's place while a crash's parts go back into their video. */
+.rail__item .pring {
+  color: var(--accent-text);
+  margin: 1px 0;
+}
 .rail__badge {
   position: absolute;
   top: 6px;
@@ -513,6 +518,42 @@ html.mini #root {
   justify-content: flex-end;
   gap: var(--space-2);
   padding-top: var(--space-1);
+}
+
+/* The note by «История» after a crash's parts went back into their video: icon, the outcome, two buttons. */
+.recnote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.recnote__icon {
+  flex: none;
+  display: inline-flex;
+  padding-top: 1px;
+  color: var(--info);
+}
+.recnote__icon--warning {
+  color: var(--warning);
+}
+.recnote__icon svg {
+  width: 20px;
+  height: 20px;
+}
+.recnote__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.recnote__title {
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 20px;
+}
+.recnote__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 /* A thin determinate progress bar (Fluent ProgressBar). */

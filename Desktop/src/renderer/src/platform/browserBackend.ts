@@ -1,7 +1,7 @@
 // The backend for the UI opened in a plain browser: the web preview of the app. Everything that needs no files and
 // no camera works for real — the schedule parser, the training engine, the log, history (kept in localStorage).
 // A web deployment next to a go2rtc server would replace this with calls to a small server (same `BackendMethods`).
-import type { AppState, BackendMethods, HistoryList, MethodName, PlatformBridge } from '@shared/api'
+import type { AppState, BackendMethods, HistoryList, MethodName, PartsRecovery, PartsRecoveryNotice, PlatformBridge, RecordingClip } from '@shared/api'
 import { defaultSettings, type Settings } from '@shared/settings'
 import { TrainingSession } from '@core/trainingSession'
 import { TrainingPlan } from '@core/models'
@@ -44,6 +44,36 @@ export function createBrowserBridge(): PlatformBridge {
           },
         }
 
+  // `?demo-recovery`: a recording a crash left in 13 parts is put back together over 15 s, then the note by «История»
+  // says it is restored — as the app's launch-time recovery (`AppBackend.recoverLeftoverParts`). `=failed`: a part
+  // could not be read; `=42`: it stays at 42 % (screenshots).
+  const demoRecovery = new URLSearchParams(location.search).get('demo-recovery')
+  const recoveryClip: RecordingClip = { fileName: '2026-11-24_10-37-zapis.mp4', date: new Date(2026, 10, 24, 10, 37).getTime(), size: 1_520_000_000 }
+  let recovering: PartsRecovery[] = []
+  let partsRecovery: PartsRecoveryNotice | null = null
+  let recoveredParts: Record<string, number> = {}
+  if (demoRecovery !== null) {
+    const hold = Number(demoRecovery)
+    const begins = Date.now() + 1500
+    const step = () => {
+      const elapsed = (Date.now() - begins) / 1000
+      const fraction = Number.isFinite(hold) && hold > 0 && hold < 100 ? hold / 100 : Math.min(1, Math.max(0, elapsed / 15))
+      if (fraction < 1) {
+        recovering = [{ fileName: recoveryClip.fileName, date: recoveryClip.date, fraction, parts: 13, remaining: fraction >= 0.03 && elapsed >= 5 ? (elapsed / fraction) * (1 - fraction) : null }]
+        emit()
+        window.setTimeout(step, 250)
+        return
+      }
+      const succeeded = demoRecovery !== 'failed'
+      recovering = []
+      if (succeeded) recoveredParts = { [recoveryClip.fileName]: 13 }
+      partsRecovery = { id: 1, fileName: recoveryClip.fileName, date: recoveryClip.date, succeeded }
+      historyRevision += 1
+      emit()
+    }
+    window.setTimeout(step, 1500)
+  }
+
   const state = (): AppState => ({
     ready: true,
     version: 'web',
@@ -59,7 +89,9 @@ export function createBrowserBridge(): PlatformBridge {
     lastRecord,
     lastClip: null,
     historyRevision,
-    finalizing: [],
+    finalizing: recovering.map((item) => item.fileName),
+    recovering,
+    partsRecovery,
     camera: { xiaomiQuality: null, xiaomiSource: null, videoSize: null, playerGeneration: 0 },
     cameraModes: { state: 'none', reason: null, error: null, options: [] },
     sync: { enabled: false, connectedDevices: [], pairedDevices: [], pairingRequests: [], error: null },
@@ -122,7 +154,7 @@ export function createBrowserBridge(): PlatformBridge {
       pendingPlan = (plan as TrainingPlan | null) ?? null
       if (!keepOriginal) pendingOriginal = pendingPlan
     },
-    'history.list': (): HistoryList => ({ records: history, clips: [] }),
+    'history.list': (): HistoryList => ({ records: history, clips: demoRecovery !== null ? [recoveryClip] : [], recoveredParts }),
     'history.delete': (id) => {
       history = history.filter((record) => record.id !== id)
       if (lastRecord?.id === id) lastRecord = null
@@ -143,6 +175,14 @@ export function createBrowserBridge(): PlatformBridge {
     'state.dismissError': () => {
       errorMessage = null
     },
+    'state.dismissPartsRecovery': (id) => {
+      if (partsRecovery?.id === id) partsRecovery = null
+    },
+    'shell.showItem': (kind, name) => {
+      console.info('[shell] demo: would show', kind, name ?? '')
+    },
+    // The demo's recording has no file to finalize.
+    'history.finalize': () => undefined,
     'camera.continueWithout': () => {
       settings = { ...settings, withoutCamera: true }
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))

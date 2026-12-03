@@ -500,6 +500,22 @@ button {
   flex: none;
   opacity: 0.8;
 }
+/* A determinate ring (ProgressRing): an arc in the text colour over a faint track, cut out to a 2 px line. The arc
+   grows smoothly between the steps it is given (a registered property animates). */
+@property --pring {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+.pring {
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  background: conic-gradient(currentColor var(--pring), color-mix(in srgb, currentColor 22%, transparent) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  transition: --pring var(--duration-normal) linear;
+}
 .spinner--lg {
   width: 28px;
   height: 28px;

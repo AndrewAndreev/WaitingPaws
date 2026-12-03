@@ -20,5 +20,7 @@
   "Camera on screen": "Камера на экране",
   "connecting…": "подключается…",
   "Main Camera…": "Основная камера…",
-  "Quality — %@": "Качество — %@"
+  "Quality — %@": "Качество — %@",
+  "Recovering the video from %@ · %@": "Восстанавливаем видео от %@ · %@",
+  "Recovering the video from %@…": "Восстанавливаем видео от %@…"
 }

@@ -140,12 +140,20 @@ struct HeaderSegmentLabel: View {
     var tint: Color?
     /// Alone in its capsule: round without the word.
     var alone = false
+    /// Work under way behind this button (a crash's parts going back into a video, for «История»): a ring filling
+    /// up in the icon's place.
+    var progress: Double? = nil
 
     var body: some View {
         HStack(spacing: HeaderLook.wordGap) {
-            Image(systemName: systemImage)
-                .font(.system(size: 15, weight: .medium))
-                .frame(width: HeaderLook.iconBox)
+            Group {
+                if let progress {
+                    PreparationRing(fraction: progress).frame(width: 14, height: 14)
+                } else {
+                    Image(systemName: systemImage).font(.system(size: 15, weight: .medium))
+                }
+            }
+            .frame(width: HeaderLook.iconBox)
             if showsWord {
                 Text(verbatim: title).font(HeaderLook.wordFont).fixedSize()
             }
@@ -878,12 +886,20 @@ struct HistoryFinishGroup: View {
 
     var body: some View {
         HeaderCapsule(floating: floating, sweep: sweep) {
+            let recovery = model.partsRecovery
             Button { openWindow(id: "history") } label: {
                 HeaderSegmentLabel(title: PanelButtons.historyWord, systemImage: "clock.arrow.circlepath",
-                                   showsWord: !folded.contains(.history), tint: nil, alone: model.session == nil)
+                                   showsWord: !folded.contains(.history), tint: nil, alone: model.session == nil,
+                                   progress: recovery?.fraction)
             }
             .buttonStyle(HeaderSegmentStyle())
-            .help("Training history · ⌘Y")
+            .help(recovery.map { Text(verbatim: PreparationText.title(model.videoPreparations[$0.fileName])) }
+                  ?? Text("Training history · ⌘Y"))
+            // What the recovery of a crash's parts came to, once, under the button the video is behind.
+            .popover(item: Binding(get: { model.partsRecoveryNotice }, set: { model.partsRecoveryNotice = $0 }),
+                     arrowEdge: .bottom) { notice in
+                PartsRecoveryPopover(notice: notice)
+            }
             if model.session != nil {
                 HeaderHairline()
                 Button { ui.confirmFinish = true } label: {
@@ -950,6 +966,50 @@ enum HeaderShadowSweep {
             if position(mid) < Double(fraction) { low = mid } else { high = mid }
         }
         return low
+    }
+}
+/// The note under «История» when a crash's parts went back into their video (`AppModel.recoverLeftoverParts`): only
+/// the outcome — «Видео от 24 нояб. восстановлено» with «Открыть», or «Не удалось восстановить видео от 24 нояб.» with
+/// the parts it could not take in Finder. Closes by itself after a while (lab `Design/parts-recovery-lab`, B).
+struct PartsRecoveryPopover: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+    let notice: AppModel.PartsRecoveryNotice
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: notice.succeeded ? "checkmark.circle" : "exclamationmark.triangle")
+                .font(.system(size: 20))
+                .foregroundStyle(notice.succeeded ? MacPalette.blue : MacPalette.orange)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(verbatim: notice.title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    if notice.succeeded {
+                        Button("Open") {
+                            model.historyRequest = model.historyRoute(forRecording: notice.fileName)
+                            openWindow(id: "history")
+                            model.partsRecoveryNotice = nil
+                        }
+                        .keyboardShortcut(.defaultAction)
+                    } else {
+                        Button("Show in Finder") {
+                            NSWorkspace.shared.activateFileViewerSelecting(notice.leftParts)
+                            model.partsRecoveryNotice = nil
+                        }
+                        .keyboardShortcut(.defaultAction)
+                    }
+                    Button("Got It") { model.partsRecoveryNotice = nil }
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 320, alignment: .leading)
+        .task(id: notice.id) {
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            if model.partsRecoveryNotice?.id == notice.id { model.partsRecoveryNotice = nil }
+        }
     }
 }
 #endif

@@ -11,10 +11,20 @@ enum PreparationText {
         fraction.formatted(.percent.precision(.fractionLength(0)))
     }
 
-    /// «Готовим видео · 42 %»; «Готовим видео…» until the first step is done.
+    /// «Готовим видео · 42 %»; «Готовим видео…» until the first step is done. «Восстанавливаем видео · 42 %» for the
+    /// parts a crash left unjoined (`AppModel.recoverLeftoverParts`).
     static func title(_ preparation: AppModel.VideoPreparation?) -> String {
-        guard let fraction = preparation?.fraction, fraction > 0 else { return String(localized: "Preparing video…") }
-        return String(localized: "Preparing video · \(percent(fraction))")
+        let recovering = preparation?.recoveredParts != nil
+        guard let fraction = preparation?.fraction, fraction > 0 else {
+            return recovering ? String(localized: "Recovering video…") : String(localized: "Preparing video…")
+        }
+        return recovering ? String(localized: "Recovering video · \(percent(fraction))")
+                          : String(localized: "Preparing video · \(percent(fraction))")
+    }
+
+    /// Why a recording is being put back together now.
+    static var recovering: String {
+        String(localized: "The recording broke off in a crash. Putting it back together from its parts.")
     }
 
     /// «ещё ≈ 6 мин», «ещё ≈ 40 с»; `nil` until the pace is clear.
@@ -77,7 +87,7 @@ struct PreparationPoster: View {
                 ProgressView()
                     .controlSize(compact ? .small : .regular)
                     .tint(.white)
-                Text("Preparing video…").font(compact ? .callout : .body)
+                Text(verbatim: PreparationText.title(preparation)).font(compact ? .callout : .body)
             }
         }
         .foregroundStyle(.white.opacity(0.75))

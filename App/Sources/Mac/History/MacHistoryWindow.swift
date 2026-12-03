@@ -75,6 +75,16 @@ struct MacHistoryWindow: View {
         .onChange(of: controller.showsInspector) {
             if !controller.showsInspector { controller.player.player.pause() }
         }
+        // «Открыть» in a note (a recording put back together after a crash): that row, in view.
+        .onChange(of: model.historyRequest, initial: true) {
+            guard let route = model.historyRequest else { return }
+            model.historyRequest = nil
+            controller.scope = .all
+            DispatchQueue.main.async {
+                controller.selection = route
+                controller.scrollRequest += 1
+            }
+        }
         .onAppear {
             #if DEBUG
             // `--demo-history` keeps its sample trainings in memory only: reloading would drop them.

@@ -14,13 +14,13 @@ export interface RecordingPart {
   offset: number
 }
 
-type Job = { kind: 'check'; path: string } | { kind: 'write'; parts: RecordingPart[]; output: string; replacing: string }
+type Job = { kind: 'check' | 'frames'; path: string } | { kind: 'write'; parts: RecordingPart[]; output: string; replacing: string }
 
 export class MediaFinalizer {
   private window: BrowserWindow | null = null
   private ready: Promise<void> | null = null
   private nextId = 1
-  private pending = new Map<number, { job: Job; resolve: (value: unknown) => void; reject: (error: Error) => void }>()
+  private pending = new Map<number, { job: Job; resolve: (value: unknown) => void; reject: (error: Error) => void; progress?: (fraction: number) => void }>()
   private handles = new Map<number, number>()
   private nextHandle = 1
   private idleTimer: NodeJS.Timeout | null = null
@@ -34,7 +34,7 @@ export class MediaFinalizer {
       const full = normalize(path)
       if (!this.roots().some((root) => full.startsWith(normalize(root) + sep))) return false
       return [...this.pending.values()].some(({ job }) => {
-        if (job.kind === 'check') return !writing && normalize(job.path) === full
+        if (job.kind !== 'write') return !writing && normalize(job.path) === full
         if (writing) return normalize(job.output) === full
         return job.parts.some((part) => normalize(part.path) === full)
       })
@@ -80,6 +80,10 @@ export class MediaFinalizer {
       if (fd !== undefined) closeSync(fd)
       this.handles.delete(handle)
     })
+    ipcMain.on('media:progress', (event, id: number, fraction: number) => {
+      if (!this.isMediaWindow(event) || typeof fraction !== 'number' || !Number.isFinite(fraction)) return
+      this.pending.get(id)?.progress?.(Math.min(1, Math.max(0, fraction)))
+    })
     ipcMain.on('media:done', (event, id: number, result: { ok: boolean; value?: unknown; error?: string }) => {
       if (!this.isMediaWindow(event)) return
       const pending = this.pending.get(id)
@@ -96,16 +100,22 @@ export class MediaFinalizer {
     return (await this.run({ kind: 'check', path })) as boolean
   }
 
+  /// Whether the file has video frames: false for a part that got only go2rtc's header (the camera's first keyframe
+  /// never came). Throws when it cannot be read.
+  async hasFrames(path: string): Promise<boolean> {
+    return (await this.run({ kind: 'frames', path })) as boolean
+  }
+
   /// Finalizes one file in place (parts = [itself at 0]) or joins parts into `output`; returns the parts that went
   /// into it (one without video or unreadable is left out; `output` itself unreadable fails the write). The result
   /// is written to a temporary file next to `output` first and replaces it only when complete. If it can't (the file
   /// is held open for too long), the finished temporary file is kept next to it rather than lost, and goes in place at
-  /// the next launch (`restoreKeptFiles`).
-  async write(parts: RecordingPart[], output: string): Promise<string[]> {
+  /// the next launch (`restoreKeptFiles`). `progress`: the part of the work done (0…1), as it goes.
+  async write(parts: RecordingPart[], output: string, progress?: (fraction: number) => void): Promise<string[]> {
     const temp = output.replace(/\.mp4$/i, '') + `.finalizing-${Date.now()}.mp4`
     let used: string[]
     try {
-      used = ((await this.run({ kind: 'write', parts, output: temp, replacing: output })) as { used: string[] }).used
+      used = ((await this.run({ kind: 'write', parts, output: temp, replacing: output }, progress)) as { used: string[] }).used
       if (!existsSync(temp) || statSync(temp).size === 0) throw new Error('empty result')
     } catch (error) {
       try {
@@ -124,12 +134,12 @@ export class MediaFinalizer {
     return used
   }
 
-  private async run(job: Job): Promise<unknown> {
+  private async run(job: Job, progress?: (fraction: number) => void): Promise<unknown> {
     if (this.idleTimer) clearTimeout(this.idleTimer)
     await this.ensureWindow()
     const id = this.nextId++
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { job, resolve, reject })
+      this.pending.set(id, { job, resolve, reject, progress })
       this.window?.webContents.send('media:job', { id, ...job })
     })
   }

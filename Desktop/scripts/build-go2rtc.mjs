@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// GoMobile/xiaomi-cs2/conn.go and GoMobile/mp4/muxer.go are copies of v1.9.14 files:
+// GoMobile/xiaomi-cs2/conn.go, GoMobile/mp4/muxer.go and GoMobile/core/writebuffer.go are copies of v1.9.14 files:
 // port them (and the patches below) before changing the version, as build.sh says.
 const GO2RTC_VERSION = 'v1.9.14'
 const GO2RTC_REPO = 'https://github.com/AlexxIT/go2rtc'
@@ -31,6 +31,7 @@ const COPIES = [
   ['api', 'internal/api'], // API guard, runtime LAN credentials, Relisten
   ['xiaomi-cs2', 'pkg/xiaomi/miss/cs2'], // our CS2 transport (copy of v1.9.14 conn.go)
   ['mp4', 'pkg/mp4'], // recordings keep real time (copy of v1.9.14 muxer.go)
+  ['core', 'pkg/core'], // a closed stream.mp4 doesn't crash (copy of v1.9.14 writebuffer.go with master's Close)
   ['xiaomi-miss', 'pkg/xiaomi/miss'], // Xiaomi sound follows the camera's clock, the pan/tilt step
   ['desktop', 'desktop'], // package main of go2rtc.exe
 ]
@@ -74,7 +75,7 @@ const CHECKS = [
 ]
 
 // What GoMobile/README.md and build.sh test after patching (GoMobile tests live in these packages).
-const TEST_PACKAGES = ['./pkg/mp4', './pkg/xiaomi/miss', './pkg/xiaomi/miss/cs2', './internal/api', './internal/xiaomi']
+const TEST_PACKAGES = ['./pkg/core', './pkg/mp4', './pkg/xiaomi/miss', './pkg/xiaomi/miss/cs2', './internal/api', './internal/xiaomi']
 
 function fail(message) {
   console.error(`build-go2rtc: ${message}`)

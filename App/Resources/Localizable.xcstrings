@@ -447,6 +447,16 @@
         }
       }
     },
+    "%lld Macs online" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac онлайн: %lld"
+          }
+        }
+      }
+    },
     "%lld MB" : {
       "localizations" : {
         "ru" : {
@@ -467,6 +477,16 @@
         }
       }
     },
+    "%lld ms" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld мс"
+          }
+        }
+      }
+    },
     "%lld of %@" : {
       "localizations" : {
         "ru" : {
@@ -483,6 +503,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld из %lld"
+          }
+        }
+      }
+    },
+    "%lld, recovered after a crash" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld, восстановлено после сбоя"
           }
         }
       }
@@ -696,6 +726,16 @@
         }
       }
     },
+    "About 10 seconds." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Около 10 секунд."
+          }
+        }
+      }
+    },
     "account %@" : {
       "localizations" : {
         "ru" : {
@@ -866,6 +906,16 @@
         }
       }
     },
+    "Address not known yet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адрес пока неизвестен"
+          }
+        }
+      }
+    },
     "after #%lld — %@" : {
       "localizations" : {
         "ru" : {
@@ -882,6 +932,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "после %lld — %@"
+          }
+        }
+      }
+    },
+    "After %lld s in the background: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После %lld с в фоне: %@"
           }
         }
       }
@@ -1056,6 +1116,16 @@
         }
       }
     },
+    "An iPhone away from home with no link up knocks here with a new one." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сюда стучится iPhone вне дома, когда связи нет: с предложением новой."
+          }
+        }
+      }
+    },
     "An iPhone on the same network shows this Mac’s camera and runs the training." : {
       "localizations" : {
         "ru" : {
@@ -1102,6 +1172,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ещё выход"
+          }
+        }
+      }
+    },
+    "Another iPhone runs this training. The Mac can make this one the main iPhone." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тренировку ведёт другой iPhone. Сделать этот основным можно на Mac."
           }
         }
       }
@@ -1186,6 +1266,26 @@
         }
       }
     },
+    "at home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "дома"
+          }
+        }
+      }
+    },
+    "At home (Wi‑Fi)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дома (Wi‑Fi)"
+          }
+        }
+      }
+    },
     "At launch and every 6 hours the app checks for a new version and shows “Update” in the toolbar. It downloads when you say so." : {
       "localizations" : {
         "ru" : {
@@ -1216,6 +1316,46 @@
         }
       }
     },
+    "Away from Home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вне дома"
+          }
+        }
+      }
+    },
+    "away from home: checking…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "вне дома: проверяем…"
+          }
+        }
+      }
+    },
+    "away from home: won’t work" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "вне дома: не получится"
+          }
+        }
+      }
+    },
+    "away from home: works" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "вне дома: работает"
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "ru" : {
@@ -1232,6 +1372,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вернулись"
+          }
+        }
+      }
+    },
+    "Back on the home network" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снова в домашней сети"
           }
         }
       }
@@ -1706,16 +1856,6 @@
         }
       }
     },
-    "Camera, recording, and log are on the %@" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Камера, запись и лог — на %@"
-          }
-        }
-      }
-    },
     "Cameras from the Mi Home app" : {
       "localizations" : {
         "ru" : {
@@ -1732,6 +1872,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Меняется только у камер Mi Home."
+          }
+        }
+      }
+    },
+    "can open a port (%@) and has the public address" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "может открыть порт (%@), и его адрес — публичный"
+          }
+        }
+      }
+    },
+    "can open a port (%@), but the provider has its own NAT on top" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "может открыть порт (%@), но у провайдера сверху свой NAT"
+          }
+        }
+      }
+    },
+    "can’t open a port (no NAT-PMP or UPnP answer)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "открыть порт не может (нет ответа NAT-PMP и UPnP)"
           }
         }
       }
@@ -1792,6 +1962,36 @@
         }
       }
     },
+    "Carrier NAT" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAT оператора"
+          }
+        }
+      }
+    },
+    "Cellular data is off for Waiting Paws" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сотовые данные выключены для Waiting Paws"
+          }
+        }
+      }
+    },
+    "cellular, %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "по сотовой, %@"
+          }
+        }
+      }
+    },
     "Change exits and breaks right during the training · ⌘E" : {
       "localizations" : {
         "ru" : {
@@ -1828,6 +2028,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "изменён"
+          }
+        }
+      }
+    },
+    "changes the port for each address — a direct link is unlikely" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "меняет порт для каждого адреса — прямая связь вряд ли получится"
+          }
+        }
+      }
+    },
+    "changes the port for each address — fine while the other end keeps its port" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "меняет порт для каждого адреса — годится, пока другая сторона сохраняет порт"
           }
         }
       }
@@ -1898,6 +2118,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Проверить сейчас"
+          }
+        }
+      }
+    },
+    "Check Router" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверить роутер"
+          }
+        }
+      }
+    },
+    "Checked" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверено"
+          }
+        }
+      }
+    },
+    "Checked %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверено %@"
           }
         }
       }
@@ -2038,6 +2288,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыть без изменений · Esc"
+          }
+        }
+      }
+    },
+    "Closed|door" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closed"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыта"
           }
         }
       }
@@ -2234,6 +2500,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подключиться к %@"
+          }
+        }
+      }
+    },
+    "Connected · cellular" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На связи · по сотовой"
+          }
+        }
+      }
+    },
+    "Connected · cellular, %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На связи · по сотовой, %@"
+          }
+        }
+      }
+    },
+    "Connected · Wi‑Fi" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На связи · по Wi‑Fi"
           }
         }
       }
@@ -2514,6 +2810,16 @@
         }
       }
     },
+    "Couldn’t recover the video from %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось восстановить видео от %@"
+          }
+        }
+      }
+    },
     "Couldn’t save the log: %@" : {
       "localizations" : {
         "ru" : {
@@ -2550,6 +2856,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось начать запись: %@"
+          }
+        }
+      }
+    },
+    "couldn’t tell (one server answered)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "не определить (ответил один сервер)"
           }
         }
       }
@@ -2983,12 +3299,42 @@
         }
       }
     },
+    "Details" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подробности"
+          }
+        }
+      }
+    },
     "Diagnostics" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Диагностика"
+          }
+        }
+      }
+    },
+    "Didn’t work" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не получилось"
+          }
+        }
+      }
+    },
+    "Direct link works outside home too" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прямая связь работает и вне дома"
           }
         }
       }
@@ -3029,6 +3375,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Готово · Esc"
+          }
+        }
+      }
+    },
+    "Door for iPhones" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дверь для iPhone"
           }
         }
       }
@@ -3109,6 +3465,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дублировать · ⌘D"
+          }
+        }
+      }
+    },
+    "Each iPhone checks at home whether it can reach this Mac over cellular, straight, with no servers. Away from home the picture and the buttons go that way." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каждый iPhone дома проверяет, может ли он связаться с этим Mac по сотовой — напрямую, без серверов. Вне дома картинка и кнопки идут так."
           }
         }
       }
@@ -3279,6 +3645,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Все выходы — до конца плана, в среднем +%@"
+          }
+        }
+      }
+    },
+    "Every iPhone here can mark the exits (one of them is from an older Waiting Paws)." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отмечать выходы может любой iPhone (на одном из них старая версия Waiting Paws)."
           }
         }
       }
@@ -3986,6 +4362,16 @@
         }
       }
     },
+    "Got It" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Понятно"
+          }
+        }
+      }
+    },
     "Hallway" : {
       "localizations" : {
         "ru" : {
@@ -4066,7 +4452,30 @@
         }
       }
     },
+    "home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "дома"
+          }
+        }
+      }
+    },
+    "Home NAT" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAT дома"
+          }
+        }
+      }
+    },
     "http://192.168.1.10:1984" : {
+      "shouldTranslate" : false
+    },
+    "iCloud" : {
       "shouldTranslate" : false
     },
     "ID %@" : {
@@ -4155,6 +4564,16 @@
     "iPhone" : {
       "shouldTranslate" : false
     },
+    "iPhone Away from Home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone вне дома"
+          }
+        }
+      }
+    },
     "iPhone will show the camera and become a remote for this training." : {
       "localizations" : {
         "ru" : {
@@ -4185,6 +4604,26 @@
         }
       }
     },
+    "iPhones in this training" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone на тренировке"
+          }
+        }
+      }
+    },
+    "iPhones in This Training" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone на тренировке"
+          }
+        }
+      }
+    },
     "iPhones see this %@ under this name." : {
       "localizations" : {
         "ru" : {
@@ -4211,6 +4650,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На нём уже подключена камера «%@». iPhone покажет её и тренировку с %@, входить в Xiaomi не нужно."
+          }
+        }
+      }
+    },
+    "It’s checked by itself when this iPhone connects to the Mac at home." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверка идёт сама, когда iPhone подключается к Mac дома."
           }
         }
       }
@@ -4251,6 +4700,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Оставить расписание на пульте и поправить его на таймлайне · Esc"
+          }
+        }
+      }
+    },
+    "keeps the port — good for a direct link" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "сохраняет порт — подходит для прямой связи"
+          }
+        }
+      }
+    },
+    "Keeps the router open for %@ while the iPhone is away." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Держит роутер открытым для %@, пока iPhone вне дома."
+          }
+        }
+      }
+    },
+    "kept" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "уцелела"
+          }
+        }
+      }
+    },
+    "Knocking…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стучится…"
           }
         }
       }
@@ -4381,6 +4870,16 @@
         }
       }
     },
+    "Log and video" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Журнал и видео"
+          }
+        }
+      }
+    },
     "Log for the Trainer" : {
       "localizations" : {
         "ru" : {
@@ -4481,12 +4980,52 @@
         }
       }
     },
+    "lost" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "оборвалась"
+          }
+        }
+      }
+    },
+    "Lost" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Связь потеряна"
+          }
+        }
+      }
+    },
+    "Mac’s Door" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дверь Mac"
+          }
+        }
+      }
+    },
     "main thread %lld%%" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "главный поток %lld %%"
+          }
+        }
+      }
+    },
+    "Make Main" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сделать основным"
           }
         }
       }
@@ -4580,6 +5119,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "мин"
+          }
+        }
+      }
+    },
+    "min %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "мин. %@"
           }
         }
       }
@@ -4680,6 +5229,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Рядом"
+          }
+        }
+      }
+    },
+    "nearby — after the training" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "рядом — после тренировки"
+          }
+        }
+      }
+    },
+    "nearby — tap to switch" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "рядом — нажмите, чтобы переключиться"
+          }
+        }
+      }
+    },
+    "Needs a server to come back" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без сервера не восстановить"
           }
         }
       }
@@ -4797,6 +5376,16 @@
         }
       }
     },
+    "No answer for %lld s" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет ответа %lld с"
+          }
+        }
+      }
+    },
     "no camera" : {
       "localizations" : {
         "ru" : {
@@ -4877,6 +5466,16 @@
         }
       }
     },
+    "No cellular data" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет сотовых данных"
+          }
+        }
+      }
+    },
     "No color" : {
       "localizations" : {
         "ru" : {
@@ -4937,6 +5536,26 @@
         }
       }
     },
+    "No direct link at home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прямой связи дома нет"
+          }
+        }
+      }
+    },
+    "No direct link outside home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прямой связи вне дома нет"
+          }
+        }
+      }
+    },
     "No exits found in the copied text (“Exit 1 - 30 seconds”)." : {
       "localizations" : {
         "ru" : {
@@ -4977,6 +5596,36 @@
         }
       }
     },
+    "No home network: going direct" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет домашней сети — связь напрямую"
+          }
+        }
+      }
+    },
+    "No iCloud account" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет входа в iCloud"
+          }
+        }
+      }
+    },
+    "No iPhone has checked a direct link yet." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ни один iPhone ещё не проверял прямую связь."
+          }
+        }
+      }
+    },
     "No iPhone has connected yet." : {
       "localizations" : {
         "ru" : {
@@ -4993,6 +5642,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В этой сети нет Mac с открытым Waiting Paws"
+          }
+        }
+      }
+    },
+    "no NAT, a public address" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "без NAT, свой публичный адрес"
           }
         }
       }
@@ -5063,6 +5722,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "без плана"
+          }
+        }
+      }
+    },
+    "no public address from STUN" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "STUN не дал публичного адреса"
           }
         }
       }
@@ -5203,6 +5872,16 @@
         }
       }
     },
+    "No Wi‑Fi" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет Wi‑Fi"
+          }
+        }
+      }
+    },
     "No, Sign In to Xiaomi on iPhone" : {
       "localizations" : {
         "ru" : {
@@ -5225,6 +5904,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обычная"
+          }
+        }
+      }
+    },
+    "Not checked" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не проверена"
+          }
+        }
+      }
+    },
+    "Not checked yet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё не проверено"
+          }
+        }
+      }
+    },
+    "Not in this build" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет в этой сборке"
+          }
+        }
+      }
+    },
+    "Not known yet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока неизвестна"
+          }
+        }
+      }
+    },
+    "not on this network" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "не в этой сети"
           }
         }
       }
@@ -5485,6 +6214,16 @@
         }
       }
     },
+    "One iPhone marks the exits; the others see the camera and the timer. A new iPhone joins view-only." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выходы отмечает один iPhone, остальные видят камеру и таймер. Новый iPhone подключается только для просмотра."
+          }
+        }
+      }
+    },
     "online" : {
       "localizations" : {
         "ru" : {
@@ -5521,6 +6260,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть выход %lld в плане"
+          }
+        }
+      }
+    },
+    "Open Telegram" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть Telegram"
           }
         }
       }
@@ -5605,6 +6354,16 @@
         }
       }
     },
+    "Other Macs" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другие Mac"
+          }
+        }
+      }
+    },
     "Other Options" : {
       "localizations" : {
         "ru" : {
@@ -5635,6 +6394,32 @@
         }
       }
     },
+    "Outside (cellular)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вне дома (сотовая сеть)"
+          }
+        }
+      }
+    },
+    "outside|away from home" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "outside"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "вне дома"
+          }
+        }
+      }
+    },
     "Outside|step" : {
       "localizations" : {
         "en" : {
@@ -5647,6 +6432,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вышли"
+          }
+        }
+      }
+    },
+    "Over cellular" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По сотовой"
+          }
+        }
+      }
+    },
+    "Over cellular the Mac couldn’t be reached directly: a server will be needed. Details are in Settings." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через сотовую сеть до Mac напрямую не достучаться: понадобится сервер. Подробности — в настройках."
+          }
+        }
+      }
+    },
+    "Over cellular, without a server: %@, %@. It will keep working once you leave, while the app is open." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через сотовую сеть, без сервера: %@, %@. Связь сохранится, когда вы выйдете из дома, пока приложение открыто."
           }
         }
       }
@@ -5821,6 +6636,16 @@
         }
       }
     },
+    "Parts" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Части"
+          }
+        }
+      }
+    },
     "Password" : {
       "localizations" : {
         "ru" : {
@@ -5857,6 +6682,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вставьте сообщение: выходы и перерывы пойдут по таймеру"
+          }
+        }
+      }
+    },
+    "Paste the Video in Telegram" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставьте видео в Telegram"
           }
         }
       }
@@ -6170,6 +7005,26 @@
     "REC" : {
       "shouldTranslate" : false
     },
+    "rechecked" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "перепроверена"
+          }
+        }
+      }
+    },
+    "rechecked over the link itself" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "перепроверена по самой связи"
+          }
+        }
+      }
+    },
     "Reconnect" : {
       "localizations" : {
         "ru" : {
@@ -6196,6 +7051,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подключаемся снова…"
+          }
+        }
+      }
+    },
+    "Reconnecting… %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переподключаемся… %@"
           }
         }
       }
@@ -6450,12 +7315,58 @@
         }
       }
     },
+    "recording|in progress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "recording"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "запись идёт"
+          }
+        }
+      }
+    },
     "Recordings use this quality too" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Записи — в этом же качестве"
+          }
+        }
+      }
+    },
+    "Recovering video" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстанавливаем видео"
+          }
+        }
+      }
+    },
+    "Recovering video · %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстанавливаем видео · %@"
+          }
+        }
+      }
+    },
+    "Recovering video…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстанавливаем видео…"
           }
         }
       }
@@ -6670,6 +7581,16 @@
         }
       }
     },
+    "Router" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Роутер"
+          }
+        }
+      }
+    },
     "RTSP and ONVIF — through your go2rtc" : {
       "localizations" : {
         "ru" : {
@@ -6795,6 +7716,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сохранять видео в Фото"
+          }
+        }
+      }
+    },
+    "saved on the %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "сохраняются на %@"
           }
         }
       }
@@ -6929,6 +7860,16 @@
         }
       }
     },
+    "Send Parts" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить части"
+          }
+        }
+      }
+    },
     "Send the log to the trainer" : {
       "localizations" : {
         "ru" : {
@@ -6949,6 +7890,16 @@
         }
       }
     },
+    "Send the video to the trainer, with the schedule’s title · ↩" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить тренеру видео с заголовком расписания · ↩"
+          }
+        }
+      }
+    },
     "Send to Trainer" : {
       "localizations" : {
         "ru" : {
@@ -6965,6 +7916,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отправить тренеру…"
+          }
+        }
+      }
+    },
+    "Send Video to Trainer" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить видео тренеру"
+          }
+        }
+      }
+    },
+    "Send Video to Trainer…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить видео тренеру…"
           }
         }
       }
@@ -7225,6 +8196,16 @@
         }
       }
     },
+    "Sign in to iCloud on this iPhone to find the Mac again after the app was closed." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войдите в iCloud на этом iPhone, чтобы находить Mac и после закрытия приложения."
+          }
+        }
+      }
+    },
     "Sign In to Xiaomi" : {
       "localizations" : {
         "ru" : {
@@ -7357,6 +8338,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вход прошёл, но go2rtc не вернул аккаунт. Попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "Signed in|iCloud" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вход выполнен"
           }
         }
       }
@@ -7707,22 +8704,22 @@
         }
       }
     },
+    "STUN servers didn’t answer" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "STUN-серверы не ответили"
+          }
+        }
+      }
+    },
     "Switch Back to Built-in" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вернуться к встроенному"
-          }
-        }
-      }
-    },
-    "Switch To" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переключиться на"
           }
         }
       }
@@ -7803,6 +8800,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Синхронизируем с %@"
+          }
+        }
+      }
+    },
+    "Syncing works as usual. Details are in Settings." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синхронизация работает как обычно. Подробности — в настройках."
           }
         }
       }
@@ -7990,6 +8997,16 @@
         }
       }
     },
+    "The carrier’s network and the home router don’t let a direct link through. At home everything works as usual." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сеть оператора и домашний роутер не пропускают прямую связь. Дома всё работает как обычно."
+          }
+        }
+      }
+    },
     "The code arrives within a minute." : {
       "localizations" : {
         "ru" : {
@@ -8100,6 +9117,16 @@
         }
       }
     },
+    "the NATs let no packet through" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAT не пропустили ни одного пакета"
+          }
+        }
+      }
+    },
     "The password goes only to the built-in go2rtc on this iPhone; Waiting Paws doesn’t store it." : {
       "localizations" : {
         "ru" : {
@@ -8136,6 +9163,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пароль уходит только вашему серверу go2rtc, Waiting Paws его не хранит. Токен входа остаётся на сервере."
+          }
+        }
+      }
+    },
+    "the picture and sync go over it, %@ MB" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "по ней идут картинка и синхронизация, %@ МБ"
+          }
+        }
+      }
+    },
+    "The picture and syncing go over Wi‑Fi again." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Картинка и синхронизация снова идут по Wi‑Fi."
+          }
+        }
+      }
+    },
+    "The picture and syncing now go over cellular, straight to the Mac." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Картинка и синхронизация теперь идут через сотовую сеть прямо к Mac."
+          }
+        }
+      }
+    },
+    "The recording broke off in a crash. Putting it back together from its parts." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запись оборвалась при сбое, собираем её из частей."
           }
         }
       }
@@ -8270,6 +9337,16 @@
         }
       }
     },
+    "The video can be sent once it is ready." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видео можно будет отправить, когда оно будет готово."
+          }
+        }
+      }
+    },
     "The video is in the history on the %@" : {
       "localizations" : {
         "ru" : {
@@ -8286,6 +9363,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Видео появится в истории"
+          }
+        }
+      }
+    },
+    "The video will be copied. Open a chat in Telegram and press ⌘V: Telegram sends it as a video, compressed and playable in the chat, and the caption is typed there. Telegram’s share menu would send a file." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видео будет скопировано. Откройте чат в Telegram и нажмите ⌘V — Telegram отправит его как видео: сжатое, с воспроизведением прямо в чате, а подпись вводится там же. Через меню «Поделиться» Telegram получил бы файл."
           }
         }
       }
@@ -8490,6 +9577,16 @@
         }
       }
     },
+    "This iPhone" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот iPhone"
+          }
+        }
+      }
+    },
     "This iPhone was linked before but couldn’t confirm it. If it wasn’t forgotten on the iPhone, choose Decline." : {
       "localizations" : {
         "ru" : {
@@ -8606,6 +9703,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Таймеры, расписание и лог работают. С камерой вы увидите собаку, пока вы за дверью, и сможете записывать видео."
+          }
+        }
+      }
+    },
+    "Title copied — paste it as the caption" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заголовок скопирован — вставьте его как подпись"
           }
         }
       }
@@ -8756,16 +9863,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Шаг тренировки"
-          }
-        }
-      }
-    },
-    "Training synced with “%@”" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Тренировка синхронизирована с «%@»"
           }
         }
       }
@@ -8942,6 +10039,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Включить звук камеры в приложении (запись всегда со звуком)"
+          }
+        }
+      }
+    },
+    "Turn on cellular data for Waiting Paws in Settings → Cellular." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включите сотовые данные для Waiting Paws: Настройки → Сотовая связь."
           }
         }
       }
@@ -9226,6 +10333,16 @@
         }
       }
     },
+    "Video from %@ recovered" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видео от %@ восстановлено"
+          }
+        }
+      }
+    },
     "Video not prepared" : {
       "localizations" : {
         "ru" : {
@@ -9292,6 +10409,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Только видео"
+          }
+        }
+      }
+    },
+    "View-only" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Только просмотр"
+          }
+        }
+      }
+    },
+    "View-only: another iPhone marks the exits" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Только просмотр: выходы отмечает другой iPhone"
           }
         }
       }
@@ -9465,6 +10602,16 @@
         }
       }
     },
+    "When Wi‑Fi drops, the picture and the buttons switch to cellular by themselves — straight to the Mac, no servers." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда Wi‑Fi пропадает, картинка и кнопки сами переходят на сотовую связь — прямо на Mac, без серверов."
+          }
+        }
+      }
+    },
     "Where go2rtc runs — the server that pulls video from the camera." : {
       "localizations" : {
         "ru" : {
@@ -9541,6 +10688,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Без связи с «%@» её здесь не видно."
+          }
+        }
+      }
+    },
+    "Won’t work away from home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вне дома не получится"
+          }
+        }
+      }
+    },
+    "Works away from home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Можно смотреть вне дома"
+          }
+        }
+      }
+    },
+    "Works directly" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работает напрямую"
+          }
+        }
+      }
+    },
+    "Works while the app is open" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работает, пока приложение открыто"
           }
         }
       }

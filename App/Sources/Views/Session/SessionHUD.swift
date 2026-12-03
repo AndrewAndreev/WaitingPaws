@@ -287,17 +287,28 @@ struct ReadoutContent {
     /// A label that only says what the number is («Тихо — входите через»): neither «нельзя» nor «можно».
     static let neutralLabel = Color.white.opacity(0.72)
 
-    /// Outside: how long «Фальстарт» still counts, by the trainer's rule («в первые 20 секунд…»); nil without one.
+    /// Outside: how long «Фальстарт» still counts, by the trainer's rule («в первые 20 секунд…»), else 20 seconds
+    /// (`TrainingPlan.falseStartButtonWindow`); nil elsewhere.
     func falseStartLeft(at now: Date) -> TimeInterval? {
-        guard case .away = session.phase, let window = session.plan.falseStartWindow else { return nil }
-        return window - session.elapsed(at: now)
+        guard case .away = session.phase else { return nil }
+        return session.plan.falseStartButtonWindow - session.elapsed(at: now)
     }
 
-    /// «Фальстарт» is there: always in a break; outside until the trainer's window has passed.
+    /// «Фальстарт» is there: always in a break; outside until its window has passed.
     func showsFalseStart(at now: Date) -> Bool {
         guard canFalseStart else { return false }
         return (falseStartLeft(at: now) ?? 1) > 0
     }
+
+    /// A long exit — planned for 5 minutes or more, or an extra one without a planned time: its «Вернулись» is slid,
+    /// not tapped (`SlideButton`). Behind the door that long the owner leaves the app now and then, and a tap as the
+    /// app went away ended an hour's exit after six minutes (the owner, 2026-11-20).
+    var slidesBackInside: Bool {
+        guard case .away = session.phase, let exit = session.currentExit else { return false }
+        return exit.isOpen || exit.duration >= Self.longExit
+    }
+
+    static let longExit: TimeInterval = 5 * 60
 
     /// The break after the schedule's last exit: «Ещё выход» is offered next to «Завершить».
     var canStartOpenExit: Bool {
@@ -963,11 +974,11 @@ enum TypeScale {
 
 /// The two buttons: the next step — «Вышли» (pink, toward an exit), «Вернулись» outside (blue, toward the break) —
 /// and «Фальстарт», orange as a false start is everywhere (not before the first exit: nothing to repeat yet). Outside,
-/// «Фальстарт» counts down the trainer's window («в первые 20 секунд…») with a line running out under its word, and
-/// then folds away, the step taking the whole row. After the schedule's last exit: «Завершить» in the step's place and
-/// «Ещё выход» (an extra one without a planned time) beside it — a training ends only with that. At the accessibility
-/// sizes one under the other, their words growing on; there a folded «Фальстарт» keeps its place, so the card doesn't
-/// change its height.
+/// «Фальстарт» counts down the trainer's window («в первые 20 секунд…», else 20 seconds) with a line running out under
+/// its word, and then folds away, the step taking the whole row. After the schedule's last exit: «Завершить» in the
+/// step's place and «Ещё выход» (an extra one without a planned time) beside it — a training ends only with that. At
+/// the accessibility sizes one under the other, their words growing on; there a folded «Фальстарт» keeps its place, so
+/// the card doesn't change its height. Outside on a long exit «Вернулись» is slid, not tapped (`SlideButton`).
 struct ReadoutActions: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -986,24 +997,34 @@ struct ReadoutActions: View {
             let showsFalseStart = content.showsFalseStart(at: context.date) && !beforeFirst
             layout {
                 if let step = content.step {
-                    BigButton(title: step.title, icon: step.icon, style: step == .backInside ? .rest : .primary,
-                              height: height, growsWithText: stacked) {
-                        switch step {
-                        case .outside: session.markBehindDoor()
-                        case .backInside: session.endExit()
-                        case .finish: onFinish()
+                    if step == .backInside, content.slidesBackInside {
+                        SlideButton(title: step.title, icon: step.icon, style: .rest, height: height,
+                                    growsWithText: stacked) {
+                            Self.notePress("Back Inside, slid")
+                            session.endExit()
+                        }
+                    } else {
+                        BigButton(title: step.title, icon: step.icon, style: step == .backInside ? .rest : .primary,
+                                  height: height, growsWithText: stacked) {
+                            Self.notePress("\(step)")
+                            switch step {
+                            case .outside: session.markBehindDoor()
+                            case .backInside: session.endExit()
+                            case .finish: onFinish()
+                            }
                         }
                     }
                 }
                 if showsFalseStart {
                     falseStartButton(content, stacked: stacked)
                         .overlay(alignment: .bottom) {
-                            if let falseStartLeft, let window = session.plan.falseStartWindow {
+                            if let falseStartLeft {
                                 // How long it still counts: a line running out under the word.
                                 Capsule()
                                     .fill(Theme.warning.opacity(0.7))
                                     .frame(height: 3)
-                                    .scaleEffect(x: max(0, falseStartLeft / window), anchor: .leading)
+                                    .scaleEffect(x: max(0, falseStartLeft / session.plan.falseStartButtonWindow),
+                                                 anchor: .leading)
                                     .padding(.horizontal, 18)
                                     .padding(.bottom, 7)
                                     .animation(.linear(duration: 0.5), value: falseStartLeft)
@@ -1019,6 +1040,7 @@ struct ReadoutActions: View {
                 if content.canStartOpenExit {
                     BigButton(title: String(localized: "Another Exit"), icon: .outside, style: .secondary, height: height,
                               growsWithText: stacked) {
+                        Self.notePress("Another Exit")
                         session.startOpenExit()
                     }
                 }
@@ -1027,14 +1049,139 @@ struct ReadoutActions: View {
         }
     }
 
+    /// A press that came while the app was not in front — in the log: one such ended the owner's hour-long exit
+    /// (2026-11-20, the app inactive from 40 s before it until 2 s after), and what state lets a tap through then is
+    /// still to be found.
+    static func notePress(_ what: String) {
+        #if os(iOS)
+        let state = UIApplication.shared.applicationState
+        guard state != .active else { return }
+        print("[session] «\(what)» pressed while the app was \(state == .inactive ? "inactive" : "in the background")")
+        #endif
+    }
+
     /// «Фальстарт» — the exit it is about is the one the card shows (the pink chip); VoiceOver hears its number.
     private func falseStartButton(_ content: ReadoutContent, stacked: Bool) -> some View {
         BigButton(title: String(localized: "False Start"), systemImage: "arrow.uturn.backward", style: .caution,
                   height: height, growsWithText: stacked) {
+            Self.notePress("False Start")
             model.falseStart()
         }
         .accessibilityLabel(content.falseStartAccessibilityLabel)
         .accessibilityHint(content.falseStartHint ?? "")
+    }
+}
+
+/// A step slid, not tapped — «Вернулись» of a long exit (`ReadoutContent.slidesBackInside`): the knob with the
+/// step's door on the left of a track in the step's colour, its words in the rest of it. Slid most of the way it does
+/// the step; let go sooner it springs back, and a tap only nudges it to show which way it goes. The same height and
+/// colour as the button it replaces, so the card doesn't change. VoiceOver: a button (a double-tap does it).
+struct SlideButton: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var title: String
+    var icon: StepIcon.Kind
+    var style: BigButtonStyle = .rest
+    var height: CGFloat = 52
+    var growsWithText = false
+    var action: () -> Void
+
+    @State private var offset: CGFloat = 0
+    @State private var done = false
+
+    /// How far it has to go: most of the way, so a swipe across the card on the way home doesn't count.
+    static let threshold: CGFloat = 0.8
+    private let inset: CGFloat = 4
+
+    var body: some View {
+        let size = 17 * scale
+        let rowHeight = growsWithText ? max(height, size * 2.0) : height
+        let knob = rowHeight - inset * 2
+        GeometryReader { geometry in
+            let travel = max(1, geometry.size.width - knob - inset * 2)
+            let progress = min(1, max(0, offset / travel))
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(style.background.opacity(0.2))
+                // The way slid so far, filled behind the knob.
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(style.background.opacity(0.3))
+                    .frame(width: knob + offset)
+                    .padding(inset)
+                words(size: size)
+                    .padding(.leading, knob + inset * 2)
+                    .padding(.trailing, 10)
+                    .frame(maxWidth: .infinity)
+                    .opacity(1 - min(1, progress * 1.6))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(style.background)
+                    .frame(width: knob, height: knob)
+                    .overlay { StepIcon(kind: icon, size: size).foregroundStyle(style.foreground) }
+                    .offset(x: inset + offset)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard !done else { return }
+                        offset = min(travel, max(0, value.translation.width))
+                    }
+                    .onEnded { value in
+                        guard !done else { return }
+                        if offset >= travel * Self.threshold {
+                            finish(travel: travel)
+                        } else if abs(value.translation.width) < 6 && abs(value.translation.height) < 6 {
+                            nudge()
+                        } else {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { offset = 0 }
+                        }
+                    }
+            )
+        }
+        .frame(height: rowHeight)
+        .sensoryFeedback(.impact(weight: .medium), trigger: done) { _, now in now }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { action() }
+    }
+
+    /// The step's words and »» toward where the knob goes; the words alone where both don't fit (half a row, beside
+    /// «Фальстарт»).
+    private func words(size: CGFloat) -> some View {
+        let text = Text(title).font(.system(size: size, weight: .semibold, design: .rounded))
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                text
+                Image(systemName: "chevron.right.2")
+                    .font(.system(size: size * 0.8, weight: .bold))
+                    .opacity(0.7)
+            }
+            text.lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .foregroundStyle(style.background)
+    }
+
+    private var scale: CGFloat {
+        growsWithText && typeSize.isAccessibilitySize ? TypeScale.factor(typeSize) : TypeScale.capped(typeSize)
+    }
+
+    private func finish(travel: CGFloat) {
+        done = true
+        withAnimation(.smooth(duration: 0.15)) { offset = travel }
+        action()
+        // The step moves the card on and this goes; if it doesn't (no answer from the Mac yet), back to the start.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            done = false
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { offset = 0 }
+        }
+    }
+
+    /// A tap: the knob jumps a little the way it goes and comes back.
+    private func nudge() {
+        withAnimation(.spring(response: 0.18, dampingFraction: 0.6)) { offset = 26 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.55)) { offset = 0 }
+        }
     }
 }
 
@@ -1264,17 +1411,71 @@ struct SummaryCard: View {
                         .foregroundStyle(Theme.warning)
                 }
 
-                ShareLink(item: log, preview: SharePreview(record.plan.displayTitle)) {
-                    Label("Send to Trainer", systemImage: "square.and.arrow.up")
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.black)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 52)
-                        .background(Theme.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                }
-                .buttonStyle(PressableButtonStyle())
+                sendButton(log: log)
             }
         }
+    }
+
+    /// The video with the schedule's first line as its caption when the video is on this iPhone (until it is ready:
+    /// how far its preparing is, the button waits); otherwise the log as text (no recording, or it is on the Mac).
+    @ViewBuilder
+    private func sendButton(log: String) -> some View {
+        switch model.videoForSharing(record) {
+        case .ready(let url):
+            #if os(iOS)
+            Button {
+                // The file under the schedule's title, and the title as the caption (Telegram and Messages take it).
+                ActivitySheet.present([model.titledVideoForSharing(url, title: record.plan.shareTitle), record.plan.shareTitle])
+            } label: {
+                sendLabel(String(localized: "Send Video to Trainer"), systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(PressableButtonStyle())
+            #else
+            ShareLink(item: url, message: Text(verbatim: record.plan.shareTitle)) {
+                sendLabel(String(localized: "Send Video to Trainer"), systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(PressableButtonStyle())
+            #endif
+        case .preparing(let preparation):
+            VStack(spacing: 6) {
+                HStack(spacing: 8) {
+                    ProgressView().tint(.black)
+                    Text(verbatim: PreparationText.title(preparation))
+                }
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .foregroundStyle(.black.opacity(0.7))
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background(Theme.accent.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(alignment: .bottom) {
+                    if let fraction = preparation?.fraction, fraction > 0 {
+                        ProgressView(value: min(1, fraction))
+                            .tint(.black.opacity(0.6))
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 6)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                Text(verbatim: PreparationText.remaining(preparation)
+                     ?? String(localized: "The video can be sent once it is ready."))
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+        case .none:
+            ShareLink(item: log, preview: SharePreview(record.plan.displayTitle)) {
+                sendLabel(String(localized: "Send to Trainer"), systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(PressableButtonStyle())
+        }
+    }
+
+    private func sendLabel(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.system(size: 17, weight: .semibold, design: .rounded))
+            .foregroundStyle(.black)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+            .background(Theme.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     /// What goes to the trainer, as a table: plan and fact of each attempt in the same columns, a repeat named as one
@@ -1466,3 +1667,23 @@ struct SummaryCard: View {
         }
     }
 }
+
+#if os(iOS)
+/// The system's share sheet over whatever is on screen, for items SwiftUI's `ShareLink` can't carry together: a video
+/// with its caption (Telegram, Messages and Mail take the text as the caption).
+enum ActivitySheet {
+    @MainActor
+    static func present(_ items: [Any]) {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first,
+              var top = scene.keyWindow?.rootViewController ?? scene.windows.first?.rootViewController else { return }
+        while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        if let popover = controller.popoverPresentationController { // iPad
+            popover.sourceView = top.view
+            popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 1, height: 1)
+        }
+        top.present(controller, animated: true)
+    }
+}
+#endif

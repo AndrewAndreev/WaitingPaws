@@ -37,6 +37,7 @@ import {
 } from './logic'
 import { dayMonth, recordingsText, trainingsAccusative, trainingsText } from './format'
 import { checkFiles, useMedia } from './media'
+import { useRecoveries } from './recovery'
 import { INSPECTOR_MAX, INSPECTOR_MIN, historyUI, player, remember, useHistoryUI } from './state'
 import { HistoryTable, type RowActions } from './HistoryTable'
 import { ProgressPanel } from './ProgressPanel'
@@ -48,7 +49,7 @@ import { Inspector } from './Inspector'
 export function HistoryPage() {
   const historyRevision = useStore((store) => store.app?.historyRevision ?? 0)
   const finalizingKey = useStore((store) => (store.app?.finalizing ?? []).join('\n'))
-  const [list, setList] = useState<{ records: TrainingRecord[]; clips: ClipFile[]; revision: number } | null>(null)
+  const [list, setList] = useState<{ records: TrainingRecord[]; clips: ClipFile[]; recoveredParts: Record<string, number>; revision: number } | null>(null)
   const scope = useHistoryUI((store) => store.scope)
   const search = useHistoryUI((store) => store.search)
   const sort = useHistoryUI((store) => store.sort)
@@ -58,6 +59,7 @@ export function HistoryPage() {
   const videos = useMedia((store) => store.videos)
   const selection = useStore((store) => store.historySelection)
   const finalizing = useMemo(() => new Set<string>(finalizingKey ? finalizingKey.split('\n') : []), [finalizingKey])
+  const recoveries = useRecoveries()
 
   // History and clips: fetched again whenever they change (and when a file finishes finalizing: new sizes).
   useEffect(() => {
@@ -65,8 +67,8 @@ export function HistoryPage() {
     const revision = historyRevision
     void call('history.list').then((result) => {
       if (cancelled || !result) return
-      const { records, clips } = result as HistoryList
-      setList({ records: records as TrainingRecord[], clips, revision })
+      const { records, clips, recoveredParts } = result as HistoryList
+      setList({ records: records as TrainingRecord[], clips, recoveredParts: recoveredParts ?? {}, revision })
     })
     return () => {
       cancelled = true
@@ -297,7 +299,13 @@ export function HistoryPage() {
         <aside className="history__inspector" aria-label={t('Inspector')}>
           <Splitter />
           <div className="hinspector__scroll" key={selected ? keyOf(selected) : 'none'}>
-            <Inspector row={selected} preparing={selected?.video ? finalizing.has(selected.video.fileName) : false} actions={actions} />
+            <Inspector
+              row={selected}
+              preparing={selected?.video ? finalizing.has(selected.video.fileName) : false}
+              recovery={selected?.video ? recoveries.get(selected.video.fileName) ?? null : null}
+              recoveredParts={selected?.video ? list.recoveredParts[selected.video.fileName] ?? null : null}
+              actions={actions}
+            />
           </div>
         </aside>
       )}

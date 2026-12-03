@@ -9,6 +9,7 @@ import WaitingPawsCore
 /// live in the timeline's header, «Завершить» in the toolbar.
 struct ConsoleReadout: View {
     @Environment(AppModel.self) private var model
+    @Environment(MacUIState.self) private var ui
     @Environment(\.colorScheme) private var scheme
     let session: TrainingSession
     /// The trainer's text under the buttons: the owner's own words, open unless folded (here and before the start).
@@ -181,7 +182,7 @@ struct ConsoleReadout: View {
 
     /// The next step (Space) and the false start (⌫), as on the iPhone: blue toward a break, pink toward an exit.
     /// Before the first exit «Вышли» alone. Outside, «Фальстарт» runs out with the trainer's window («в первые 20
-    /// секунд…»), its line shrinking, and folds away; in the last break «Завершить» leads and «Ещё выход» after it
+    /// секунд…», else 20 seconds), its line shrinking, and folds away; in the last break «Завершить» leads and «Ещё выход» after it
     /// starts an extra exit without a planned time.
     private func buttons(_ content: ReadoutContent) -> some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
@@ -195,7 +196,8 @@ struct ConsoleReadout: View {
                         switch step {
                         case .outside: session.markBehindDoor()
                         case .backInside: session.endExit()
-                        case .finish: model.finishSession()
+                        // As everywhere else the training and its recording end: asked first.
+                        case .finish: ui.confirmFinish = true
                         }
                     }
                 }
@@ -215,11 +217,12 @@ struct ConsoleReadout: View {
                     .accessibilityLabel(content.falseStartAccessibilityLabel)
                     .accessibilityHint(content.falseStartHint ?? "")
                     .overlay(alignment: .bottom) {
-                        if let falseStartLeft, let window = session.plan.falseStartWindow {
+                        if let falseStartLeft {
                             Capsule()
                                 .fill(MacPalette.orange.opacity(0.7))
                                 .frame(height: 3)
-                                .scaleEffect(x: max(0, falseStartLeft / window), anchor: .leading)
+                                .scaleEffect(x: max(0, falseStartLeft / session.plan.falseStartButtonWindow),
+                                             anchor: .leading)
                                 .padding(.horizontal, 14)
                                 .padding(.bottom, 4)
                                 .animation(.linear(duration: 0.5), value: falseStartLeft)

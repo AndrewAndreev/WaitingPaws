@@ -16,7 +16,8 @@ import {
   SortAscendingIcon,
   SortDescendingIcon,
 } from '../ui/icons'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, Spinner, Tooltip } from '../ui/kit'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, ProgressRing, Spinner, Tooltip } from '../ui/kit'
+import type { PartsRecovery } from '@shared/api'
 import {
   completedExits,
   falseStarts,
@@ -33,6 +34,7 @@ import {
 } from './logic'
 import { dayText } from './format'
 import { useThumbnail } from './media'
+import { recoveryTitle, useRecoveries } from './recovery'
 import { useDelayed } from './useDelayed'
 import { useSize } from './useSize'
 
@@ -103,6 +105,7 @@ export function HistoryTable({
   const columns = size.width > 0 ? fitColumns(all, size.width - INSET * 2 - 2) : all
   const template = gridTemplate(columns)
   const selectedIndex = rows.findIndex((row) => keyOf(row) === selectedKey)
+  const recoveries = useRecoveries()
 
   // Bring the selection into view when asked from outside (the chart, another page).
   useEffect(() => {
@@ -213,6 +216,7 @@ export function HistoryTable({
               columns={columns}
               selected={keyOf(row) === selectedKey}
               preparing={row.video ? finalizing.has(row.video.fileName) : false}
+              recovery={row.video ? recoveries.get(row.video.fileName) ?? null : null}
               longestEver={longestEver}
               actions={actions}
             />
@@ -221,7 +225,7 @@ export function HistoryTable({
   )
 }
 
-function Row({ row, columns, selected, preparing, longestEver, actions }: { row: HistoryRow; columns: Column[]; selected: boolean; preparing: boolean; longestEver: number; actions: RowActions }) {
+function Row({ row, columns, selected, preparing, recovery, longestEver, actions }: { row: HistoryRow; columns: Column[]; selected: boolean; preparing: boolean; recovery: PartsRecovery | null; longestEver: number; actions: RowActions }) {
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -237,7 +241,7 @@ function Row({ row, columns, selected, preparing, longestEver, actions }: { row:
         >
           {columns.map((column) => (
             <div key={column.key} role="gridcell" className={'hcell' + (column.end ? ' hcell--end' : '')}>
-              <Cell row={row} column={column.key} preparing={preparing} longestEver={longestEver} />
+              <Cell row={row} column={column.key} preparing={preparing} recovery={recovery} longestEver={longestEver} />
             </div>
           ))}
         </div>
@@ -301,20 +305,26 @@ function Dash({ title }: { title?: string }) {
   )
 }
 
-function Cell({ row, column, preparing, longestEver }: { row: HistoryRow; column: SortKey; preparing: boolean; longestEver: number }) {
+function Cell({ row, column, preparing, recovery, longestEver }: { row: HistoryRow; column: SortKey; preparing: boolean; recovery: PartsRecovery | null; longestEver: number }) {
   const record = row.record
   switch (column) {
     case 'date':
       return (
         <>
-          <Thumbnail row={row} preparing={preparing} />
+          <Thumbnail row={row} preparing={preparing} recovery={recovery} />
           <span className="ellipsis">{dayText(row.date)}</span>
         </>
       )
     case 'start':
       return <span className="tabular">{formatTime(row.date)}</span>
     case 'title':
-      return (
+      // «Восстанавливаем видео · 42 %» while a crash's parts go back into it (as the Mac's and the iPhone's rows: the
+      // title with the percent was cut off in the column).
+      return recovery ? (
+        <span className="ellipsis tabular muted" title={t('The recording broke off in a crash. Putting it back together from its parts.')}>
+          {recoveryTitle(recovery)}
+        </span>
+      ) : (
         <span className={'ellipsis' + (row.kind === 'clip' ? ' muted' : '')} title={row.title}>
           {row.title}
         </span>
@@ -359,7 +369,8 @@ function Cell({ row, column, preparing, longestEver }: { row: HistoryRow; column
       return duration >= 0 ? <span className="tabular">{DurationText.clock(duration)}</span> : <Dash />
     }
     case 'video':
-      return <VideoCell row={row} preparing={preparing} />
+      // Recovering: its size is still to come (the ring and the percent are on the row already).
+      return recovery ? null : <VideoCell row={row} preparing={preparing} />
   }
 }
 
@@ -387,13 +398,15 @@ function VideoCell({ row, preparing }: { row: HistoryRow; preparing: boolean }) 
 
 /// Small 16:9 frame at the start of the row (MacHistoryThumbnail): a frame of the video once it has been read,
 /// or a quiet tile (the paw for a training kept only as a log) so the column stays aligned.
-function Thumbnail({ row, preparing }: { row: HistoryRow; preparing: boolean }) {
+function Thumbnail({ row, preparing, recovery }: { row: HistoryRow; preparing: boolean; recovery: PartsRecovery | null }) {
   const [onScreen, ref] = useOnScreen<HTMLSpanElement>()
   const fileName = row.video?.exists === false ? null : row.video?.fileName ?? null
   const thumbnail = useThumbnail(fileName, onScreen && !preparing)
-  const help = row.kind === 'clip' ? t('Recording without training') : row.video ? t('Training') : t('Training without video')
+  const help = recovery ? recoveryTitle(recovery) : row.kind === 'clip' ? t('Recording without training') : row.video ? t('Training') : t('Training without video')
   let content: ReactNode = null
-  if (!row.video) content = row.kind === 'clip' ? <ClipIcon /> : <PawFilledIcon className="hthumb__paw" />
+  // A crash's parts going back into the video: a ring where its frame will be.
+  if (recovery) content = <ProgressRing fraction={recovery.fraction} size={15} />
+  else if (!row.video) content = row.kind === 'clip' ? <ClipIcon /> : <PawFilledIcon className="hthumb__paw" />
   else if (thumbnail?.kind === 'image') content = <img src={thumbnail.url} alt="" draggable={false} />
   else if (thumbnail?.kind === 'video') content = <VideoHost element={thumbnail.element} />
   else if (thumbnail?.kind === 'failed') content = <ClipIcon />

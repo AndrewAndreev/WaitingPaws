@@ -807,7 +807,53 @@ private struct SettingsIPhonePane: View {
         } else {
             parts.append(String(localized: "Connection allowed"))
         }
+        if let away = P2PText.awayShort(model.p2p.status(paired.deviceID, .out)) { parts.append(away) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// «Прямая связь (тест)» on the Mac: each iPhone's two links as this Mac answers them, the NATs, and the router (could
+/// it give this Mac a stable address for an iPhone away from home?).
+private struct MacP2PSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let links = model.p2p
+        let devices = model.syncHost.pairedDevices.filter { links.hasAny($0.deviceID) }
+        let homeNAT = devices.lazy.compactMap { links.status($0.deviceID, .lan)?.nat ?? links.status($0.deviceID, .out)?.nat }.first
+        Section {
+            if devices.isEmpty {
+                Text("No iPhone has checked a direct link yet.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(devices) { paired in
+                Text(paired.name).font(.headline)
+                ForEach(P2PLinkKind.allCases, id: \.self) { kind in
+                    P2PLinkRow(kind: kind, status: links.status(paired.deviceID, kind))
+                }
+                P2PNATRow(title: String(localized: "Carrier NAT"), nat: links.status(paired.deviceID, .out)?.peerNat, peer: homeNAT)
+            }
+            P2PNATRow(title: String(localized: "Home NAT"), nat: homeNAT)
+            LabeledContent {
+                Button("Check Router") { links.probeRouter() }
+                    .disabled(links.isProbingRouter)
+            } label: {
+                Text("Router")
+                Text(P2PText.router(links.router, checking: links.isProbingRouter, publicIP: homeNAT?.publicIP))
+            }
+            LabeledContent {
+                Text(P2PText.door(links.doorStatus)).textSelection(.enabled)
+            } label: {
+                Text("Door for iPhones")
+                Text(P2PText.doorDetail(links.doorStatus))
+            }
+        } header: {
+            Text("iPhone Away from Home")
+        } footer: {
+            Text("Each iPhone checks at home whether it can reach this Mac over cellular, straight, with no servers. Away from home the picture and the buttons go that way.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -846,6 +892,8 @@ private struct SettingsDiagnosticsPane: View {
                 Text("Useful if the camera won’t connect or a recording stopped unexpectedly.")
             }
         }
+        // The iPhones' direct links in detail (the iPhone pane says only whether each works away from home).
+        MacP2PSection()
     }
 }
 

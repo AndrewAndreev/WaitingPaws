@@ -32,8 +32,10 @@ if [ ! -d "$SRC/.git" ]; then
   git clone --depth 1 --branch "$GO2RTC_VERSION" https://github.com/AlexxIT/go2rtc "$SRC"
 fi
 
-mkdir -p "$SRC/mobile"
+mkdir -p "$SRC/mobile" "$SRC/pkg/p2p"
 cp "$HERE"/mobile/*.go "$SRC/mobile/"
+# The direct iPhone ↔ Mac link (an experiment, GoMobile/p2p): a WebRTC data channel on go2rtc's pion, public STUN only.
+cp "$HERE"/p2p/*.go "$SRC/pkg/p2p/"
 # Additions to go2rtc's own packages: camera settings via Mi Cloud (/api/xiaomi/miot), forgetting an
 # account (/api/xiaomi/logout), cameras of shared homes (/api/xiaomi/cameras), turning a pan/tilt camera
 # (/api/xiaomi/motor, which reaches the stream's camera session through internal/streams/waitingpaws.go), the API
@@ -46,7 +48,7 @@ cp "$HERE"/api/*.go "$SRC/internal/api/"
 # 1-2. Xiaomi CS2 transport: our copy of pkg/xiaomi/miss/cs2/conn.go (bigger UDP and reorder buffers, a full command
 #      queue drops instead of killing the connection, no "unknown msg" spam, stats in the log). It is a copy of
 #      v1.9.14: compare with upstream before changing GO2RTC_VERSION.
-[ "$GO2RTC_VERSION" = "v1.9.14" ] || { echo "GoMobile/xiaomi-cs2/conn.go and GoMobile/mp4/muxer.go are based on v1.9.14: port them to $GO2RTC_VERSION first"; exit 1; }
+[ "$GO2RTC_VERSION" = "v1.9.14" ] || { echo "GoMobile/xiaomi-cs2/conn.go, GoMobile/mp4/muxer.go and GoMobile/core/writebuffer.go are based on v1.9.14: port them to $GO2RTC_VERSION first"; exit 1; }
 cp "$HERE"/xiaomi-cs2/*.go "$SRC/pkg/xiaomi/miss/cs2/"
 # 2a. Recordings keep real time: our copy of pkg/mp4/muxer.go keeps the source's pauses (frames the camera never sent,
 #     a reconnect) in /api/stream.mp4 instead of cutting each one over 1 s down to 1 ms, and the Xiaomi sound follows
@@ -54,6 +56,10 @@ cp "$HERE"/xiaomi-cs2/*.go "$SRC/pkg/xiaomi/miss/cs2/"
 #     xiaomi-miss/motor.go adds the pan/tilt step (MISS 0x112) to the camera session.
 cp "$HERE"/mp4/*.go "$SRC/pkg/mp4/"
 cp "$HERE"/xiaomi-miss/*.go "$SRC/pkg/xiaomi/miss/"
+# 2b. A closed stream.mp4 doesn't take the app down: our copy of pkg/core/writebuffer.go has go2rtc master's Close
+#     (PR 2339, in no release up to v1.9.15), so frames still queued for a recording's part that a camera switch closed
+#     fail instead of going into the response net/http already took back (nil pointer in bufio, 2026-11-24).
+cp "$HERE"/core/*.go "$SRC/pkg/core/"
 MP4API="$SRC/internal/mp4/mp4.go"
 sed -i '' 's|^	cons := mp4.NewConsumer(medias)$|&; cons.KeepTimeline() // Waiting Paws: GoMobile/mp4/muxer.go|' "$MP4API"
 grep -q 'cons.KeepTimeline() // Waiting Paws' "$MP4API" || { echo "stream.mp4 timeline patch failed"; exit 1; }

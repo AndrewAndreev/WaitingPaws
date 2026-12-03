@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld('media', {
   close: (handle: number) => ipcRenderer.invoke('media:close', handle),
   log: (line: string) => ipcRenderer.send('wp:log', line),
   onJob: (handler: (job: unknown) => void) => ipcRenderer.on('media:job', (_event, job) => handler(job)),
+  progress: (id: number, fraction: number) => ipcRenderer.send('media:progress', id, fraction),
   done: (id: number, result: unknown) => ipcRenderer.send('media:done', id, result),
 })

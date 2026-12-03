@@ -1,6 +1,6 @@
 import { app, clipboard, ClipboardItem, shell } from 'electron'
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { Go2RTCClient, Go2RTCServer, queryValue } from '@core/go2rtcClient'
 import { TrainingSession, type TrainingSessionSnapshot } from '@core/trainingSession'
@@ -8,12 +8,13 @@ import { TrainingPlan } from '@core/models'
 import { SessionLogFormatter, type TrainingRecord } from '@core/sessionLog'
 import { SessionStore } from '@core/sessionStore'
 import { setCoreLanguage, setCoreRegion, tr } from '@core/localization'
-import type { AppState, RecordingClip, XiaomiQuality } from '@shared/api'
+import { RecordingParts, type PlacedFile, type RecordingLeftover, type RecordingManifest } from '@core/recordingParts'
+import type { AppState, PartsRecoveryNotice, RecordingClip, XiaomiQuality } from '@shared/api'
 import { secondAfterChoosing, type Settings } from '@shared/settings'
 import { EmbeddedGo2RTC, LAN_USERNAME } from './go2rtc'
 import { StreamRecorder } from './recorder'
 import { MediaFinalizer } from './finalizer'
-import { removeKeptFiles, removeRecordingParts, restoreKeptFiles } from './files'
+import { mayHoldMedia, recordingParts, removeKeptFiles, removeRecordingParts, restoreKeptFiles } from './files'
 import { SettingsStore } from './settings'
 import { RecordStore } from './storage'
 import { CameraModesController } from './cameraModes'
@@ -37,9 +38,13 @@ interface RecordingSegment {
 }
 
 /// Where a part's video lands in the recording.
-function placedAt(segment: RecordingSegment): number {
+function placedAt(segment: Pick<RecordingSegment, 'startedAt' | 'mediaStartedAt'>): number {
   return segment.mediaStartedAt ?? segment.startedAt
 }
+
+/// How long after launch the parts a crash left unjoined are put back together: the camera and the window first (as
+/// the Mac's `recoverLeftoverParts`).
+const RECOVERY_DELAY = 8000
 
 /// The settings that choose the go2rtc server.
 const CONNECTION_KEYS: (keyof Settings)[] = ['connectionMode', 'serverURL', 'serverUsername', 'serverPassword']
@@ -82,6 +87,20 @@ export class AppBackend {
   /// The app is going away: nothing starts recording any more.
   private quitting = false
 
+  /// Recordings whose parts a crash left unjoined, queued at launch (`recoverLeftoverParts`): a finalize from the
+  /// history waits for it, a delete deletes after it. Quitting does not wait (a recovery cut short runs again at the
+  /// next launch: the main file is replaced only when the joined one is complete).
+  private recoveryTasks = new Map<string, Promise<void>>()
+  /// The one being put back together now: «Восстанавливаем видео · 42 %».
+  private recovering = new Map<string, { date: number; parts: number; fraction: number; startedAt: number; remaining: number | null }>()
+  private deletedWhileRecovering = new Set<string>()
+  /// What the last recovery came to: the note by «История», until it is dismissed.
+  private partsRecoveryNotice: PartsRecoveryNotice | null = null
+  private nextNoticeId = 1
+  /// How many parts a recording's video was put back together from after a crash: «Части: 13, восстановлено после
+  /// сбоя» (the Mac keeps it on the file, an extended attribute).
+  private recoveredParts: Record<string, number> = readJSON(join(paths.userData, 'recovered-parts.json'))
+
   private xiaomiQuality: XiaomiQuality | null = null
   private xiaomiSource: string | null = null
   private videoSize: { width: number; height: number } | null = null
@@ -113,6 +132,7 @@ export class AppBackend {
     this.recorder.onFirstFragment = () => {
       const last = this.segments[this.segments.length - 1]
       if (last && last.path === this.recorder.filePath) last.mediaStartedAt = this.recorder.firstFragmentAt
+      this.saveRecordingManifest()
     }
     this.go2rtc.onStatus((status) => {
       if (status.kind === 'running') {
@@ -154,6 +174,9 @@ export class AppBackend {
     // Finished files that could not replace their recording last time go in before the history lists the folder.
     await restoreKeptFiles(this.store.recordingsDirectory)
     await this.reloadHistory()
+    // Queued before the window can open one of them (a finalize then waits for its recovery), run once the camera
+    // and the window are up.
+    void this.recoverLeftoverParts(RECOVERY_DELAY)
     this.applyDemoArguments()
     this.ready = true
     this.emit()
@@ -264,6 +287,8 @@ export class AppBackend {
       lastClip: this.lastClip,
       historyRevision: this.historyRevision,
       finalizing: [...this.finalizing],
+      recovering: [...this.recovering].map(([fileName, item]) => ({ fileName, date: item.date, fraction: item.fraction, parts: item.parts, remaining: item.remaining })),
+      partsRecovery: this.partsRecoveryNotice,
       camera: { xiaomiQuality: this.xiaomiQuality, xiaomiSource: this.xiaomiSource, videoSize: this.videoSize, playerGeneration: this.playerGeneration },
       cameraModes: this.cameraModes.view(),
       sync: { ...this.sync.view(), hostName: this.sync.name },
@@ -611,18 +636,26 @@ export class AppBackend {
     // Nothing arrived (stopped right away, or the stream never delivered): drop the empty file quietly.
     if (wasRecording && filled.length === 0 && main) {
       removeQuietly(main)
+      this.removeManifest(basename(main))
       this.currentRecordingPath = null
       return
     }
     if (deleteFile && main) {
       removeQuietly(main)
       for (const part of filled) if (part.path !== main) removeQuietly(part.path)
+      this.removeManifest(basename(main))
       this.currentRecordingPath = null
       return
     }
     if (!wasRecording || !main) return
     const needsJoin = filled.length > 1 || filled[0]?.path !== main
-    const work = needsJoin ? this.trackFinalizing(basename(main), () => this.joinRecording(main, filled, startedAt)) : this.finalizeRecording(main)
+    // The parts' list stays until they are in the video: a join cut short (Windows ended the session meanwhile) is
+    // finished at the next launch (`recoverLeftoverParts`).
+    const work = needsJoin
+      ? this.trackFinalizing(basename(main), async () => {
+          if (await this.joinRecording(main, filled, startedAt)) this.removeManifest(basename(main))
+        })
+      : (this.removeManifest(basename(main)), this.finalizeRecording(main))
     const task = work.then(async () => {
       await this.reloadClips()
       this.emit()
@@ -681,12 +714,13 @@ export class AppBackend {
     const stream = this.settings.value.streamName
     if (!this.resuming || !main || !client || !stream) return
     const number = this.segments.length + 1
-    const directory = join(this.store.recordingsDirectory, '.parts')
+    const directory = this.partsDirectory
     mkdirSync(directory, { recursive: true })
-    const path = join(directory, `${basename(main, '.mp4')}-part${number}.mp4`)
+    const path = join(directory, RecordingParts.partName(basename(main), number))
     try {
       this.recorder.start(client.mp4URL(stream), Go2RTCServer.authorizationHeader(client.server), path)
       this.segments.push({ path, startedAt: this.recorder.startedAt ?? Date.now(), bytes: 0, mediaStartedAt: null })
+      this.saveRecordingManifest()
       this.resuming = false
       if (number !== this.lastRequestedPart) log(`[rec] waiting for the camera to write part ${number}`)
       this.lastRequestedPart = number
@@ -698,8 +732,9 @@ export class AppBackend {
   }
 
   /// Puts the parts of a recording the camera broke off back into its first file, each at the time its video began
-  /// to arrive (the Mac's `RecordingFinalizer.join`; the first part's first frame starts the video).
-  private async joinRecording(output: string, parts: RecordingSegment[], startedAt: number): Promise<void> {
+  /// to arrive (the Mac's `RecordingFinalizer.join`; the first part's first frame starts the video). False when the
+  /// join failed (its parts stay where they are).
+  private async joinRecording(output: string, parts: RecordingSegment[], startedAt: number): Promise<boolean> {
     const name = basename(output)
     this.finalizing.add(name)
     this.emit()
@@ -711,8 +746,10 @@ export class AppBackend {
       // A part left out of the join (no video, unreadable) stays in `.parts`, as on the Mac.
       for (const path of used) if (path !== output) removeQuietly(path)
       log(`[rec] joined ${used.length} parts into ${name}`)
+      return true
     } catch (error) {
       log(`[rec] joining ${name} failed: ${(error as Error).message}`)
+      return false
     } finally {
       this.finalizing.delete(name)
       this.emit()
@@ -720,11 +757,15 @@ export class AppBackend {
   }
 
   /// Turns a finished recording into a regular MP4 with an AAC sound track. Cheap for files that are already done;
-  /// a call while the file is joined or finalized (the history opening it, copying it) waits for that instead.
+  /// a call while the file is joined, finalized or recovered (the history opening it, copying it) waits for that
+  /// instead.
   finalizeRecording(path: string): Promise<void> {
     const name = basename(path)
     const running = this.finalizeTasks.get(name)
     if (running) return running
+    // After its recovery: that finalizes it too, unless no part had video (then the main file may still be raw).
+    const recovery = this.recoveryTasks.get(name)
+    if (recovery) return recovery.then(() => this.finalizeRecording(path))
     return this.trackFinalizing(name, async () => {
       this.finalizing.add(name)
       this.emit()
@@ -752,6 +793,218 @@ export class AppBackend {
     })
     this.finalizeTasks.set(name, task)
     return task
+  }
+
+  // MARK: - Parts a crash left unjoined
+
+  /// `Recordings/.parts`: a recording's parts after its first one, until they are joined into it.
+  private get partsDirectory(): string {
+    return join(this.store.recordingsDirectory, RecordingParts.directoryName)
+  }
+
+  private manifestPath(main: string): string {
+    return join(this.partsDirectory, RecordingParts.manifestName(main))
+  }
+
+  /// The recording's parts with their times, next to them in `.parts` (`RecordingParts.encodeManifest`, the Mac's
+  /// `<main>.json`), from its second part on: a crash leaves the parts unjoined, and the next launch puts each one back
+  /// at its own time.
+  private saveRecordingManifest(): void {
+    const main = this.currentRecordingPath
+    if (!main || this.segments.length < 2) return
+    this.writeManifest(basename(main), {
+      parts: this.segments.map((segment) => ({ file: basename(segment.path), startedAt: segment.startedAt, mediaStartedAt: segment.mediaStartedAt })),
+      recoveryFailed: null,
+    })
+  }
+
+  private writeManifest(main: string, manifest: RecordingManifest): void {
+    const path = this.manifestPath(main)
+    const temp = `${path}.tmp`
+    try {
+      mkdirSync(this.partsDirectory, { recursive: true })
+      writeFileSync(temp, RecordingParts.encodeManifest(manifest))
+      renameSync(temp, path)
+    } catch (error) {
+      log(`[rec] could not write ${basename(path)}: ${(error as Error).message}`)
+    }
+  }
+
+  private loadManifest(main: string): RecordingManifest | null {
+    try {
+      return RecordingParts.decodeManifest(readFileSync(this.manifestPath(main), 'utf8'))
+    } catch {
+      return null
+    }
+  }
+
+  private removeManifest(main: string): void {
+    if (existsSync(this.manifestPath(main))) removeQuietly(this.manifestPath(main))
+  }
+
+  /// A recording stops by joining its parts (in `Recordings/.parts`) into its first file; a crash, or Windows ending the
+  /// session before the join ended, leaves them there, and the video holds only its first part. At launch (after
+  /// `delay`) they are joined now, one recording at a time, each part at its own time: from the parts' list next to
+  /// them, or from their files' dates for a recording made before there was one. As the Mac's `recoverLeftoverParts`.
+  recoverLeftoverParts(delay = 0): Promise<void> {
+    let files: string[]
+    let recordings: string[]
+    try {
+      files = readdirSync(this.partsDirectory)
+      recordings = readdirSync(this.store.recordingsDirectory)
+    } catch {
+      return Promise.resolve()
+    }
+    if (!files.some((name) => name.toLowerCase().endsWith('.mp4'))) return Promise.resolve()
+    const failed = new Set(recordings.filter((main) => files.includes(RecordingParts.manifestName(main)) && this.loadManifest(main)?.recoveryFailed === true))
+    const busy = new Set(this.recoveryTasks.keys())
+    if (this.currentRecordingPath) busy.add(basename(this.currentRecordingPath))
+    const leftovers = RecordingParts.leftovers(recordings, files, busy, failed)
+    if (!leftovers.length) return Promise.resolve()
+    log(`[rec] ${leftovers.length} recording(s) with parts an earlier run didn't join: recovering them${delay ? ` in ${delay / 1000} s` : ''}`)
+    // Their dates as they are now: a finalize of the main file before its turn would give it a new one.
+    const dates = leftovers.map((leftover) => this.fileDates(leftover))
+    let previous: Promise<void> = delay ? new Promise((resolve) => setTimeout(resolve, delay)) : Promise.resolve()
+    for (const [index, leftover] of leftovers.entries()) {
+      const task: Promise<void> = previous
+        .then(() => this.recoverParts(leftover, dates[index]))
+        .catch((error: unknown) => log(`[rec] recovering ${leftover.main} failed: ${(error as Error).message}`))
+        .finally(() => {
+          if (this.recoveryTasks.get(leftover.main) === task) this.recoveryTasks.delete(leftover.main)
+        })
+      this.recoveryTasks.set(leftover.main, task)
+      previous = task
+    }
+    return previous
+  }
+
+  /// When each file of `leftover` was created (its part was asked for) and last written.
+  private fileDates(leftover: RecordingLeftover): { created: Map<string, number>; modified: Map<string, number> } {
+    const created = new Map<string, number>()
+    const modified = new Map<string, number>()
+    const files = [join(this.store.recordingsDirectory, leftover.main), ...leftover.parts.map((part) => join(this.partsDirectory, part))]
+    for (const path of files) {
+      const stat = safeStat(path)
+      if (!stat) continue
+      // No creation date (a file system without one): the part can't be placed by it.
+      if (stat.birthtimeMs > 0) created.set(basename(path), stat.birthtimeMs)
+      modified.set(basename(path), stat.mtimeMs)
+    }
+    return { created, modified }
+  }
+
+  private async recoverParts(leftover: RecordingLeftover, dates: { created: Map<string, number>; modified: Map<string, number> }): Promise<void> {
+    const name = leftover.main
+    const main = join(this.store.recordingsDirectory, name)
+    // Its main file being prepared (opened in the history before this was queued): the join waits for that, not over it.
+    await this.finalizeTasks.get(name)
+    if (this.quitting || this.deletedWhileRecovering.has(name) || !existsSync(main)) return
+    const manifest = this.loadManifest(name)
+    const placed = RecordingParts.placement(leftover, manifest, dates.created, dates.modified)
+    if (!placed) {
+      log(`[rec] can't recover ${name}: a part has no date`)
+      return
+    }
+    const paths = [main, ...leftover.parts.map((part) => join(this.partsDirectory, part))]
+    const how = manifest ? 'by its parts\' list' : RecordingParts.isSequential(placed) ? 'one after another: the files\' dates don\'t hold' : 'by the files\' dates'
+    log(`[rec] recovering ${name} from ${paths.length} parts (${how})`)
+    this.recovering.set(name, { date: placed[0].startedAt, parts: paths.length, fraction: 0, startedAt: Date.now(), remaining: null })
+    this.finalizing.add(name)
+    this.emit()
+
+    let joined = false
+    let used: string[] = []
+    // No part with video at all: the main file is the whole recording, nothing to put back (and nothing to tell).
+    let nothingToJoin = false
+    try {
+      // A part that held nothing (no bytes, or only go2rtc's header: the camera's first keyframe never came) has
+      // nothing in it to lose.
+      const withVideo: number[] = []
+      for (let index = 1; index < paths.length; index++) {
+        if (await this.isEmptyPart(paths[index])) removeQuietly(paths[index])
+        else withVideo.push(index)
+      }
+      if (withVideo.length === 0) {
+        nothingToJoin = true
+        joined = true
+        log(`[rec] ${name}: its parts held no video, nothing to recover`)
+      } else {
+        const startedAt = placed[0].startedAt
+        used = await this.finalizer.write(
+          [...(safeSize(main) > 0 ? [0] : []), ...withVideo].map((index) => ({ path: paths[index], offset: offsetOf(placed[index], startedAt) })),
+          main,
+          (fraction) => this.recoveryProgress(name, fraction),
+        )
+        for (const path of used) if (path !== main) removeQuietly(path)
+        joined = true
+        log(`[rec] recovered ${name}: ${used.length} of ${paths.length} parts went into the video`)
+      }
+    } catch (error) {
+      log(`[rec] recovering ${name} failed: ${(error as Error).message}`)
+    }
+    // The parts still here have video the join could not take: they stay for the owner.
+    const left = paths.slice(1).filter((path) => existsSync(path))
+    const succeeded = joined && left.length === 0
+    if (succeeded) {
+      this.removeManifest(name)
+      // The parts the video is made of (an empty one held nothing).
+      if (!nothingToJoin) this.setRecoveredParts(name, used.length)
+    } else {
+      // Not tried again at every launch: it would only fail again (the note shows the parts).
+      this.writeManifest(name, { parts: manifest?.parts ?? placed, recoveryFailed: true })
+      log(`[rec] ${left.length} part(s) of ${name} stay in .parts`)
+    }
+    this.recovering.delete(name)
+    this.finalizing.delete(name)
+    await this.reloadClips()
+    this.historyRevision += 1
+    if (!nothingToJoin && !this.deletedWhileRecovering.has(name)) {
+      this.partsRecoveryNotice = { id: this.nextNoticeId++, fileName: name, date: placed[0].startedAt, succeeded }
+    }
+    this.emit()
+  }
+
+  /// A part with nothing in it to lose: no bytes at all, or only go2rtc's header (boxes without media, and a video track
+  /// without frames). False for one with video, and for one that cannot be read (it stays for the owner).
+  private async isEmptyPart(path: string): Promise<boolean> {
+    if (safeSize(path) === 0) return true
+    if (mayHoldMedia(path)) return false
+    try {
+      return !(await this.finalizer.hasFrames(path))
+    } catch {
+      return false
+    }
+  }
+
+  private recoveryProgress(name: string, fraction: number): void {
+    const item = this.recovering.get(name)
+    if (!item) return
+    item.fraction = fraction
+    // Seconds left, once the pace is clear (5 s and 3 % in): linear from the pace so far.
+    const elapsed = (Date.now() - item.startedAt) / 1000
+    item.remaining = fraction >= 0.03 && elapsed >= 5 ? (elapsed / fraction) * (1 - fraction) : null
+    this.emit()
+  }
+
+  private setRecoveredParts(fileName: string, count: number | null): void {
+    if (count === null && !(fileName in this.recoveredParts)) return
+    const next = { ...this.recoveredParts }
+    if (count === null) delete next[fileName]
+    else next[fileName] = count
+    this.recoveredParts = next
+    try {
+      mkdirSync(paths.userData, { recursive: true })
+      writeFileSync(join(paths.userData, 'recovered-parts.json'), JSON.stringify(next, null, 2))
+    } catch (error) {
+      log(`[rec] could not save recovered-parts.json: ${(error as Error).message}`)
+    }
+  }
+
+  /// «Показать в проводнике» in the note of a recovery that failed: the parts it could not take, in `.parts`.
+  private showLeftParts(fileName: string): void {
+    const [first] = recordingParts(this.store.recordingsDirectory, basename(fileName))
+    if (first) shell.showItemInFolder(first)
+    else if (existsSync(this.partsDirectory)) void shell.openPath(this.partsDirectory)
   }
 
   // MARK: - Camera quality and modes
@@ -968,12 +1221,16 @@ export class AppBackend {
   private removeLeftovers(fileName: string): void {
     if (!SessionStore.isRecordingFileName(fileName)) return
     const directory = this.store.recordingsDirectory
-    const work = this.finalizeTasks.get(fileName)
+    this.setRecoveredParts(fileName, null)
+    const recovery = this.recoveryTasks.get(fileName)
+    if (recovery) this.deletedWhileRecovering.add(fileName)
+    const work = this.finalizeTasks.get(fileName) ?? recovery
     if (!work) return removeRecordingParts(directory, fileName)
     void work.finally(() => {
       removeQuietly(join(directory, fileName))
       removeKeptFiles(directory, fileName)
       removeRecordingParts(directory, fileName)
+      this.deletedWhileRecovering.delete(fileName)
     })
   }
 
@@ -1172,7 +1429,7 @@ export class AppBackend {
     'recording.toggle': () => this.toggleRecording(),
     'recording.start': () => this.startRecording(),
     'recording.stop': () => this.stopRecording(false),
-    'history.list': () => ({ records: this.history, clips: this.clips }),
+    'history.list': () => ({ records: this.history, clips: this.clips, recoveredParts: this.recoveredParts }),
     'history.delete': (id: string, includingRecording: boolean) => this.deleteRecord(id, includingRecording),
     'history.deleteClip': (fileName: string) => this.deleteClip(fileName),
     'history.deleteAll': () => this.deleteAll(),
@@ -1191,6 +1448,11 @@ export class AppBackend {
     },
     'state.dismissError': () => {
       this.errorMessage = null
+      this.emit()
+    },
+    'state.dismissPartsRecovery': (id: number) => {
+      if (this.partsRecoveryNotice?.id !== id) return
+      this.partsRecoveryNotice = null
       this.emit()
     },
     'camera.setQuality': (quality: XiaomiQuality) => this.setQuality(quality),
@@ -1217,6 +1479,7 @@ export class AppBackend {
     'sync.respond': (requestId: string, allow: boolean) => this.sync.respond(requestId, allow),
     'sync.forget': (deviceId: string) => this.sync.forget(deviceId),
     'shell.showItem': (kind: string, name?: string) => {
+      if (kind === 'parts' && name) return this.showLeftParts(name)
       const target =
         kind === 'recordings' ? this.store.recordingsDirectory
         : kind === 'sessions' ? this.store.sessionsDirectory
@@ -1302,6 +1565,21 @@ function safeStat(path: string) {
 
 function safeSize(path: string): number {
   return safeStat(path)?.size ?? 0
+}
+
+/// Seconds from `startedAt` (the recording's first request) to where `file`'s video lands.
+function offsetOf(file: PlacedFile, startedAt: number): number {
+  return Math.max(0, (placedAt(file) - startedAt) / 1000)
+}
+
+function readJSON(path: string): Record<string, number> {
+  try {
+    const value = JSON.parse(readFileSync(path, 'utf8')) as unknown
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
+    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, number] => typeof entry[1] === 'number'))
+  } catch {
+    return {}
+  }
 }
 
 function isLocalHost(host: string): boolean {
