@@ -546,9 +546,11 @@ final class P2PLinks {
         let handle = links[key]
         knockWait?.cancel()
         knockWait = Task { [weak self] in
-            guard let self, await self.mailbox.post(sealed, box: box) else { return }
+            guard let self, let knocked = await self.mailbox.post(sealed, box: box) else { return }
             print("[p2p] out: knocked through iCloud, waiting for the Mac's answer")
             let payload = await self.mailbox.answer(box: box, nonce: knock.nonce, timeout: 50)
+            // The exchange is over either way: answered, no answer in time, or this wait called off.
+            self.mailbox.discard(knocked)
             guard !Task.isCancelled else { return } // the link came up another way, or another knock replaced it
             guard let payload, let answer = try? P2PDoorSeal.open(payload, secret: secret, .macToPhone),
                   self.doorGuard.accept(answer) else {
@@ -1106,11 +1108,19 @@ final class P2PNetwork: @unchecked Sendable {
 /// secret, `P2PDoorSeal.boxID`) and `payload` (sealed, `P2PDoorSeal`). An answer is named after the knock's nonce, so the
 /// iPhone fetches it by name; the Mac learns of a knock from a query subscription on `box` (a silent push) and also asks
 /// every `pollEvery` seconds. Anyone can read the public database, so nothing in it is readable without the key.
+///
+/// Nothing stays there past its exchange: the iPhone deletes its knock once the Mac answered or the wait ended, the
+/// Mac its answer `answerStays` after leaving it. Only a record's own device may delete it, so each keeps a list of
+/// what it left (`P2PMailboxLeftovers`, on disk) and finishes it at the next launch if the app quit first.
 @MainActor
 final class P2PMailbox {
     static let containerID = "iCloud.su.comrade.waitingpaws"
     static let knockType = "P2PKnock"
     static let answerType = "P2PAnswer"
+    /// The iPhone fetches an answer within its wait (`P2PLinks.knockAway`: 50 s after knocking).
+    nonisolated static let answerStays: TimeInterval = 60
+    /// A knock whose wait never ended (the app quit or crashed meanwhile) goes after this anyway.
+    nonisolated static let knockStays: TimeInterval = 90
     static let pollEvery: TimeInterval = 20
     /// While an iPhone that was just linked is away (`urgent`): a knock is found within a few seconds even when the
     /// silent push is late (Apple delivers those when it likes; 2026-11-16 they never beat the 20 s poll).
@@ -1128,7 +1138,26 @@ final class P2PMailbox {
     private var subscribed: Set<String> = []
     private var seen: Set<String> = []
     private var pollTask: Task<Void, Never>?
-    private var lastAnswer: [String: CKRecord.ID] = [:]
+
+    /// What this device left in the mailbox and when each goes, kept in `defaults`.
+    private let defaults: UserDefaults
+    private static let leftoversKey = "p2p.mailbox.leftovers"
+    private var leftovers: P2PMailboxLeftovers {
+        didSet { defaults.set(try? JSONEncoder().encode(leftovers), forKey: Self.leftoversKey) }
+    }
+    private var sweeping: Task<Void, Never>?
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        leftovers = defaults.data(forKey: Self.leftoversKey)
+            .flatMap { try? JSONDecoder().decode(P2PMailboxLeftovers.self, from: $0) } ?? P2PMailboxLeftovers()
+        // Builds before 2026-12-03 kept only the iPhone's last knock, deleted when the next one was left.
+        if let old = defaults.string(forKey: "p2p.mailbox.lastKnock") {
+            leftovers.add(old, at: Date())
+            defaults.removeObject(forKey: "p2p.mailbox.lastKnock")
+        }
+        sweepSoon()
+    }
 
     /// Not in previews and UI checks (no real iCloud there).
     var isUsable: Bool { !AppModel.isUIPreview && problem == nil }
@@ -1162,26 +1191,81 @@ final class P2PMailbox {
         }
     }
 
+    // MARK: Clearing up
+
+    /// `name`, left in the mailbox by this device, goes `seconds` from now.
+    private func leave(_ name: String, for seconds: TimeInterval) {
+        leftovers.add(name, at: Date().addingTimeInterval(seconds))
+        sweepSoon()
+    }
+
+    /// While anything is left: deletes what is due (looking every few seconds; after a failure, a minute later).
+    private func sweepSoon() {
+        guard sweeping == nil, !leftovers.isEmpty, !AppModel.isUIPreview else { return }
+        sweeping = Task { [weak self] in
+            while let next = self?.leftovers.next {
+                let wait = next.timeIntervalSinceNow
+                if wait > 0 {
+                    try? await Task.sleep(for: .seconds(min(wait, 5)))
+                } else if await self?.deleteDue() == false {
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
+            self?.sweeping = nil
+        }
+    }
+
+    /// Deletes the records due now; false when some could not be (offline, no iCloud account): they stay for later.
+    private func deleteDue() async -> Bool {
+        let names = leftovers.names(dueBy: Date())
+        guard !names.isEmpty else { return true }
+        do {
+            let (_, results) = try await db().modifyRecords(saving: [], deleting: names.map { CKRecord.ID(recordName: $0) },
+                                                            atomically: false)
+            var gone: [String] = []
+            for (id, result) in results {
+                switch result {
+                case .success:
+                    gone.append(id.recordName)
+                case .failure(let error as CKError) where error.code == .unknownItem || error.code == .permissionFailure:
+                    gone.append(id.recordName) // already gone, or another account's (this device can never delete it)
+                case .failure(let error):
+                    note(error, "clearing up")
+                }
+            }
+            leftovers.remove(gone)
+            if !gone.isEmpty { print("[p2p] mailbox: cleared \(gone.count) record(s)") }
+            return gone.count == names.count
+        } catch {
+            note(error, "clearing up")
+            return false
+        }
+    }
+
     // MARK: iPhone
 
-    /// Leaves a knock for the Mac (the previous one of this iPhone is deleted).
-    func post(_ payload: Data, box: String) async -> Bool {
+    /// Leaves a knock for the Mac; the record's name, for `discard` once the exchange is over (it goes after
+    /// `knockStays` anyway, also if the app quits first).
+    func post(_ payload: Data, box: String) async -> String? {
         let record = CKRecord(recordType: Self.knockType)
         record["box"] = box as NSString
         record["payload"] = payload as NSData
+        let name = record.recordID.recordName
+        leave(name, for: Self.knockStays)
         do {
             _ = try await db().save(record)
             problem = nil
-            let key = "p2p.mailbox.lastKnock"
-            if let previous = UserDefaults.standard.string(forKey: key) {
-                Task { try? await self.db().deleteRecord(withID: CKRecord.ID(recordName: previous)) }
-            }
-            UserDefaults.standard.set(record.recordID.recordName, forKey: key)
-            return true
+            return name
         } catch {
             note(error, "knock")
-            return false
+            discard(name) // it may have been saved all the same (a wait called off mid-save)
+            return nil
         }
+    }
+
+    /// The exchange a knock started is over (answered, no answer in time, or a link came up another way): its record goes.
+    func discard(_ name: String) {
+        leave(name, for: 0)
     }
 
     /// The Mac's answer to the knock `nonce`, asked for every 1.5 s until `timeout`.
@@ -1206,6 +1290,65 @@ final class P2PMailbox {
     static func answerName(box: String, nonce: String) -> String { "a-\(box)-\(nonce)" }
 
     #if DEBUG
+    /// `--ck-mailbox-check` (see `WaitingPawsApp.init`): runs `checkClearingUp`, then quits (1 when it failed).
+    nonisolated static func runClearingUpCheck() -> Never {
+        Task { @MainActor in exit(await checkClearingUp() ? 0 : 1) }
+        while true { RunLoop.main.run(until: Date().addingTimeInterval(0.5)) }
+    }
+
+    /// In the database of this build (Development for Debug), a knock and an answer are left and cleared as in an
+    /// exchange (the answer with a short stay), each step printed. Its list of leftovers lives in a defaults suite of its
+    /// own, so the app's list is untouched.
+    static func checkClearingUp() async -> Bool {
+        let suite = "p2p-mailbox-check"
+        guard let defaults = UserDefaults(suiteName: suite) else { return false }
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let mailbox = P2PMailbox(defaults: defaults)
+        func there(_ name: String) async -> Bool? {
+            do {
+                _ = try await mailbox.db().record(for: CKRecord.ID(recordName: name))
+                return true
+            } catch let error as CKError where error.code == .unknownItem {
+                return false
+            } catch {
+                print("[ck] check: \(name): \(error)")
+                return nil
+            }
+        }
+        func until(_ seconds: TimeInterval, _ done: () async -> Bool) async -> Bool {
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end {
+                if await done() { return true }
+                try? await Task.sleep(for: .seconds(0.5))
+            }
+            return await done()
+        }
+        let box = "check-\(UUID().uuidString.prefix(8))"
+
+        guard let knock = await mailbox.post(Data("knock".utf8), box: box) else {
+            print("[ck] check: the knock was not saved")
+            return false
+        }
+        let knockThere = await there(knock) == true
+        mailbox.discard(knock)
+        let knockCleared = await until(20) { mailbox.leftovers.isEmpty }
+        let knockGone = await there(knock) == false
+        print("[ck] check: knock saved \(knockThere), discarded: list empty \(knockCleared), gone \(knockGone)")
+
+        let answer = answerName(box: box, nonce: "check")
+        mailbox.answer(Data("answer".utf8), box: box, nonce: "check", stays: 10)
+        let answerThere = await until(8) { await there(answer) == true }
+        let keptForItsStay = !mailbox.leftovers.isEmpty
+        let answerCleared = await until(40) { mailbox.leftovers.isEmpty }
+        let answerGone = await there(answer) == false
+        print("[ck] check: answer saved \(answerThere), kept for its stay \(keptForItsStay), then list empty \(answerCleared), gone \(answerGone)")
+
+        let passed = knockThere && knockCleared && knockGone && answerThere && keptForItsStay && answerCleared && answerGone
+        print("[ck] check: \(passed ? "passed" : "FAILED")")
+        return passed
+    }
+
     /// `--ck-init-schema` (see `WaitingPawsApp.init`): blocks, then quits.
     nonisolated static func initDevelopmentSchema() -> Never {
         let database = CKContainer(identifier: containerID).publicCloudDatabase
@@ -1323,17 +1466,16 @@ final class P2PMailbox {
         onKnock?(payload, box)
     }
 
-    /// Leaves the answer to the knock `nonce` (the previous answer for this pair is deleted).
-    func answer(_ payload: Data, box: String, nonce: String) {
+    /// Leaves the answer to the knock `nonce`, for `stays` seconds (`answerStays`).
+    func answer(_ payload: Data, box: String, nonce: String, stays: TimeInterval = answerStays) {
         let record = CKRecord(recordType: Self.answerType, recordID: CKRecord.ID(recordName: Self.answerName(box: box, nonce: nonce)))
         record["box"] = box as NSString
         record["payload"] = payload as NSData
+        leave(record.recordID.recordName, for: stays)
         Task {
             do {
                 _ = try await db().save(record)
                 print("[p2p] mailbox: answered (\(box.prefix(6)))")
-                if let previous = lastAnswer[box] { try? await db().deleteRecord(withID: previous) }
-                lastAnswer[box] = record.recordID
             } catch {
                 note(error, "answer")
             }

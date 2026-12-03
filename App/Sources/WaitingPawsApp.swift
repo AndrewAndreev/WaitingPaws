@@ -15,6 +15,8 @@ struct WaitingPawsApp: App {
         // the record types and fields from it), deletes them and quits, before anything else starts. The `box` index
         // and the deploy to Production are done in the CloudKit Console.
         if CommandLine.arguments.contains("--ck-init-schema") { P2PMailbox.initDevelopmentSchema() }
+        // `--ck-mailbox-check`: a knock and an answer left in the Development database and cleared as after an exchange.
+        if CommandLine.arguments.contains("--ck-mailbox-check") { P2PMailbox.runClearingUpCheck() }
         #endif
         let model = AppModel()
         _model = State(initialValue: model)

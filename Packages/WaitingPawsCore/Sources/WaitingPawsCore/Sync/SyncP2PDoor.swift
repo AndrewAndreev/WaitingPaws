@@ -150,3 +150,35 @@ public struct P2PDoorStatus: Codable, Equatable, Sendable {
         try? JSONDecoder().decode(P2PDoorStatus.self, from: Data(json.utf8))
     }
 }
+
+/// The records a device left in the direct link's mailbox (the app's public CloudKit database) and when each goes: a
+/// knock once the exchange it started is over, an answer a minute after it was left (the iPhone fetches it within its
+/// wait). Only the device that made a record may delete it, so each keeps its own list, on disk: what its app had no
+/// time to delete before it quit or crashed goes at the next launch.
+public struct P2PMailboxLeftovers: Codable, Equatable, Sendable {
+    /// Record name → when it may go (seconds since 1970).
+    public private(set) var due: [String: Double] = [:]
+
+    public init() {}
+
+    public var isEmpty: Bool { due.isEmpty }
+
+    /// `name` goes at `time`, or at the earlier time it was already due.
+    public mutating func add(_ name: String, at time: Date) {
+        let at = time.timeIntervalSince1970
+        due[name] = min(due[name] ?? at, at)
+    }
+
+    /// The names due by `now`, the longest due first.
+    public func names(dueBy now: Date) -> [String] {
+        due.filter { $0.value <= now.timeIntervalSince1970 }.sorted { ($0.value, $0.key) < ($1.value, $1.key) }.map(\.key)
+    }
+
+    /// When the next one is due; nil when nothing is left.
+    public var next: Date? { due.values.min().map(Date.init(timeIntervalSince1970:)) }
+
+    /// Gone from the mailbox: deleted, never saved, or not this device's to delete.
+    public mutating func remove(_ names: some Sequence<String>) {
+        for name in names { due[name] = nil }
+    }
+}
