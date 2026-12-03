@@ -371,7 +371,7 @@ function Footer({ plan, valid, running, onStart, onDone }: { plan: TrainingPlan;
       <div className="plan-summary">
         <div className="plan-summary__line tabular">
           <span className="plan-summary__main">
-            {PlanFormat.exits(plan.exits.length)} · {PlanFormat.approx(TrainingPlan.estimatedDuration(plan))}
+            {PlanFormat.exits(plan.exits.length)} · {PlanFormat.estimate(plan)}
           </span>
           {valid && (
             <span className="muted ellipsis">

@@ -75,7 +75,11 @@ function summary(plan: TrainingPlan): string {
   if (plan.trainers) parts.push(plan.trainers)
   parts.push(plural(plan.exits.length, ['%d exit', '%d exits'], ['%d выход', '%d выхода', '%d выходов']))
   const estimated = TrainingPlan.estimatedDuration(plan)
-  parts.push(`≈ ${DurationText.short(Math.round(estimated / 60) * 60)}`)
+  // Exits of several times («50мин - 1ч 30мин»): from the shortest the training may be to the longest.
+  const shortest = TrainingPlan.estimatedShortestDuration(plan)
+  const minutes = (seconds: number) => DurationText.short(Math.round(seconds / 60) * 60)
+  parts.push(minutes(shortest) !== minutes(estimated) ? `≈ ${minutes(shortest)} – ${minutes(estimated)}` : `≈ ${minutes(estimated)}`)
+  // The end at the longest, as on the Mac (the timeline under it shows the range).
   parts.push(t('ends ≈ %@', formatTime(Date.now() + estimated * 1000)))
   return parts.join(' · ')
 }

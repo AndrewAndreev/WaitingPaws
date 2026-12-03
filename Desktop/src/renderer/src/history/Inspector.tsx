@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { t } from '@shared/i18n'
 import { DurationText } from '@core/durationText'
-import { SessionLogFormatter, type ExitResult, type TrainingRecord } from '@core/sessionLog'
+import { ExitResult, SessionLogFormatter, type TrainingRecord } from '@core/sessionLog'
 import { call, ui, useStore } from '../store'
 import { formatTime } from '../model'
 import { formatBytes } from '../format'
@@ -337,7 +337,8 @@ function ExitLog({ row, record, actions }: { row: HistoryRow; record: TrainingRe
   const notes = record.events.filter((event) => event.kind === 'note' && (event.detail ?? '') !== '')
   return (
     <div className="col" style={{ gap: 0 }}>
-      <div className="hlog" role="table" aria-label={t('Log')}>
+      {/* Exits of several times print «50:00–1:30:00»: a wider plan column. */}
+      <div className={'hlog' + (record.results.some((result) => result.plannedMarks.length > 0) ? ' hlog--ranges' : '')} role="table" aria-label={t('Log')}>
         <div className="hlog__row hlog__row--header" role="row">
           <span role="columnheader">№</span>
           <span role="columnheader" className="hlog__num">
@@ -399,7 +400,7 @@ function ExitLine({ record, result, isLast, canJump }: { record: TrainingRecord;
         }}
       >
         <span className="muted">{result.attempt > 1 ? `${result.number}·${result.attempt}` : result.number}</span>
-        <span className="hlog__num muted">{result.isOpen ? t('extra') : DurationText.clock(result.plannedDuration) + (result.untilStanding ? '*' : '')}</span>
+        <span className="hlog__num muted">{result.isOpen ? t('extra') : ExitResult.plannedClock(result) + (result.untilStanding ? '*' : '')}</span>
         <span className={'hlog__num hlog__actual' + (result.falseStart ? ' hlog__actual--false' : '')}>{away ?? '—'}</span>
         <span className={'hlog__status' + (result.falseStart ? ' hlog__status--false' : '')}>{result.falseStart ? <FalseStartFilledIcon /> : <DoneCircleIcon />}</span>
         <span className={'hlog__num' + (off ? ' hlog__off' : rest === null ? ' faint' : '')}>{rest === null ? '—' : DurationText.clock(rest)}</span>

@@ -8,6 +8,8 @@ enum Theme {
     static let info = Color(red: 0.55, green: 0.75, blue: 1.00)
     /// «Можно входить», and the trainer's 🟢.
     static let go = Color(red: 0.43, green: 0.91, blue: 0.63)
+    /// The number of an exit of several times past its first time: the extension, a paler pink.
+    static let extensionTime = Color(red: 1.00, green: 0.83, blue: 0.88)
     /// Card background.
     static let panel = Color(white: 0.10)
     /// Every secondary control (pills, icon buttons, secondary buttons) shares this fill.

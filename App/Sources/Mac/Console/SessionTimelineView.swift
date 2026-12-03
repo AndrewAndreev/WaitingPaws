@@ -41,6 +41,8 @@ struct SessionTimelineView: View {
         var hatched = false
         /// Said instead of `label` where it fits: «после 6-го — 5 мин» for a break of its own.
         var wideLabel: String? = nil
+        /// An exit of several times: solid to its first time, hatched after it, a tick at each time.
+        var marks: ExitLineMarks? = nil
     }
 
     private struct EdgeDrag {
@@ -117,7 +119,8 @@ struct SessionTimelineView: View {
         var segments: [Segment] = []
         for (index, exit) in plan.exits.enumerated() {
             segments.append(Segment(start: t, end: t.addingTimeInterval(max(exit.duration, 4)), color: MacPalette.pink.opacity(0.85),
-                                    label: "\(exit.number)", edge: PlanEdge(index: index, kind: .exit)))
+                                    label: "\(exit.number)", edge: PlanEdge(index: index, kind: .exit),
+                                    marks: ExitLineMarks(exit)))
             t = t.addingTimeInterval(exit.duration)
             if index < plan.exits.count - 1 {
                 let b = plan.breakAfter(exitAt: index)
@@ -190,7 +193,8 @@ struct SessionTimelineView: View {
             for i in index..<plan.exits.count {
                 if i > index || !started {
                     let e = t.addingTimeInterval(max(plan.exits[i].duration, 4))
-                    segments.append(Segment(start: t, end: e, color: MacPalette.pink.opacity(0.5), label: "\(plan.exits[i].number)", dashed: true))
+                    segments.append(Segment(start: t, end: e, color: MacPalette.pink.opacity(0.5), label: "\(plan.exits[i].number)", dashed: true,
+                                            marks: ExitLineMarks(plan.exits[i])))
                     t = t.addingTimeInterval(plan.exits[i].duration)
                 }
                 if i < plan.exits.count - 1 {
@@ -319,12 +323,18 @@ struct SessionTimelineView: View {
                     Rectangle().fill(splitColor)
                 }
                 .clipShape(shape)
+            } else if let marks = s.marks, !s.dashed {
+                MarkedBlockFill(marks: marks, color: s.color).clipShape(shape)
             } else {
                 shape.fill(s.dashed ? AnyShapeStyle(s.color.opacity(0.25)) : AnyShapeStyle(s.color))
             }
         }
         .overlay {
             if s.hatched { Stripes().clipShape(shape) }
+            // Ahead, dashed: only the ticks of its times.
+            if s.dashed, let marks = s.marks {
+                MarkedBlockFill(marks: marks, color: .clear, tick: s.color).clipShape(shape)
+            }
             if s.dashed {
                 shape.strokeBorder(s.color, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
             }
@@ -448,7 +458,14 @@ struct SessionTimelineView: View {
         guard edited.exits.indices.contains(edge.index) else { return plan }
         switch edge.kind {
         case .exit:
+            // An exit of several times keeps the earlier times it had when the edit began under its new time: an edge
+            // dragged under one and back brings it back.
+            let marks = editStart.flatMap { $0.exits.indices.contains(edge.index) ? $0.exits[edge.index].marks : nil }
             edited.exits[edge.index].duration = max(0, value ?? edited.exits[edge.index].duration)
+            if let marks {
+                let duration = edited.exits[edge.index].duration
+                edited.exits[edge.index].marks = marks.filter { $0 > 0 && $0 < duration }
+            }
         case .pause:
             edited.exits[edge.index].breakAfter = value == nil || value == edited.defaultBreak ? nil : value
         }
@@ -509,7 +526,8 @@ struct SessionTimelineView: View {
         let raw = drag.startValue + TimeInterval(dx / pointsPerSecond(width: drag.width, axis: drag.axis))
         // Seconds as they come; with ⇧ the 5 s grid.
         let step: TimeInterval = NSEvent.modifierFlags.contains(.shift) ? 5 : 1
-        let value = min(max((raw / step).rounded() * step, 0), 60 * 60)
+        // Up to an hour, or what it was (an exit of «50мин - 1ч 30мин» isn't cut to an hour at the first touch).
+        let value = min(max((raw / step).rounded() * step, 0), max(60 * 60, drag.startValue))
         guard value != self.value(of: edge, in: model.plan) else { return }
         applyStep(setting(edge, to: value, in: model.plan))
         if value.truncatingRemainder(dividingBy: 30) == 0 {

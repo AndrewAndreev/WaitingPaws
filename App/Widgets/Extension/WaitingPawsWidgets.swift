@@ -269,7 +269,7 @@ private struct AtEnd<Content: View>: View {
     @ViewBuilder let content: (TrainingActivityAttributes.Readout) -> Content
 
     var body: some View {
-        if let end = readout.endsAt, let then = state.then, readout == state.status {
+        if let end = readout.lineEndsAt, let then = state.then, readout == state.status {
             ZStack(alignment: alignment) {
                 content(readout).shown(until: end)
                 // Read out once, as it is drawn until the moment (VoiceOver can't follow the masks).
@@ -472,7 +472,7 @@ private struct ProgressLine: View {
 
     var body: some View {
         Group {
-            if let from = readout.progressFrom, let end = readout.endsAt, from < end {
+            if let from = readout.progressFrom, let end = readout.lineEndsAt, from < end {
                 ProgressView(timerInterval: from...end, countsDown: false) {
                     EmptyView()
                 } currentValueLabel: {

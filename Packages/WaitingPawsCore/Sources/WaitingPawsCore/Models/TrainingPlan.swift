@@ -355,6 +355,9 @@ public struct TrainingPlan: Codable, Equatable, Hashable, Identifiable {
         exits.reduce(estimatedDuration) { $0 - ($1.duration - $1.shortest) }
     }
 
+    /// Some exit has several times: its line shows them (and the room for them is kept under the others' lines).
+    public var hasExitMarks: Bool { exits.contains(where: \.hasMarks) }
+
     public var isValid: Bool { !exits.isEmpty }
 
     // MARK: - Conditions for coming back early

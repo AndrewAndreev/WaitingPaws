@@ -382,7 +382,7 @@ enum HistoryText {
     /// while no exit has been completed. Not the schedule's longest exit, which may be another one.
     static func longestPlan(_ record: TrainingRecord) -> String? {
         guard let result = record.longestResult, result.awayDuration > 0 else { return nil }
-        return result.isOpen ? PlannedExit.openText : DurationText.clock(result.plannedDuration)
+        return result.isOpen ? PlannedExit.openText : result.plannedClock
     }
 
     /// "25 мин": the length of a whole training, in whole minutes.
@@ -1696,7 +1696,7 @@ struct HistoryDetailView: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 name(of: result)
                 Spacer(minLength: 8)
-                Text(result.isOpen ? "—" : DurationText.clock(result.plannedDuration))
+                Text(result.isOpen ? "—" : result.plannedClock)
                     .foregroundStyle(.secondary)
                     .frame(minWidth: column, alignment: .trailing)
                 // The false start in the colour of its ↶, as in the list and on the chart; every other fact plain, the
@@ -1774,7 +1774,7 @@ struct HistoryDetailView: View {
         var parts = [result.attempt > 1
             ? String(localized: "Exit \(result.number), attempt \(result.attempt)")
             : String(localized: "Exit \(result.number)")]
-        var plan = result.isOpen ? PlannedExit.openText : DurationText.clock(result.plannedDuration)
+        var plan = result.isOpen ? PlannedExit.openText : result.plannedClock
         if result.untilStanding { plan += " " + PlannedExit.untilStandingText }
         parts.append(String(localized: "plan \(plan)"))
         parts.append(SessionLogFormatter.outcome(of: result))

@@ -163,6 +163,13 @@ struct ReadoutContent {
         var countsUpFrom: Date?
         /// A sign before the label, in `tint`: the trainer's rule's ⊖ while the quiet is waited for.
         var symbol: String? = nil
+        /// An exit of several times: the marks on its line (`MarkedLine`), while the line is the plan's.
+        var lineMarks: ExitLineMarks? = nil
+        /// Where the line of a number that counts up is full (an exit of several times, at its last time): the
+        /// Live Activity fills it by itself, the plan's end vibrates, as `endsAt` does for a countdown.
+        var lineEndsAt: Date? = nil
+        /// When what is shown runs out by itself: the countdown's end, or the plan's end of a number counting up.
+        var runsOutAt: Date? { endsAt ?? lineEndsAt }
         /// The label's own colour where it isn't `tint` (nil: `tint`, grey for the plan and a break — `shownLabelTint`):
         /// «Тихо — входите через» neutral, the red only on ⊖ and «тишина 0:18 из 0:30» (design council, round 8).
         var labelTint: Color? = nil
@@ -314,6 +321,11 @@ struct ReadoutContent {
             // An extra exit has no plan: its time counts up.
             return Timer(text: DurationText.clock(session.elapsed(at: now)), caption: String(localized: "elapsed"),
                          overdue: false, tint: Theme.accent, progress: nil)
+        case .away where session.currentExit?.hasMarks == true:
+            // An exit of several times counts up from its start, on past its last time (orange there).
+            return Timer(text: DurationText.clock(session.elapsed(at: now)),
+                         caption: overdue ? String(localized: "over plan") : String(localized: "elapsed"),
+                         overdue: overdue, tint: tint, progress: session.progress(at: now))
         case .away, .breakTime:
             let value = remaining ?? 0
             return Timer(text: overdue ? "+" + DurationText.clock(-value) : DurationText.clock(value),
@@ -330,8 +342,10 @@ struct ReadoutContent {
         let remaining = session.remaining(at: now) ?? 0
         switch session.phase {
         case .ready:
+            // An exit of several times shows its marks ahead, nothing filled.
             return Status(kind: .ready, label: String(localized: "Plan"),
-                          value: DurationText.clock(session.currentExit?.duration ?? 0), tint: Theme.accent)
+                          value: DurationText.clock(session.currentExit?.duration ?? 0), tint: Theme.accent,
+                          lineMarks: session.currentExit.flatMap(ExitLineMarks.init))
         case .leaving(_, let since):
             return Status(kind: .leaving, label: String(localized: "To the door"),
                           value: DurationText.clock(session.elapsed(at: now)), tint: Theme.accent, countsUpFrom: since)
@@ -397,6 +411,21 @@ struct ReadoutContent {
                               labelTint: Self.neutralLabel, detailTint: Theme.danger)
             case .plan:
                 break
+            }
+            if let marks = ExitLineMarks(exit) {
+                // «50мин - 1ч 10мин - 1ч 30мин»: the number counts up from the start of the exit, all the way — white
+                // to the first time, the extension's paler pink after it, orange past the last; the line has a mark
+                // at each time (the owner's pick, 2026-12-03).
+                let elapsed = session.elapsed(at: now)
+                let over = remaining < 0
+                return Status(kind: over ? .overdue : .plan,
+                              label: over ? String(localized: "Over Plan") : String(localized: "Elapsed"),
+                              value: DurationText.clock(elapsed),
+                              detail: String(localized: "plan \(exit.timeText)"),
+                              tint: over ? Theme.overtime : Theme.accent,
+                              valueTint: over ? Theme.overtime : elapsed >= exit.shortest ? Theme.extensionTime : .white,
+                              progress: over ? 1 : session.progress(at: now), countsUpFrom: leftAt,
+                              lineMarks: marks, lineEndsAt: over ? nil : planEnd)
             }
             if remaining < 0 {
                 return Status(kind: .overdue, label: String(localized: "Over Plan"),
@@ -538,7 +567,8 @@ struct SessionReadout: View {
             }
             TimelineView(.periodic(from: .now, by: 0.25)) { context in
                 BigNumber(status: content.phoneStatus(at: context.date), size: size,
-                          stopwatch: stopwatchStart.map { max(0, context.date.timeIntervalSince($0)) })
+                          stopwatch: stopwatchStart.map { max(0, context.date.timeIntervalSince($0)) },
+                          reservesMarkLabels: session.plan.hasExitMarks)
             }
             // Outside, a tap on the number starts a small stopwatch beside it, the next one puts it away: no button
             // for it on the card.
@@ -708,6 +738,9 @@ private struct BigNumber: View {
     let size: SessionReadout.Size
     /// The stopwatch's time (nil: it isn't on).
     var stopwatch: TimeInterval?
+    /// The plan has an exit of several times: the room of its line's times is kept under every line, so the card
+    /// keeps its height from exit to exit.
+    var reservesMarkLabels = false
 
     var body: some View {
         let number = size.number * min(TypeScale.factor(typeSize), 1.12)
@@ -742,8 +775,13 @@ private struct BigNumber: View {
             // Digits have no descenders: the line's room under them is left out, the number keeps its size.
             .frame(height: number * 1.08)
             // Nothing to fill toward (before the first exit, an extra exit, the last break): no line, its place kept.
-            ProgressLine(progress: status.progress, tint: status.tint)
-                .opacity(status.progress == nil ? 0 : 1)
+            if let marks = status.lineMarks {
+                MarkedLine(progress: status.progress, tint: status.tint, marks: marks)
+            } else {
+                ProgressLine(progress: status.progress, tint: status.tint)
+                    .opacity(status.progress == nil ? 0 : 1)
+                    .padding(.bottom, reservesMarkLabels ? MarkedLine.labelRoom() : 0)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [status.label, status.value,
@@ -1090,7 +1128,7 @@ struct ExitStrip: View {
                 Image(systemName: "arrow.uturn.backward")
                     .font(.system(size: font * 0.82, weight: .bold))
             }
-            Text(exit.isOpen ? String(localized: "extra") : DurationText.compact(exit.duration))
+            Text(exit.isOpen ? String(localized: "extra") : exit.compactTimeText)
         }
             .font(.system(size: font, weight: .semibold, design: .rounded).monospacedDigit())
             .padding(.horizontal, (large ? 10 : 8) * scale)
@@ -1268,7 +1306,7 @@ struct SummaryCard: View {
                             }
                         }
                         .lineLimit(1)
-                        Text(result.isOpen ? "—" : DurationText.clock(result.plannedDuration))
+                        Text(result.isOpen ? "—" : result.plannedClock)
                             .foregroundStyle(.white.opacity(0.55))
                         Text(DurationText.clock(result.awayDuration))
                             .fontWeight(.semibold)
@@ -1398,15 +1436,17 @@ struct SummaryCard: View {
                                           : String(localized: "False starts on exits \(numbers)")
         }
         let planned = record.results.filter { !$0.isOpen && !$0.falseStart && $0.leftAt != nil && $0.plannedDuration > 0 }
-        let short = planned.filter { $0.awayDuration < $0.plannedDuration - 1 }
+        // An exit of several times is short only under its first time.
+        let short = planned.filter { $0.awayDuration < $0.plannedShortest - 1 }
         if short.count == 1, let exit = short.first {
-            return String(localized: "Exit \(exit.number) shorter than planned: \(DurationText.clock(exit.awayDuration)) of \(DurationText.clock(exit.plannedDuration))")
+            return String(localized: "Exit \(exit.number) shorter than planned: \(DurationText.clock(exit.awayDuration)) of \(exit.plannedClock)")
         }
         if short.count > 1 {
             return String(localized: "Shorter than planned: exits \(short.map { String($0.number) }.joined(separator: ", "))")
         }
         guard !planned.isEmpty, record.completedExits >= record.plan.exits.count else { return nil }
-        let over = planned.map { $0.awayDuration - $0.plannedDuration }.reduce(0, +) / Double(planned.count)
+        // Over its last time; one ended inside its range adds nothing.
+        let over = planned.map { max(0, $0.awayDuration - $0.plannedDuration) }.reduce(0, +) / Double(planned.count)
         return over >= 1 ? String(localized: "Every exit ran its full plan, +\(DurationText.clock(over)) on average")
                          : String(localized: "Every exit ran its full plan")
     }

@@ -274,8 +274,13 @@ final class AppModel {
             if let index = CommandLine.arguments.firstIndex(of: "--demo-phase"), index + 1 < CommandLine.arguments.count {
                 let phase = CommandLine.arguments[index + 1]
                 // Outside with marks (below): out for a while before them, so the marks fall inside the exit.
+                // `--demo-away-ago <s>`: outside that long already (an exit of several times past its first time).
+                let awayAgo = CommandLine.arguments.firstIndex(of: "--demo-away-ago")
+                    .flatMap { $0 + 1 < CommandLine.arguments.count ? Double(CommandLine.arguments[$0 + 1]) : nil }
                 let lead = phase == "away" ? Self.demoMarksLead() : nil
-                if phase == "leaving" {
+                if phase == "away", let awayAgo, let plan = session?.plan {
+                    session = Self.demoAway(plan, ago: awayAgo)
+                } else if phase == "leaving" {
                     session?.startExit()
                 } else {
                     session?.markBehindDoor(at: lead.map { Date().addingTimeInterval(-$0) })
@@ -339,6 +344,16 @@ final class AppModel {
 
     /// A session of `plan` whose first `exitsDone` exits happened in the past at a realistic pace; it is now
     /// in the break after the last of them.
+    /// A session of `plan` whose first exit went outside `ago` seconds ago (the session's clock is the real one again).
+    private static func demoAway(_ plan: TrainingPlan, ago: TimeInterval) -> TrainingSession {
+        let clock = DemoClock()
+        clock.offset = -ago
+        let session = TrainingSession(plan: plan, clock: { Date().addingTimeInterval(clock.offset) })
+        session.markBehindDoor()
+        clock.offset = 0
+        return session
+    }
+
     private static func demoReplay(_ plan: TrainingPlan, exitsDone: Int) -> TrainingSession {
         let clock = DemoClock()
         let done = min(exitsDone, plan.exits.count)
