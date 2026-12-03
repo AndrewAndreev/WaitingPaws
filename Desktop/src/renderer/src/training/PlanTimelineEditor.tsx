@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { t } from '@shared/i18n'
 import { DurationText } from '@core/durationText'
-import { TrainingPlan } from '@core/models'
+import { PlannedExit, TrainingPlan } from '@core/models'
 import { isConfigured } from '../model'
 import { ui, useApp } from '../store'
 import { BreakFilledIcon, FinishLineIcon, ResizeIcon, RevertIcon, StandIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons'
@@ -19,6 +19,7 @@ import {
   revertedToOriginal,
   sameEdge,
   withBlockValue,
+  withOriginalBlock,
   type BlockEdge,
   type PlanBlock,
 } from '../plan/timelineGeometry'
@@ -169,13 +170,15 @@ export function PlanTimelineEditor() {
     event.stopPropagation()
     setKeyboardEdge(null)
     const frozen: EdgeDrag = { edge: block.edge, startValue: block.duration, span, pps }
+    // The marks the exit had when the drag began: an edge dragged back over a mark brings it back.
+    const startMarks = block.edge.kind === 'exit' ? plan.exits[block.edge.index]?.marks : undefined
     const startX = event.clientX
     setDrag(frozen)
     document.body.classList.add('is-resizing-columns')
     const move = (moveEvent: PointerEvent) => {
       // By the second; with Shift the 5 s grid (as on the live timeline).
       const value = Timeline.resized(frozen.startValue, moveEvent.clientX - startX, frozen.pps, frozen.edge.kind, moveEvent.shiftKey ? Timeline.snap : 1)
-      setPlan((current) => (blockValue(current, frozen.edge) === value ? current : withBlockValue(current, original, frozen.edge, value)))
+      setPlan((current) => (blockValue(current, frozen.edge) === value ? current : withBlockValue(current, original, frozen.edge, value, startMarks)))
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
@@ -209,14 +212,14 @@ export function PlanTimelineEditor() {
       <div className={'timeline__header pte__header' + (changed ? ' pte__header--changed' : '')}>
         <span className="h3">{t('Plan')}</span>
         <span className="muted tabular pte__total">
-          {PlanFormat.exits(plan.exits.length)} · {PlanFormat.approx(total)}
+          {PlanFormat.exits(plan.exits.length)} · {PlanFormat.estimate(plan)}
         </span>
         {original && changed && (
           <>
             <span className="badge badge--accent tabular">
               {total === TrainingPlan.estimatedDuration(original) ? t('changed') : t('%@ vs. trainer’s plan', PlanFormat.signed(total - TrainingPlan.estimatedDuration(original)))}
             </span>
-            <Tooltip content={t('Restore the exits and breaks from the trainer’s text: %@', PlanFormat.approx(TrainingPlan.estimatedDuration(original)))}>
+            <Tooltip content={t('Restore the exits and breaks from the trainer’s text: %@', PlanFormat.estimate(original))}>
               <Button size="sm" icon={<RevertIcon />} onClick={() => setPlan((current) => revertedToOriginal(current, original))}>
                 {t('As the Trainer Wrote')}
               </Button>
@@ -285,7 +288,7 @@ export function PlanTimelineEditor() {
                       lit={sameEdge(active, block.edge) || (!drag && hovered === edgeKey(block.edge))}
                       help={drag ? null : blockHelp(block)}
                       plan={plan}
-                      onRevert={(value) => setPlan((current) => withBlockValue(current, original, block.edge, value))}
+                      onRevert={() => setPlan((current) => withOriginalBlock(current, original, block.edge))}
                       onCommonBreak={() => setPlan((current) => updateExit(current, current.exits[block.edge.index].id, { breakAfter: null }))}
                     />
                   ))}
@@ -428,23 +431,46 @@ function Block({
   /// Hidden while an edge is dragged (the guide shows the value).
   help: string | null
   plan: TrainingPlan
-  onRevert: (value: number) => void
+  onRevert: () => void
   onCommonBreak: () => void
 }) {
   const width = Math.max(2, block.duration * pps - 1)
   const exit = block.edge.kind === 'exit'
   const changed = blockChanged(block)
-  const className = 'pte-block ' + (exit ? 'pte-block--exit' : block.own ? 'pte-block--pause pte-block--own' : 'pte-block--pause') + (active ? ' is-active' : '') + (lit ? ' is-lit' : '')
+  // An exit of several times: solid up to its first time, the pink hatch after it, a tick at each later time; the
+  // number and the first time in the solid part, the last time at the hatch's end.
+  const marked = exit && block.marks.length > 0 && block.duration > 0
+  const at = (time: number) => `${(time / block.duration) * 100}%`
+  const solid = marked ? Math.max(2, block.marks[0] * pps) : width
+  const className =
+    'pte-block ' +
+    (exit ? 'pte-block--exit' : block.own ? 'pte-block--pause pte-block--own' : 'pte-block--pause') +
+    (marked ? ' pte-block--marked' : '') +
+    (active ? ' is-active' : '') +
+    (lit ? ' is-lit' : '')
   const hasMenu = (changed && block.original !== null) || (!exit && block.own)
   const element = (
-    <div className={className} style={{ left: Timeline.inset + block.start * pps, top, width, height }}>
+    <div
+      className={className}
+      style={{ left: Timeline.inset + block.start * pps, top, width, height, ...(marked ? { ['--first' as string]: at(block.marks[0]) } : {}) }}
+    >
+      {marked && (
+        <>
+          <span className="pte-block__ext" style={{ left: at(block.marks[0]) }}>
+            {width - solid >= 40 && <span className="pte-block__ext-time tabular">{DurationText.clock(block.duration)}</span>}
+          </span>
+          {block.marks.slice(1).map((mark) => (
+            <span key={mark} className="pte-block__tick" style={{ left: at(mark) }} />
+          ))}
+        </>
+      )}
       {exit ? (
-        <span className="pte-block__exit tabular" style={{ opacity: width >= 11 ? 1 : 0 }}>
+        <span className="pte-block__exit tabular" style={{ opacity: solid >= 11 ? 1 : 0, ...(marked ? { width: solid } : {}) }}>
           <span className="pte-block__number">
             {block.number}
-            {block.untilStanding && width >= 46 && <StandIcon />}
+            {block.untilStanding && solid >= 46 && <StandIcon />}
           </span>
-          {width >= 34 && <span className="pte-block__time">{DurationText.clock(block.duration)}</span>}
+          {solid >= 34 && <span className="pte-block__time">{DurationText.clock(marked ? block.marks[0] : block.duration)}</span>}
         </span>
       ) : (
         <span className="pte-block__pause tabular" style={{ opacity: width >= 48 ? 1 : 0 }}>
@@ -470,8 +496,8 @@ function Block({
       </Tooltip>
       <ContextMenuContent>
         {changed && block.original !== null && (
-          <ContextMenuItem icon={<RevertIcon />} onSelect={() => onRevert(block.original!)}>
-            {t('As the Trainer Wrote — %@', DurationText.short(block.original))}
+          <ContextMenuItem icon={<RevertIcon />} onSelect={onRevert}>
+            {t('As the Trainer Wrote — %@', PlannedExit.rangeText(block.original, block.originalMarks ?? []))}
           </ContextMenuItem>
         )}
         {!exit && block.own && <ContextMenuItem onSelect={onCommonBreak}>{t('Default — %@', DurationText.short(plan.defaultBreak))}</ContextMenuItem>}

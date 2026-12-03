@@ -121,8 +121,15 @@ export interface PlanTextRun {
   role: PlanTextRole
 }
 
-// Russian and English (the Mac app marks Russian units only).
-const durationRegex = /\d+(?:[.,]\d+)?\s*(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hour\p{L}*|hr\p{L}*|min\p{L}*|sec\p{L}*)/giu
+/// The parser's units (`DurationText`) in Russian and English, one-letter ones too («50мин», «1ч», «30 с», "5 s").
+const durationUnit = String.raw`(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hour\p{L}*|hr\p{L}*|min\p{L}*|sec\p{L}*|ч|h|м|m|с|s)(?!\p{L})`
+const durationPiece = String.raw`\d+(?:[.,]\d+)?\s*` + durationUnit
+/// A time of several pieces is one run: «1ч 10мин», «1 час 15 минут», «1 мин 30 сек». Also the bare first number of a
+/// range, «45-60 секунд», «1-1,5 минуты» (the parser gives it the next time's unit).
+const durationRegex = new RegExp(
+  `${durationPiece}(?:\\s+${durationPiece})*|\\d+(?:[.,]\\d+)?(?=\\s*[-–—−]\\s*\\d+(?:[.,]\\d+)?\\s*${durationUnit})`,
+  'giu',
+)
 const exitLabelRegex =
   /\d+(?:st|nd|rd|th)?\s*[-–—.)]?\s*(?:выход|exit|departure)\p{L}*|(?:выход|exit|departure)\p{L}*\s*(?:№|#|no\.?)?\s*\d+/iu
 const standingRegex = /или\s+до\s+вставания|пока\s+не\s+встанет|or\s+until\s+(?:the\s+dog\s+|she\s+|he\s+|it\s+)?stands?(?:\s+up)?/iu

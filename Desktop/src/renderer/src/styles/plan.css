@@ -508,6 +508,26 @@ body.is-resizing-columns * {
 .plan-end {
   font-size: var(--text-small);
 }
+/* An exit of several times («50 мин – 1 ч 30 мин»): the row grows for the line under its time. */
+.plan-row__main--marked {
+  height: auto;
+  min-height: 34px;
+  padding: 3px 0 2px;
+}
+.plan-cell--range {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+.plan-cell--range .plan-value {
+  min-width: 0;
+}
+.plan-cell__marks {
+  width: 100%;
+  max-width: 180px;
+}
 /* The row's second line: «⚡ куртка · ключи   🏃 встала и пошла → 2:00 · легла → 0:30   📝». */
 .plan-sum {
   display: flex;
@@ -1325,6 +1345,43 @@ body.is-resizing-columns * {
 }
 .pte-block.is-active {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 55%, transparent);
+}
+/* An exit of several times: solid up to its first time (`--first`), then the extension's pink hatch, a thin tick at
+   each later time inside the block; the number and the first time in the solid part, the last time at the end. */
+.pte-block--marked {
+  justify-content: flex-start;
+  background: linear-gradient(to right, color-mix(in srgb, var(--brand) 85%, transparent) var(--first), transparent var(--first));
+}
+.pte-block--marked.is-lit {
+  background: linear-gradient(to right, var(--brand) var(--first), transparent var(--first));
+}
+.pte-block__ext {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 6px;
+  background: repeating-linear-gradient(-45deg, var(--extension-hatch-strong) 0 4px, var(--extension-hatch-weak) 4px 8px);
+  pointer-events: none;
+}
+.pte-block__ext-time {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+.pte-block__tick {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--mark-tick-passed);
+  opacity: 0.8;
+  pointer-events: none;
 }
 .pte-block__exit {
   display: flex;

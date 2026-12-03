@@ -7,6 +7,7 @@ import {
   ObjectReader,
   compact,
   encodeDate,
+  expectNumber,
   expectString,
   newUUID,
 } from './codable'
@@ -141,13 +142,45 @@ export interface ExitResult {
   actualBreak: number | null
   /** An extra exit without a planned time (after the schedule's last one). */
   isOpen: boolean
+  /**
+   * The plan's earlier times of a range (`PlannedExit.marks`): 50:00 and 1:10:00 of «50 мин – 1 ч 30 мин», whose
+   * `plannedDuration` is 1:30:00. Empty for one time and in records of builds before it.
+   */
+  plannedMarks: number[]
 }
 
 export const ExitResult = {
   make(
-    fields: Omit<ExitResult, 'id' | 'actualBreak' | 'isOpen'> & Partial<Pick<ExitResult, 'id' | 'actualBreak' | 'isOpen'>>,
+    fields: Omit<ExitResult, 'id' | 'actualBreak' | 'isOpen' | 'plannedMarks'> &
+      Partial<Pick<ExitResult, 'id' | 'actualBreak' | 'isOpen' | 'plannedMarks'>>,
   ): ExitResult {
-    return { ...fields, id: fields.id ?? newUUID(), actualBreak: fields.actualBreak ?? null, isOpen: fields.isOpen ?? false }
+    return {
+      ...fields,
+      id: fields.id ?? newUUID(),
+      actualBreak: fields.actualBreak ?? null,
+      isOpen: fields.isOpen ?? false,
+      plannedMarks: fields.plannedMarks ?? [],
+    }
+  },
+
+  /**
+   * The least the plan asked for: the first time of a range, else the planned time. Back sooner is «короче плана»;
+   * anywhere in the range is as planned.
+   */
+  plannedShortest(result: ExitResult): number {
+    return result.plannedMarks?.[0] ?? result.plannedDuration
+  },
+
+  /** «1:30», «50:00–1:30:00»: the planned time in a table of results. */
+  plannedClock(result: ExitResult): string {
+    const first = result.plannedMarks?.[0]
+    if (first === undefined) return DurationText.clock(result.plannedDuration)
+    return DurationText.clock(first) + '–' + DurationText.clock(result.plannedDuration)
+  },
+
+  /** «2 мин», «50 мин – 1 ч 30 мин»: the planned time in words. */
+  plannedText(result: ExitResult): string {
+    return PlannedExit.rangeText(result.plannedDuration, result.plannedMarks ?? [])
   },
 
   /** Time actually spent behind the door ("За дверью" → "Вернулись"), in seconds. */
@@ -174,10 +207,12 @@ export const ExitResult = {
       plannedBreak: result.plannedBreak,
       actualBreak: result.actualBreak,
       isOpen: result.isOpen,
+      // One time leaves the marks' key out: a record reads as before in every build.
+      plannedMarks: result.plannedMarks.length > 0 ? result.plannedMarks : undefined,
     })
   },
 
-  /** Results of builds before extra exits decode as planned ones. */
+  /** Results of builds before extra exits decode as planned ones, before ranges with no marks. */
   decode(value: unknown, dates: DateEncoding, path = ''): ExitResult {
     const json = new ObjectReader(value, path)
     return {
@@ -193,6 +228,7 @@ export const ExitResult = {
       plannedBreak: json.number('plannedBreak'),
       actualBreak: json.optionalNumber('actualBreak'),
       isOpen: json.optionalBool('isOpen') ?? false,
+      plannedMarks: json.has('plannedMarks') ? json.array('plannedMarks', expectNumber) : [],
     }
   },
 }
@@ -289,7 +325,7 @@ export const SessionLogFormatter = {
     record.results.forEach((result, index) => {
       let line =
         `${SessionLogFormatter.exitName(result.number)} — ` +
-        (result.isOpen ? PlannedExit.openText() : DurationText.short(result.plannedDuration))
+        (result.isOpen ? PlannedExit.openText() : ExitResult.plannedText(result))
       if (result.untilStanding) line += ' ' + PlannedExit.untilStandingText()
       if (result.attempt > 1) line += tr(`, attempt ${result.attempt}`, `, попытка ${result.attempt}`)
       line += `: ${SessionLogFormatter.outcome(result)} ${result.falseStart ? '❌' : '✅'}`

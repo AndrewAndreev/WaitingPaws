@@ -6,6 +6,7 @@ import { SessionPhase } from '@core/trainingSession'
 import { call } from '../store'
 import { ChevronDownIcon, DoNotEnterIcon, EarlyEntryIcon, ExitNoteIcon, FalseStartIcon, FinishIcon, StandIcon, TriggerIcon } from '../ui/icons'
 import { Kbd } from '../ui/kit'
+import { ExitMarksLine } from '../ui/ExitMarksLine'
 import type { LiveSession } from './live'
 import { TrainerText } from './TrainerText'
 
@@ -17,6 +18,11 @@ import { TrainerText } from './TrainerText'
 export function Readout({ live }: { live: LiveSession }) {
   const neutral = live.isReady || live.isLeaving
   const brief = exitBrief(live)
+  // An exit of several times («50мин - 1ч 10мин - 1ч 30мин»): its line with a tick at each time, from the exit's
+  // start on (filled once behind the door); the number counts up (`LiveSession.countsUp`).
+  const exit = live.currentExit
+  const marks = live.isReady || live.isLeaving || live.isAway ? live.currentMarks : null
+  const stage = live.rangeStage
   return (
     <div className="readout">
       <div className={`readout__card tint-${live.tint}`}>
@@ -30,11 +36,16 @@ export function Readout({ live }: { live: LiveSession }) {
           <Info live={live} />
         </div>
         <div className="readout__timer">
-          <div className={'readout__digits tabular' + (neutral ? ' readout__digits--neutral' : '')}>{live.timerText}</div>
-          {/* An extra exit has no plan to fill up to: no line (its place stays, the card keeps its height). */}
-          <div className={'readout__line' + (live.isOpenExit ? ' readout__line--none' : '')}>
-            <div className="readout__line-bar" style={{ width: `${Math.min(100, Math.max(0, (live.isAway || live.isBreak ? live.progress : 0) * 100))}%` }} />
-          </div>
+          <div className={'readout__digits tabular' + (neutral ? ' readout__digits--neutral' : '') + (stage ? ` readout__digits--${stage}` : '')}>{live.timerText}</div>
+          {marks && exit ? (
+            <ExitMarksLine className="readout__marks" marks={marks} duration={exit.duration} elapsed={live.isAway ? live.elapsed : null} />
+          ) : (
+            // An extra exit has no plan to fill up to: no line (its place stays, the card keeps its height). Under a plan
+            // with an exit of several times, the room of that exit's times stays under every line too.
+            <div className={'readout__line' + (live.isOpenExit ? ' readout__line--none' : '') + (TrainingPlan.hasExitMarks(live.plan) ? ' readout__line--roomy' : '')}>
+              <div className="readout__line-bar" style={{ width: `${Math.min(100, Math.max(0, (live.isAway || live.isBreak ? live.progress : 0) * 100))}%` }} />
+            </div>
+          )}
           <div className={'readout__caption' + (live.overdue ? ' readout__caption--over' : '')}>{live.timerCaption}</div>
         </div>
       </div>
@@ -233,14 +244,14 @@ function ExitStrip({ live }: { live: LiveSession }) {
         const early = TrainingPlan.canEndEarly(live.plan, exit)
         const label = [
           t('Exit %lld', exit.number),
-          exit.isOpen ? t('no set time') : DurationText.short(exit.duration),
+          exit.isOpen ? t('no set time') : PlannedExit.timeText(exit),
           ...(triggers ? [t('triggers')] : []),
           ...(early ? [t('may come back early')] : []),
         ].join(', ')
         return (
           <Fragment key={exit.id}>
             <span className={`exit-chip exit-chip--${state} tabular`} aria-label={label}>
-              {exit.isOpen ? t('extra') : DurationText.compact(exit.duration)}
+              {exit.isOpen ? t('extra') : PlannedExit.compactTimeText(exit)}
               {(triggers || early) && (
                 <span className="exit-chip__badges" aria-hidden>
                   {triggers && (

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type Ref } from 'react'
 import { t } from '@shared/i18n'
 import { DurationText } from '@core/durationText'
-import { TrainingPlan } from '@core/models'
+import { PlannedExit, TrainingPlan } from '@core/models'
 import { call, ui } from '../store'
 import { formatTime } from '../model'
 import { ChartIcon, EditIcon } from '../ui/icons'
@@ -37,6 +37,9 @@ interface Segment {
   split?: number
   splitKind?: SegmentKind
   edge?: PlanEdge
+  /// An exit of several times: the moments of its earlier times. The block is solid up to the first, the extension's
+  /// hatch after it, a tick at the others.
+  marks?: number[]
 }
 
 /// One block of the plan: the exit at `index` or the break after it.
@@ -92,6 +95,8 @@ export function SessionTimeline({ live }: { live: LiveSession }) {
     const frozenPps = pps
     const startX = event.clientX
     const before = live.plan
+    // The marks the exit had when the drag began: an edge dragged back over a mark brings it back.
+    const startMarks = edge.kind === 'exit' ? before.exits[edge.index]?.marks : undefined
     let current = before
     setDrag(frozen)
     setDraft(current)
@@ -100,9 +105,10 @@ export function SessionTimeline({ live }: { live: LiveSession }) {
       // By the second; with Shift the 5 s grid.
       const grid = moveEvent.shiftKey ? 5 : 1
       const raw = frozen.startValue + (moveEvent.clientX - startX) / frozenPps
-      const value = Math.min(Math.max(Math.round(raw / grid) * grid, 0), 60 * 60)
+      // Up to an hour, or to what the plan had past it («50мин - 1ч 30мин»): no jump at the first touch.
+      const value = Math.min(Math.max(Math.round(raw / grid) * grid, 0), Math.max(60 * 60, frozen.startValue))
       if (value === blockValue(current, edge)) return
-      current = withValue(current, edge, value)
+      current = withValue(current, edge, value, startMarks)
       setDraft(current)
       step(current)
     }
@@ -153,8 +159,12 @@ export function SessionTimeline({ live }: { live: LiveSession }) {
                   onChange={(next) => {
                     const edit = typing.current
                     if (!edit || !sameEdge(edit.edge, edge)) return
-                    // Into the plan as it is typed: the timer follows.
-                    edit.plan = withValue(edit.plan, edge, edge.kind === 'exit' ? (next ?? blockValue(edit.plan, edge)) : next)
+                    // Into the plan as it is typed: the timer follows. An exit keeps the marks it had when the typing
+                    // began (a time typed digit by digit passes under them on the way).
+                    edit.plan =
+                      edge.kind === 'exit'
+                        ? withValue(edit.plan, edge, next ?? blockValue(edit.plan, edge), edit.start.exits[edge.index]?.marks)
+                        : withValue(edit.plan, edge, next)
                     setDraft(edit.plan)
                     step(edit.plan)
                   }}
@@ -256,13 +266,15 @@ function blockValue(plan: TrainingPlan, edge: PlanEdge): number {
 }
 
 /// `plan` with the block at `edge` set to `value` (a break other than the common one becomes the exit's own; null:
-/// the common one).
-function withValue(plan: TrainingPlan, edge: PlanEdge, value: number | null): TrainingPlan {
+/// the common one). An exit keeps its marks under its new time (`PlannedExit.updated`); `marks`: the ones to keep
+/// instead of its own (a drag passes those it started with).
+function withValue(plan: TrainingPlan, edge: PlanEdge, value: number | null, marks?: readonly number[]): TrainingPlan {
   const exit = plan.exits[edge.index]
   if (!exit) return plan
+  const duration = Math.max(0, value ?? exit.duration)
   const changed =
     edge.kind === 'exit'
-      ? { ...exit, duration: Math.max(0, value ?? exit.duration) }
+      ? PlannedExit.updated(exit, marks ? { duration, marks: [...marks] } : { duration })
       : { ...exit, breakAfter: value === null || value === plan.defaultBreak ? null : value }
   // An exit stretched over the minute keeps «к длинным».
   return TrainingPlan.keepingCommonEntriesScope({ ...plan, exits: plan.exits.map((item, index) => (index === edge.index ? changed : item)) }, plan)
@@ -273,7 +285,15 @@ function planLane(plan: TrainingPlan, planStart: number): Segment[] {
   let time = planStart
   const segments: Segment[] = []
   plan.exits.forEach((exit, index) => {
-    segments.push({ start: time, end: time + Math.max(exit.duration, 4) * 1000, kind: 'exit', label: String(exit.number), edge: { index, kind: 'exit' } })
+    const start = time
+    segments.push({
+      start,
+      end: start + Math.max(exit.duration, 4) * 1000,
+      kind: 'exit',
+      label: String(exit.number),
+      edge: { index, kind: 'exit' },
+      marks: PlannedExit.hasMarks(exit) ? exit.marks.map((mark) => start + mark * 1000) : undefined,
+    })
     time += exit.duration * 1000
     if (index < plan.exits.length - 1) {
       const pause = TrainingPlan.breakAfter(plan, index)
@@ -345,7 +365,14 @@ function factSegments(live: LiveSession, plan: TrainingPlan): Segment[] {
     for (let i = index; i < plan.exits.length; i++) {
       if (i > index || !started) {
         const exit = plan.exits[i]
-        segments.push({ start: time, end: time + Math.max(exit.duration, 4) * 1000, kind: 'future-exit', label: String(exit.number) })
+        const start = time
+        segments.push({
+          start,
+          end: start + Math.max(exit.duration, 4) * 1000,
+          kind: 'future-exit',
+          label: String(exit.number),
+          marks: PlannedExit.hasMarks(exit) ? exit.marks.map((mark) => start + mark * 1000) : undefined,
+        })
         time += exit.duration * 1000
       }
       if (i < plan.exits.length - 1) {
@@ -392,16 +419,37 @@ function SegmentView({
   const width = Math.max(2, right - left)
   const splitAt = segment.split !== undefined ? x(segment.split) - left : null
   const split = splitAt !== null && splitAt > 0 && splitAt < width && segment.splitKind
-  const label = segment.label && (width > 12 || thin) && <span className="seg__label tabular">{segment.label}</span>
-  const className = 'seg' + (split ? ' seg--split' : ` seg--${segment.kind}`) + (editable ? ' seg--editable' : '') + (active ? ' is-active' : '')
+  // An exit of several times: solid up to its first time, the extension hatched after it, a tick at each later time;
+  // the number in the solid part. One still ahead (dashed): only the ticks of its times.
+  const ahead = segment.kind === 'future-exit'
+  const marks = !split && segment.marks?.length ? segment.marks.map((mark) => x(mark) - left) : null
+  const solid = marks && !ahead ? Math.max(0, Math.min(width, marks[0])) : width
+  const label =
+    segment.label &&
+    (solid > 12 || thin) && (
+      <span className="seg__label tabular" style={marks && !ahead ? { position: 'absolute', left: 0, width: solid, textAlign: 'center' } : undefined}>
+        {segment.label}
+      </span>
+    )
+  const className =
+    'seg' +
+    (split ? ' seg--split' : ` seg--${segment.kind}`) +
+    (marks && !ahead ? ' seg--marked' : '') +
+    (editable ? ' seg--editable' : '') +
+    (active ? ' is-active' : '')
   return (
-    <div {...rest} ref={ref} className={className} style={{ left, width }}>
+    <div {...rest} ref={ref} className={className} style={{ left, width, ...(marks && !ahead ? { ['--first' as string]: `${solid}px` } : {}) }}>
       {split && (
         <>
           <span className={`seg__fill seg--${segment.kind}`} style={{ width: splitAt }} />
           <span className={`seg__fill seg--${segment.splitKind}`} style={{ flex: 1 }} />
         </>
       )}
+      {marks && !ahead && <span className="seg__ext" style={{ left: solid }} />}
+      {marks &&
+        (ahead ? marks : marks.slice(1)).map(
+          (mark, index) => mark > 0 && mark < width && <span key={index} className={'seg__tick' + (ahead ? ' seg__tick--ahead' : '')} style={{ left: mark }} />,
+        )}
       {label}
     </div>
   )

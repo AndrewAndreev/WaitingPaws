@@ -163,7 +163,8 @@ struct NewTrainingPanel: View {
     private func summary(_ plan: TrainingPlan) -> String {
         var parts: [String] = []
         if !plan.trainers.isEmpty { parts.append(plan.trainers) }
-        parts.append("≈ \(DurationText.short((plan.estimatedDuration / 60).rounded() * 60))")
+        parts.append(PlanEstimate.rounded(plan))
+        // An exit of several times: the end at its longest (the timeline under it shows the range).
         parts.append(String(localized: "ends ≈ \(MacFormat.time.string(from: Date().addingTimeInterval(plan.estimatedDuration)))"))
         return parts.joined(separator: " · ")
     }

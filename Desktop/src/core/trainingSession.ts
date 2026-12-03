@@ -758,6 +758,7 @@ export class TrainingSession {
       falseStart,
       plannedBreak,
       isOpen: exit.isOpen,
+      plannedMarks: PlannedExit.hasMarks(exit) ? exit.marks : [],
     })
     this.update({ results: [...this.state.results, result] })
 

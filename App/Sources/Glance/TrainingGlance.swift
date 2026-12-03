@@ -176,7 +176,7 @@ final class TrainingGlance {
     /// on coming back to the app long after doesn't vibrate.
     private func vibrate(from previous: ReadoutContent.Status, to status: ReadoutContent.Status, at now: Date,
                          strength: HapticStrength) {
-        guard status.kind != previous.kind, let ranOut = previous.endsAt,
+        guard status.kind != previous.kind, let ranOut = previous.runsOutAt,
               now >= ranOut.addingTimeInterval(-1), now.timeIntervalSince(ranOut) < 3 else { return }
         switch status.kind {
         case .overdue:
@@ -197,7 +197,7 @@ final class TrainingGlance {
 
     private func show(_ state: Attributes.ContentState, at now: Date) {
         // Past this date the extension draws `then` by itself.
-        let content = ActivityContent(state: state, staleDate: state.then == nil ? nil : state.status.endsAt)
+        let content = ActivityContent(state: state, staleDate: state.then == nil ? nil : state.status.lineEndsAt)
         if let activity {
             switch activity.activityState {
             case .dismissed:
@@ -330,7 +330,7 @@ final class TrainingGlance {
             try? await Task.sleep(for: .seconds(3))
             guard let self, let activity = self.activity, let state = self.shown else { return }
             let title = state.title, value = state.status.value
-            await activity.update(ActivityContent(state: state, staleDate: state.then == nil ? nil : state.status.endsAt),
+            await activity.update(ActivityContent(state: state, staleDate: state.then == nil ? nil : state.status.lineEndsAt),
                                   alertConfiguration: AlertConfiguration(title: "\(title)", body: "\(value)", sound: .default))
             print("[live] alert sent (expanded Dynamic Island)")
         }
@@ -346,8 +346,9 @@ final class TrainingGlance {
             return unreachable(content, status: status, model: model)
         }
         var then: Attributes.Readout?
-        if let endsAt = status.endsAt {
-            // What the readout says just after the countdown has run out, for the extension to show by itself.
+        if let endsAt = status.runsOutAt {
+            // What the readout says just after the countdown has run out (an exit of several times: its last time is
+            // passed), for the extension to show by itself.
             let after = endsAt.addingTimeInterval(0.05)
             then = readout(content.phoneStatus(at: after), session: session, now: after)
         }
@@ -418,14 +419,16 @@ final class TrainingGlance {
         // The line fills from where the countdown began: `progress` is linear in time up to `endsAt` (not where it is
         // held at 0, e.g. a demo break longer than its plan: the start found would move with `now`).
         var progressFrom: Date?
-        if let end = status.endsAt, let progress = status.progress, progress > 0.001, progress < 0.999 {
+        if let end = status.runsOutAt, let progress = status.progress, progress > 0.001, progress < 0.999 {
             progressFrom = end.addingTimeInterval(-end.timeIntervalSince(now) / (1 - progress))
         }
+        // An exit of several times counts up from its start all the way, past its last time too: no «+».
         return Attributes.Readout(tone: Self.tone(status), glyph: Self.glyph(status), value: status.value,
                                   isWords: status.isWords, endsAt: status.endsAt,
-                                  countsUpFrom: status.countsUpFrom, plus: overPlan, tintsValue: overPlan,
-                                  progressFrom: progressFrom, progressFull: (status.progress ?? 0) >= 0.999,
-                                  hidesProgress: lastBreak ? true : nil)
+                                  countsUpFrom: status.countsUpFrom, plus: overPlan && status.lineMarks == nil,
+                                  tintsValue: overPlan, progressFrom: progressFrom,
+                                  progressFull: (status.progress ?? 0) >= 0.999,
+                                  hidesProgress: lastBreak ? true : nil, progressEndsAt: status.lineEndsAt)
     }
 
     /// The phase's sign (`TrainingActivityAttributes.Glyph`), the same on both sides of zero: ⏸ for a break run over
@@ -512,9 +515,10 @@ private extension TrainingActivityAttributes.Readout {
             }
         }
         guard close(endsAt, other.endsAt), close(countsUpFrom, other.countsUpFrom),
-              close(progressFrom, other.progressFrom) else { return false }
+              close(progressFrom, other.progressFrom), close(progressEndsAt, other.progressEndsAt) else { return false }
         var a = self, b = other
         a.endsAt = nil; b.endsAt = nil
+        a.progressEndsAt = nil; b.progressEndsAt = nil
         a.countsUpFrom = nil; b.countsUpFrom = nil
         a.progressFrom = nil; b.progressFrom = nil
         // The frozen number of a ticking readout changes every second and isn't shown.

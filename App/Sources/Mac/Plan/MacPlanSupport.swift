@@ -13,11 +13,7 @@ enum MacPlanFormat {
     }
 
     /// "≈ 28 мин" for summaries (seconds dropped from ten minutes up).
-    static func approx(_ seconds: TimeInterval) -> String {
-        let total = DurationText.wholeSeconds(seconds)
-        if total >= 600 { return String(localized: "≈ \(Int((Double(total) / 60).rounded())) min") }
-        return "≈ " + DurationText.short(seconds)
-    }
+    static func approx(_ seconds: TimeInterval) -> String { PlanEstimate.approx(seconds) }
 
     /// "+30 с", "−1 мин".
     static func signed(_ delta: TimeInterval) -> String {
@@ -164,8 +160,9 @@ struct MacSourceLine: Identifiable, Equatable {
 
     // MARK: Highlighting
 
+    /// «1 минута», «1ч 10мин» (one-letter units too), and the bare first number of a range, «45-60 секунд».
     private static let durationRegex = try! NSRegularExpression(
-        pattern: #"\d+(?:[.,]\d+)?\s*(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hour\p{L}*|hr\p{L}*|min\p{L}*|sec\p{L}*)"#,
+        pattern: #"\d+(?:[.,]\d+)?\s*(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hour\p{L}*|hr\p{L}*|min\p{L}*|sec\p{L}*|[чhмmсs](?!\p{L}))|\d+(?:[.,]\d+)?(?=\s*[-–—]\s*\d+(?:[.,]\d+)?\s*(?:час|мин|сек|hour|hr|min|sec|[чhмmсs](?!\p{L})))"#,
         options: [.caseInsensitive])
     private static let exitLabelRegex = try! NSRegularExpression(
         pattern: #"\d+\s*[-–—.)]?\s*выход\p{L}*|выход\p{L}*\s*(?:№\s*)?\d+|exit\s*(?:№|#)?\s*\d+|\d+(?:st|nd|rd|th)?\s+exit"#,
@@ -248,7 +245,9 @@ struct MacSourceLine: Identifiable, Equatable {
             let standing = Self.standingRegex.firstMatch(in: text, range: full)?.range
             let written = PlanParser.parseExit(words)
             // The exit's time: before «ИЛИ» and the triggers.
-            let timeStale = exit.map { exit in !exit.isOpen && written.map { $0.duration != exit.duration } ?? false } ?? false
+            let timeStale = exit.map { exit in
+                !exit.isOpen && written.map { $0.duration != exit.duration || $0.marks != exit.marks } ?? false
+            } ?? false
             times(.exitTime, stale: timeStale, before: min(ns.range(of: "+").location, standing?.location ?? .max))
             for match in Self.triggerRegex.matches(in: text, range: full) {
                 var range = match.range(at: 1)

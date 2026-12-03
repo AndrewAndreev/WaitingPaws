@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { t } from '@shared/i18n'
-import { DurationText } from '@core/durationText'
 import { EarlyEntry, PlannedExit, TrainingPlan, type CommonEntriesScope } from '@core/models'
 import { PlanParser } from '@core/planParser'
 import { AddIcon, CloseIcon, DoNotEnterIcon, EarlyEntryIcon, ExitNoteIcon, PrepIcon, RuleIcon, TriggerIcon } from '../ui/icons'
@@ -145,7 +144,7 @@ export function ExitInspector({
   return (
     <div className="plan-inspector">
       <div className="plan-inspector__head">
-        <span className="plan-inspector__title">{t('Exit %lld · %@', exit.number, DurationText.short(exit.duration))}</span>
+        <span className="plan-inspector__title">{t('Exit %lld · %@', exit.number, PlannedExit.timeText(exit))}</span>
         {where && <span className="faint">{where}</span>}
       </div>
       <div className="plan-inspector__columns">

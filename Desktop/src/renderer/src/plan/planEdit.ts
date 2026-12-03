@@ -14,11 +14,22 @@ export const PlanFormat = {
     return total >= 60 && total % 60 !== 0 ? DurationText.clock(seconds) : DurationText.short(seconds)
   },
 
-  /// "≈ 28 мин" for summaries (seconds dropped from ten minutes up).
-  approx(seconds: number): string {
+  /// "≈ 28 мин" for summaries (seconds dropped from ten minutes up). With `shortest` below it (exits of several
+  /// times, «50мин - 1ч 30мин»): "≈ 57–97 мин", from the shortest the training may be to the longest.
+  approx(seconds: number, shortest: number = seconds): string {
     const total = DurationText.wholeSeconds(seconds)
-    if (total >= 600) return t('≈ %lld min', roundHalfAwayFromZero(total / 60))
+    const least = DurationText.wholeSeconds(Math.min(shortest, seconds))
+    if (total >= 600) {
+      const [from, to] = [roundHalfAwayFromZero(least / 60), roundHalfAwayFromZero(total / 60)]
+      return from < to ? t('≈ %lld–%lld min', from, to) : t('≈ %lld min', to)
+    }
+    if (least < total) return '≈ ' + DurationText.short(least) + ' – ' + DurationText.short(total)
     return '≈ ' + DurationText.short(seconds)
+  },
+
+  /// The training's estimate: "≈ 28 мин", "≈ 57–97 мин" with exits of several times.
+  estimate(plan: TrainingPlan): string {
+    return PlanFormat.approx(TrainingPlan.estimatedDuration(plan), TrainingPlan.estimatedShortestDuration(plan))
   },
 
   /// "+0:30", "−1:00".
@@ -110,8 +121,9 @@ export function selectedIndices(plan: TrainingPlan, selection: Iterable<string>)
   return plan.exits.flatMap((exit, index) => (ids.has(exit.id) ? [index] : []))
 }
 
+/// A new time keeps the exit's marks under it (`PlannedExit.updated`).
 export function updateExit(plan: TrainingPlan, id: string, patch: Partial<Omit<PlannedExit, 'id'>>): TrainingPlan {
-  return { ...plan, exits: plan.exits.map((exit) => (exit.id === id ? { ...exit, ...patch } : exit)) }
+  return { ...plan, exits: plan.exits.map((exit) => (exit.id === id ? PlannedExit.updated(exit, patch) : exit)) }
 }
 
 /// A new exit after the last selected one (or at the end) with the duration of the exit above it.

@@ -129,7 +129,7 @@ struct MacSummarySheet: View {
                     // Without marks the numbers go to the trailing edge, as on the iPhone.
                     exitName(result)
                         .frame(maxWidth: hasMarks ? nil : .infinity, alignment: .leading)
-                    Text(result.isOpen ? "—" : DurationText.clock(result.plannedDuration))
+                    Text(result.isOpen ? "—" : result.plannedClock)
                         .foregroundStyle(.secondary)
                     Text(result.leftAt == nil ? "—" : DurationText.clock(result.awayDuration))
                         .fontWeight(.semibold)
@@ -151,7 +151,7 @@ struct MacSummarySheet: View {
 
     /// "план 2:00 или до вставания, за дверью 2:02": what the columns leave out.
     private func help(for result: ExitResult) -> String {
-        var plan = result.isOpen ? PlannedExit.openText : DurationText.clock(result.plannedDuration)
+        var plan = result.isOpen ? PlannedExit.openText : result.plannedClock
         if result.untilStanding { plan += " " + PlannedExit.untilStandingText }
         return "\(String(localized: "plan \(plan)")), \(SessionLogFormatter.outcome(of: result))"
     }

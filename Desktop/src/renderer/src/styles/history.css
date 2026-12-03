@@ -783,6 +783,9 @@
   padding: 0 6px;
   border-radius: var(--radius-sm);
 }
+.hlog--ranges .hlog__row {
+  grid-template-columns: 30px 86px 46px 16px 50px 42px minmax(10px, 1fr);
+}
 .hlog__row--header {
   height: 24px;
   margin-bottom: 2px;

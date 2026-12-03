@@ -36,6 +36,9 @@ struct MacPlanTimelineEditor: View {
         /// Axis span and scale frozen for the drag, so the edge stays under the pointer while the plan grows.
         let span: TimeInterval
         let pps: CGFloat
+        /// An exit of several times: its earlier times when the drag began, back under the edge as it comes back
+        /// past them (not lost for good once the edge went under one).
+        var startMarks: [TimeInterval] = []
     }
 
     private struct Pinch {
@@ -350,8 +353,14 @@ struct MacPlanTimelineEditor: View {
         return Group {
             switch block.edge.kind {
             case .exit:
-                shape.fill(MacPalette.pink.opacity(lit ? 1 : 0.85))
-                    .overlay { exitLabel(block, width: width) }
+                Group {
+                    if let marks = block.marks {
+                        MarkedBlockFill(marks: marks, color: MacPalette.pink.opacity(lit ? 1 : 0.85)).clipShape(shape)
+                    } else {
+                        shape.fill(MacPalette.pink.opacity(lit ? 1 : 0.85))
+                    }
+                }
+                .overlay { exitLabel(block, width: width) }
             case .pause:
                 shape.fill(MacPalette.blue.opacity((block.own ? 0.38 : 0.2) + (lit ? 0.1 : 0)))
                     .overlay {
@@ -395,8 +404,9 @@ struct MacPlanTimelineEditor: View {
     @ViewBuilder
     private func blockMenu(_ block: Block) -> some View {
         if let value = block.original, block.changed {
-            Button("As the Trainer Wrote — \(DurationText.short(value))") {
-                withAnimation(.snappy) { set(block.edge, to: value) }
+            let marks = block.edge.kind == .exit ? block.originalMarks ?? [] : []
+            Button("As the Trainer Wrote — \(PlannedExit.timeText(value, marks: marks))") {
+                withAnimation(.snappy) { set(block.edge, to: value, marks: block.originalMarks) }
             }
         }
         if block.edge.kind == .pause, block.own {
@@ -416,6 +426,9 @@ struct MacPlanTimelineEditor: View {
             }
             // «2 мин 30 с» where it fits, else the number alone.
             ViewThatFits(in: .horizontal) {
+                Text(PlannedExit.timeText(block.duration, marks: block.marks?.marks ?? []))
+                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .fixedSize()
                 Text(MacPlanFormat.cell(block.duration)).font(.system(size: 10, weight: .medium).monospacedDigit())
                     .fixedSize()
                 Color.clear.frame(width: 0, height: 0)
@@ -538,18 +551,20 @@ struct MacPlanTimelineEditor: View {
     private func resize(_ block: Block, by dx: CGFloat, pps: CGFloat) {
         staged = nil
         if drag?.edge != block.edge {
-            drag = EdgeDrag(edge: block.edge, startValue: block.duration, span: span, pps: pps)
+            drag = EdgeDrag(edge: block.edge, startValue: block.duration, span: span, pps: pps,
+                            startMarks: block.marks?.marks ?? [])
         }
         guard let drag else { return }
         let raw = drag.startValue + dx / drag.pps
         // Seconds as they come; with ⇧ the 5 s grid (as on the live timeline).
         let step: TimeInterval = NSEvent.modifierFlags.contains(.shift) ? Self.snap : 1
         let snapped = (raw / step).rounded() * step
-        // Exits from 5 s, breaks from 30 s (unless the trainer wrote less), up to an hour.
+        // Exits from 5 s, breaks from 30 s (unless the trainer wrote less), up to an hour (or what it was: an exit of
+        // «50мин - 1ч 30мин» isn't cut to an hour at the first touch).
         let minimum = min(block.edge.kind == .exit ? 5 : 30, drag.startValue)
-        let value = min(max(snapped, minimum), 60 * 60)
+        let value = min(max(snapped, minimum), max(60 * 60, drag.startValue))
         guard value != currentValue(block.edge) else { return }
-        set(block.edge, to: value)
+        set(block.edge, to: value, marks: drag.startMarks)
         // A detent on whole half-minutes and on the trainer's value.
         if value.truncatingRemainder(dividingBy: 30) == 0 || value == block.original {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
@@ -564,11 +579,13 @@ struct MacPlanTimelineEditor: View {
         }
     }
 
-    private func set(_ edge: BlockEdge, to value: TimeInterval) {
+    /// `marks`: an exit's earlier times to have under its new time (those past it are dropped); nil keeps its own.
+    private func set(_ edge: BlockEdge, to value: TimeInterval, marks: [TimeInterval]? = nil) {
         guard plan.exits.indices.contains(edge.index) else { return }
         switch edge.kind {
         case .exit:
             plan.exits[edge.index].duration = value
+            if let marks { plan.exits[edge.index].marks = marks.filter { $0 > 0 && $0 < value } }
         case .pause:
             // Back at the common break → «как у всех» again (if the trainer had it so), otherwise an own break.
             let id = plan.exits[edge.index].id
@@ -652,14 +669,22 @@ struct MacPlanTimelineEditor: View {
         let exitID: UUID
         /// The trainer's words it came from: the exit's line and those under it, its own break's, «Все перерывы…».
         let source: String?
+        /// An exit of several times: its earlier times on the block.
+        var marks: ExitLineMarks? = nil
+        /// The exit's earlier times in the trainer's text.
+        var originalMarks: [TimeInterval]? = nil
 
         var id: BlockEdge { edge }
         var pointer: MacPlanPointer { edge.kind == .exit ? .exit(exitID) : .breakAfter(exitID) }
         var end: TimeInterval { start + duration }
-        var changed: Bool { original.map { $0 != duration } ?? false }
+        var changed: Bool {
+            guard let original else { return false }
+            return original != duration || (originalMarks.map { $0 != (marks?.marks ?? []) } ?? false)
+        }
 
         var help: String {
-            let length = DurationText.short(duration)
+            let length = edge.kind == .exit ? PlannedExit.timeText(duration, marks: marks?.marks ?? [])
+                                            : DurationText.short(duration)
             var text: String
             switch edge.kind {
             case .exit:
@@ -691,7 +716,8 @@ struct MacPlanTimelineEditor: View {
             result.append(Block(edge: BlockEdge(index: index, kind: .exit), start: t, duration: exit.duration,
                                 original: source.map { original!.exits[$0].duration }, number: exit.number,
                                 own: false, untilStanding: exit.endsWhenStanding, exitID: exit.id,
-                                source: words(.exit(exit.id))))
+                                source: words(.exit(exit.id)), marks: ExitLineMarks(exit),
+                                originalMarks: source.map { original!.exits[$0].marks }))
             t += exit.duration
             if index < plan.exits.count - 1 {
                 let pause = plan.breakAfter(exitAt: index)

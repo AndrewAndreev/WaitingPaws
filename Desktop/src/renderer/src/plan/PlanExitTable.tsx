@@ -16,6 +16,7 @@ import {
   TriggerIcon,
 } from '../ui/icons'
 import { Button, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, Kbd, Tooltip } from '../ui/kit'
+import { ExitMarksLine } from '../ui/ExitMarksLine'
 import { DurationPopover } from './DurationEditor'
 import { PlanFormat, canDelete, canShift, moveExits, setBreakAfter, updateExit } from './planEdit'
 
@@ -250,6 +251,10 @@ function ExitRow({
 }) {
   const isLast = index === plan.exits.length - 1
   const update = (patch: Partial<Omit<PlannedExit, 'id'>>) => setPlan((current) => updateExit(current, exit.id, patch))
+  // The marks the exit had when its time editor opened: a time typed digit by digit passes under them on the way.
+  const marksWhenOpened = useRef<number[] | null>(null)
+  // An exit of several times: «50 мин – 1 ч 30 мин» with its line under it (ticks, the hatched extension, the times).
+  const marked = PlannedExit.hasMarks(exit)
   return (
     <ContextMenu
       onOpenChange={(open) => {
@@ -264,26 +269,33 @@ function ExitRow({
           aria-selected={selected}
           onPointerDown={onPointerDown}
         >
-          <div className="plan-row__main">
+          <div className={'plan-row__main' + (marked ? ' plan-row__main--marked' : '')}>
             <span className="plan-cell--num tabular">
               <DragHandleIcon className="plan-row__grip" />
               {exit.number}
             </span>
             <span className="plan-cell--start tabular">+{DurationText.clock(PlanFormat.start(index, plan))}</span>
-            <span>
+            <span className={marked ? 'plan-cell--range' : undefined}>
               <DurationPopover
                 value={exit.duration}
-                onChange={(value) => update({ duration: Math.max(0, value ?? exit.duration) })}
+                onOpenChange={(open) => {
+                  marksWhenOpened.current = open ? exit.marks : null
+                }}
+                onChange={(value) => {
+                  const duration = Math.max(0, value ?? exit.duration)
+                  update(marksWhenOpened.current ? { duration, marks: marksWhenOpened.current } : { duration })
+                }}
                 title={t('Exit %lld — Outside', exit.number)}
                 presets={PlanFormat.exitPresets}
                 tint="exit"
                 tooltip={t('Exit %lld: %@ — click to change', exit.number, PlannedExit.durationDescription(exit))}
               >
                 <button type="button" className="plan-value plan-value--exit tabular">
-                  {PlanFormat.cell(exit.duration)}
+                  {marked ? <span className="ellipsis">{PlannedExit.timeText(exit)}</span> : PlanFormat.cell(exit.duration)}
                   <ChevronUpDownIcon className="plan-value__chevron" />
                 </button>
               </DurationPopover>
+              {marked && <ExitMarksLine className="plan-cell__marks" marks={exit.marks} duration={exit.duration} elapsed={null} />}
             </span>
             <span>
               {isLast ? (

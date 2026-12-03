@@ -10,6 +10,7 @@ import WaitingPawsCore
 struct ConsoleReadout: View {
     @Environment(AppModel.self) private var model
     @Environment(MacUIState.self) private var ui
+    @Environment(\.colorScheme) private var scheme
     let session: TrainingSession
     /// The trainer's text under the buttons: the owner's own words, open unless folded (here and before the start).
     @AppStorage(MacTrainerTextFold.key) private var trainerTextOpen = true
@@ -106,21 +107,38 @@ struct ConsoleReadout: View {
     }
 
     /// The big number, white («+0:05» in orange past the plan), and the thin line in the phase's colour (full past it).
+    /// An exit of several times: the line with its marks, the number past the first one in the extension's pink.
     private func number(_ status: ReadoutContent.Status) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(status.value)
                 .font(status.isWords ? .system(size: 46, weight: .bold, design: .rounded)
                                      : MacPalette.digits(88, weight: .semibold))
-                .foregroundStyle(status.valueTint != .white ? status.valueTint : Color.primary)
+                .foregroundStyle(valueColor(status))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .contentTransition(.numericText())
                 .padding(.vertical, status.isWords ? 8 : -6)
             // Its room kept where nothing is counted down, so the card keeps its height.
-            ThinProgress(value: status.progress ?? 0, tint: status.tint, height: 6)
-                .opacity(status.progress == nil ? 0 : 1)
-                .padding(.bottom, 2)
+            if let marks = status.lineMarks {
+                MarkedLine(progress: status.progress, tint: status.tint, marks: marks, height: 6,
+                           track: Color.primary.opacity(0.12), tick: .primary,
+                           labelColor: Color.primary.opacity(0.4), passedLabelColor: Color.primary.opacity(0.7),
+                           labelSize: 12, extensionColor: scheme == .light ? MacPalette.pinkDeep : Theme.accent)
+                    .padding(.bottom, 2)
+            } else {
+                ThinProgress(value: status.progress ?? 0, tint: status.tint, height: 6)
+                    .opacity(status.progress == nil ? 0 : 1)
+                    .padding(.bottom, 2 + (session.plan.hasExitMarks ? MarkedLine.labelRoom(12) : 0))
+            }
         }
+    }
+
+    /// White is the window's text colour here (black in light mode); the extension's pale pink would vanish on a
+    /// light window, so there it takes the deeper pink.
+    private func valueColor(_ status: ReadoutContent.Status) -> Color {
+        if status.valueTint == .white { return .primary }
+        if status.valueTint == Theme.extensionTime, scheme == .light { return MacPalette.pinkDeep }
+        return status.valueTint
     }
 
     /// «Текст тренера ⌃» over the trainer's text, the exit of the moment (its line and the lines under it) one marked

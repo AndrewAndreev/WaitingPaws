@@ -5,7 +5,8 @@ import Foundation
 /// Recognised lines:
 /// - header: `🐹 Тренировка на понедельник - Аня/Марк - 05.10.2026`, `Monday training - Anna - 10/05/2026`
 /// - exit:   `3 выход - 5 секунд`, `5 выход - 30 секунд ИЛИ до вставания`, `1 выход - 0 секунд (выйти и сразу вернуться)`,
-///           `Exit 3 - 5 seconds`, `Exit 5 - 30 seconds OR until the dog stands up`
+///           `Exit 3 - 5 seconds`, `Exit 5 - 30 seconds OR until the dog stands up`; a range of times
+///           `4 выход - 50мин - 1ч 10мин - 1ч 30мин` is the last of them with the earlier ones as its marks
 /// - break:  `Перерыв 5 минут`, `Break 5 minutes` (applies to the preceding exit)
 /// - default break inside the notes: `➡️ Все перерывы 2 минуты`, `All breaks 2 minutes`
 /// - a condition for coming back early: `🟡 Если встала и пошла - входим через 2 минуты от начала движения`,
@@ -429,7 +430,10 @@ public enum PlanParser {
         } else {
             durationPart = rest
         }
-        let duration = DurationText.sumOfUnits(in: durationPart) ?? 0
+        // «50мин - 1ч 10мин - 1ч 30мин»: the last time is the exit's, the ones before it its marks.
+        let times = timeMarks(in: durationPart)
+        let duration = times?.last ?? DurationText.sumOfUnits(in: durationPart) ?? 0
+        let marks = times.map { Array($0.dropLast()) } ?? []
 
         // «выйти, закрыть дверь на один оборот, подождать 10 секунд и вернуться»: a sentence instead of a time. What
         // is done before the waiting is a trigger, the sentence itself stays as the exit's note.
@@ -445,9 +449,46 @@ public enum PlanParser {
             }
         }
 
-        var exit = PlannedExit(number: number, duration: duration, untilStanding: untilStanding, note: note, triggers: triggers)
+        var exit = PlannedExit(number: number, duration: duration, untilStanding: untilStanding, note: note, triggers: triggers,
+                               marks: marks)
         exit.takeUntilStandingOutOfTriggers()
         return exit
+    }
+
+    /// «50мин - 1ч 10мин - 1ч 30мин», «1 час 15 минут – 1 час 30 минут», «45–60 секунд», «от 45 до 60 секунд»,
+    /// "45-60 seconds", "from 50 min to 1 h 30 min": the times of a range, each later than the one before. `nil` for
+    /// one time, and where a part is no time («10 секунд - выйти и вернуться») or comes no later than the one before
+    /// («1 мин - 30 сек»): those keep the sum of their times, as before.
+    static func timeMarks(in text: String) -> [TimeInterval]? {
+        let body = text.trimmingCharacters(in: .whitespaces)
+        let range = NSRange(body.startIndex..., in: body)
+        var parts: [String]
+        if let match = fromToRegex.firstMatch(in: body, range: range),
+           let first = Range(match.range(at: 1), in: body), let second = Range(match.range(at: 2), in: body) {
+            parts = [String(body[first]), String(body[second])]
+        } else {
+            parts = rangeDashRegex.stringByReplacingMatches(in: body, range: range, withTemplate: "\n")
+                .components(separatedBy: "\n")
+        }
+        parts = parts.map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count >= 2 else { return nil }
+        var times: [TimeInterval] = []
+        for (index, part) in parts.enumerated() {
+            if let time = DurationText.sumOfUnits(in: part) {
+                times.append(time)
+                continue
+            }
+            // A bare number takes the unit of the next time: «45–60 секунд», «1-1,5 минуты».
+            let partRange = NSRange(part.startIndex..., in: part)
+            guard bareNumberRegex.firstMatch(in: part, range: partRange) != nil, parts.indices.contains(index + 1) else { return nil }
+            let next = parts[index + 1]
+            guard let unitMatch = leadingUnitRegex.firstMatch(in: next, range: NSRange(next.startIndex..., in: next)),
+                  let unit = Range(unitMatch.range(at: 1), in: next),
+                  let time = DurationText.sumOfUnits(in: "\(part) \(next[unit])") else { return nil }
+            times.append(time)
+        }
+        guard let first = times.first, first > 0, zip(times, times.dropFirst()).allSatisfy({ $0 < $1 }) else { return nil }
+        return times
     }
 
     /// «до вставания», «пока не встанет», "until the dog stands up" (lowercased).
@@ -536,6 +577,19 @@ public enum PlanParser {
     )
 
     private static let parenthesesRegex = try! NSRegularExpression(pattern: #"\(([^)]*)\)"#)
+
+    /// The dash between the times of a range: «50мин - 1ч», «45–60», "1 h—1 h 30 min".
+    private static let rangeDashRegex = try! NSRegularExpression(pattern: #"\s*[-–—−]\s*"#)
+
+    /// «от 45 до 60 секунд», "from 50 min to 1 h 30 min".
+    private static let fromToRegex = try! NSRegularExpression(pattern: #"^(?:от|from)\s+(.+?)\s+(?:до|to)\s+(.+)$"#,
+                                                              options: [.caseInsensitive])
+
+    /// «45», «1,5»: a number without its unit.
+    private static let bareNumberRegex = try! NSRegularExpression(pattern: #"^\d+(?:[.,]\d+)?$"#)
+
+    /// The unit of the time a part starts with: «60 секунд» → «секунд».
+    private static let leadingUnitRegex = try! NSRegularExpression(pattern: #"^\d+(?:[.,]\d+)?\s*(\p{L}+)"#)
 
     /// «ИЛИ», "or" between words.
     private static let orRegex = try! NSRegularExpression(pattern: #"(?:^|\s)(?:или|or)\s+"#, options: [.caseInsensitive])

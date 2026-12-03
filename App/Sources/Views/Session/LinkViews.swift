@@ -552,7 +552,7 @@ struct MacPendingPlanCard: View {
         var parts: [String] = []
         if !plan.trainers.isEmpty { parts.append(plan.trainers) }
         parts.append(pluralText(plan.exits.count, en: ("exit", "exits"), ru: ("вых.", "вых.", "вых.")))
-        parts.append("≈ \(DurationText.short((plan.estimatedDuration / 60).rounded() * 60))")
+        parts.append(PlanEstimate.rounded(plan))
         return parts.joined(separator: " · ")
     }
 }

@@ -543,6 +543,16 @@
         }
       }
     },
+    "≈ %lld–%lld min" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %lld–%lld мин"
+          }
+        }
+      }
+    },
     "🐹 Monday training - Anna/Mark - 25.10.2026\n➡️ All breaks 2 minutes\nExit 1 - 5 seconds\nExit 2 - 10 seconds\n…" : {
       "localizations" : {
         "ru" : {
