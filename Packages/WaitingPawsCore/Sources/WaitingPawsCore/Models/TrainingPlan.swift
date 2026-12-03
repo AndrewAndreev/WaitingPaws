@@ -99,8 +99,11 @@ public struct PlannedExit: Codable, Equatable, Hashable, Identifiable {
     public var id: UUID
     /// 1-based number as written in the schedule.
     public var number: Int
-    /// Planned time behind the door, in seconds.
-    public var duration: TimeInterval
+    /// Planned time behind the door, in seconds: the last time of a range. A change keeps `marks` under it (an
+    /// editor's stepper or drag needs nothing of its own).
+    public var duration: TimeInterval {
+        didSet { if duration != oldValue { marks = Self.marks(marks, under: duration) } }
+    }
     /// «ИЛИ до вставания» as the schedule or an older build says it. `TrainingPlan` turns it into the exit's own
     /// condition «Встала → сразу» and clears it (`foldUntilStanding`): what the exit does is in `earlyEntries`
     /// (`endsWhenStanding`). Still written, false, for the older builds that require the key.
@@ -122,6 +125,11 @@ public struct PlannedExit: Codable, Equatable, Hashable, Identifiable {
     /// `PlanParser.sourceLines` carry the same `exitIndex`, whatever number a reorder gives it. nil for an exit added
     /// by hand and for plans from builds before it.
     public var sourceIndex: Int?
+    /// The earlier times of a range «50мин - 1ч 10мин - 1ч 30мин» (50:00 and 1:10:00), each under `duration`, which is
+    /// the last one: the line of the exit gets a mark at each, and what lies past the first is the extension, drawn
+    /// apart; the number counts up from the start of the exit. Empty for an exit of one time. Builds before it don't
+    /// know the key and see an exit of `duration`.
+    public var marks: [TimeInterval]
 
     public init(id: UUID = UUID(),
                 number: Int,
@@ -133,7 +141,8 @@ public struct PlannedExit: Codable, Equatable, Hashable, Identifiable {
                 earlyEntries: [EarlyEntry] = [],
                 usesCommonEarlyEntries: Bool = true,
                 isOpen: Bool = false,
-                sourceIndex: Int? = nil) {
+                sourceIndex: Int? = nil,
+                marks: [TimeInterval] = []) {
         self.id = id
         self.number = number
         self.duration = duration
@@ -145,11 +154,12 @@ public struct PlannedExit: Codable, Equatable, Hashable, Identifiable {
         self.usesCommonEarlyEntries = usesCommonEarlyEntries
         self.isOpen = isOpen
         self.sourceIndex = sourceIndex
+        self.marks = Self.marks(marks, under: duration)
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, number, duration, untilStanding, note, breakAfter, triggers, earlyEntries, usesCommonEarlyEntries, isOpen
-        case sourceIndex
+        case sourceIndex, marks
     }
 
     /// Plans from builds before triggers and conditions decode with none of their own.
@@ -166,7 +176,36 @@ public struct PlannedExit: Codable, Equatable, Hashable, Identifiable {
         usesCommonEarlyEntries = try container.decodeIfPresent(Bool.self, forKey: .usesCommonEarlyEntries) ?? true
         isOpen = try container.decodeIfPresent(Bool.self, forKey: .isOpen) ?? false
         sourceIndex = try container.decodeIfPresent(Int.self, forKey: .sourceIndex)
+        marks = Self.marks(try container.decodeIfPresent([TimeInterval].self, forKey: .marks) ?? [], under: duration)
     }
+
+    /// An exit of one time leaves the key out: its plan reads as before in every build.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(number, forKey: .number)
+        try container.encode(duration, forKey: .duration)
+        try container.encode(untilStanding, forKey: .untilStanding)
+        try container.encodeIfPresent(note, forKey: .note)
+        try container.encodeIfPresent(breakAfter, forKey: .breakAfter)
+        try container.encode(triggers, forKey: .triggers)
+        try container.encode(earlyEntries, forKey: .earlyEntries)
+        try container.encode(usesCommonEarlyEntries, forKey: .usesCommonEarlyEntries)
+        try container.encode(isOpen, forKey: .isOpen)
+        try container.encodeIfPresent(sourceIndex, forKey: .sourceIndex)
+        if !marks.isEmpty { try container.encode(marks, forKey: .marks) }
+    }
+
+    /// Marks in order, each above zero and under `duration`, once.
+    static func marks(_ marks: [TimeInterval], under duration: TimeInterval) -> [TimeInterval] {
+        Array(Set(marks.filter { $0.isFinite && $0 > 0 && $0 < duration })).sorted()
+    }
+
+    /// The exit is a range of times («50 мин – 1 ч 30 мин»): its number counts up, its line has marks.
+    public var hasMarks: Bool { !marks.isEmpty && !isOpen }
+
+    /// Where the extension begins: the first time of a range, else the exit's time.
+    public var shortest: TimeInterval { hasMarks ? marks[0] : duration }
 
     /// The extra exit «Ещё выход» starts after the schedule's last one.
     public static func open(number: Int) -> PlannedExit {
@@ -192,12 +231,29 @@ public struct PlannedExit: Codable, Equatable, Hashable, Identifiable {
         if found { untilStanding = true }
     }
 
-    /// Human readable planned duration, e.g. "30 с или до вставания" / "30 s or until the dog stands".
+    /// Human readable planned duration, e.g. "30 с или до вставания" / "30 s or until the dog stands",
+    /// «50 мин – 1 ч 30 мин» for a range.
     public var durationDescription: String {
         if isOpen { return Self.openText }
-        var text = DurationText.short(duration)
+        var text = timeText
         if endsWhenStanding { text += " " + Self.untilStandingText }
         return text
+    }
+
+    /// «2 мин», «50 мин – 1 ч 30 мин»: the time alone, from the first time of a range to its last.
+    public var timeText: String {
+        Self.timeText(duration, marks: hasMarks ? marks : [])
+    }
+
+    /// «5с», «50м–90м»: the time on a chip of the exits' strip.
+    public var compactTimeText: String {
+        hasMarks ? DurationText.compact(marks[0]) + "–" + DurationText.compact(duration) : DurationText.compact(duration)
+    }
+
+    /// The time of a range from its first time to its last («50 мин – 1 ч 30 мин»), or the one time.
+    public static func timeText(_ duration: TimeInterval, marks: [TimeInterval]) -> String {
+        guard let first = marks.first else { return DurationText.short(duration) }
+        return DurationText.short(first) + " – " + DurationText.short(duration)
     }
 
     /// The note with something in it.
@@ -291,6 +347,12 @@ public struct TrainingPlan: Codable, Equatable, Hashable, Identifiable {
             if index < exits.count - 1 { total += breakAfter(exitAt: index) }
         }
         return total
+    }
+
+    /// `estimatedDuration` with every range at its first time: the shortest the training may be. The same as it
+    /// without ranges.
+    public var estimatedShortestDuration: TimeInterval {
+        exits.reduce(estimatedDuration) { $0 - ($1.duration - $1.shortest) }
     }
 
     public var isValid: Bool { !exits.isEmpty }
@@ -446,7 +508,7 @@ public struct TrainingPlan: Codable, Equatable, Hashable, Identifiable {
             }
             let was = old.exits[oldIndex]
             // «или до вставания» is a condition now: «ранний вход» below says it changed.
-            if was.duration != exit.duration {
+            if was.duration != exit.duration || was.marks != exit.marks {
                 changes.append(tr("exit \(exit.number): \(was.durationDescription) → \(exit.durationDescription)",
                                   ru: "выход \(exit.number): \(was.durationDescription) → \(exit.durationDescription)"))
             }
