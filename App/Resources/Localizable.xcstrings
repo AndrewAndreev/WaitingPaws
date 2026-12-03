@@ -103,6 +103,16 @@
         }
       }
     },
+    "“The one on screen” switches with the window, like the recording." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Та, что на экране» переключается вместе с окном, как запись."
+          }
+        }
+      }
+    },
     "«%@»" : {
       "shouldTranslate" : false
     },
@@ -227,6 +237,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · в сети"
+          }
+        }
+      }
+    },
+    "%@ · pasted %@ at %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · вставлен %@ в %@"
+          }
+        }
+      }
+    },
+    "%@ · pasted at %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · вставлен в %@"
+          }
+        }
+      }
+    },
+    "%@ · pasted yesterday at %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · вставлен вчера в %@"
           }
         }
       }
@@ -370,6 +410,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ МБ"
+          }
+        }
+      }
+    },
+    "%@ Mbit/s" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Мбит/с"
           }
         }
       }
@@ -615,6 +665,16 @@
     },
     "18:29:13" : {
       "shouldTranslate" : false
+    },
+    "480p: about 0.45 GB of upload an hour; 720p: about 0.8 GB." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "480p — около 0,45 ГБ исходящего трафика в час, 720p — около 0,8 ГБ."
+          }
+        }
+      }
     },
     "A camera shows your dog while you’re outside and records the training for the trainer." : {
       "localizations" : {
@@ -1826,6 +1886,16 @@
         }
       }
     },
+    "Camera Sound" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Звук с камеры"
+          }
+        }
+      }
+    },
     "Camera sound in the app" : {
       "localizations" : {
         "ru" : {
@@ -2584,6 +2654,16 @@
         }
       }
     },
+    "Connecting to Telegram…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключаемся к Telegram…"
+          }
+        }
+      }
+    },
     "Connecting to the camera…" : {
       "localizations" : {
         "ru" : {
@@ -2640,6 +2720,26 @@
         }
       }
     },
+    "Connection lost — retrying in %lld s" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Связь пропала — повтор через %lld с"
+          }
+        }
+      }
+    },
+    "Connection lost — retrying…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Связь пропала — повторяем…"
+          }
+        }
+      }
+    },
     "connection refused" : {
       "localizations" : {
         "ru" : {
@@ -2676,6 +2776,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скопировать лог"
+          }
+        }
+      }
+    },
+    "Copy the Server URL and paste it above (once: it stays the same for the channel)." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопируйте «URL сервера» и вставьте его выше (один раз: для канала он не меняется)."
           }
         }
       }
@@ -4501,6 +4611,16 @@
         }
       }
     },
+    "In Telegram, open your private channel or group, tap its name, then Live Stream → Start With…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В Telegram откройте свой закрытый канал или группу, нажмите на название → «Трансляция» → «Начать с помощью…»"
+          }
+        }
+      }
+    },
     "In this video: %@" : {
       "localizations" : {
         "ru" : {
@@ -4734,6 +4854,26 @@
         }
       }
     },
+    "Key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключ"
+          }
+        }
+      }
+    },
+    "Key on the %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключ на %@"
+          }
+        }
+      }
+    },
     "Knocking…" : {
       "localizations" : {
         "ru" : {
@@ -4856,6 +4996,82 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В эфире · %@"
+          }
+        }
+      }
+    },
+    "Live %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В эфире %@"
+          }
+        }
+      }
+    },
+    "Live Stream" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эфир"
+          }
+        }
+      }
+    },
+    "Live stream is off" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эфир выключен"
+          }
+        }
+      }
+    },
+    "Live stream to Telegram" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эфир в Telegram"
+          }
+        }
+      }
+    },
+    "Live Stream to Telegram" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эфир в Telegram"
+          }
+        }
+      }
+    },
+    "Live Stream to Telegram…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эфир в Telegram…"
+          }
+        }
+      }
+    },
+    "LIVE|broadcast segment" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LIVE"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ЭФИР"
           }
         }
       }
@@ -5273,6 +5489,16 @@
         }
       }
     },
+    "New Key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый ключ"
+          }
+        }
+      }
+    },
     "New Picture" : {
       "localizations" : {
         "ru" : {
@@ -5616,6 +5842,16 @@
         }
       }
     },
+    "No internet connection" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет подключения к интернету"
+          }
+        }
+      }
+    },
     "No iPhone has checked a direct link yet." : {
       "localizations" : {
         "ru" : {
@@ -5796,6 +6032,16 @@
         }
       }
     },
+    "no sound" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "без звука"
+          }
+        }
+      }
+    },
     "No source specified" : {
       "localizations" : {
         "ru" : {
@@ -5948,12 +6194,32 @@
         }
       }
     },
+    "Not on the air" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эфир не идёт"
+          }
+        }
+      }
+    },
     "not on this network" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "не в этой сети"
+          }
+        }
+      }
+    },
+    "Not pasted yet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё не вставлен"
           }
         }
       }
@@ -5984,6 +6250,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "не запущен"
+          }
+        }
+      }
+    },
+    "Not seeing it in Telegram? The live stream must be started in the channel, and the key must be from that stream: Telegram gives a new one every time." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не видно в Telegram? Трансляция должна быть начата в канале, а ключ — из неё же: Telegram даёт новый каждый раз."
           }
         }
       }
@@ -6210,6 +6486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "с четвёртой попытки"
+          }
+        }
+      }
+    },
+    "On the air for" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В эфире было"
           }
         }
       }
@@ -6656,6 +6942,16 @@
         }
       }
     },
+    "Paste" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставить"
+          }
+        }
+      }
+    },
     "Paste Another" : {
       "localizations" : {
         "ru" : {
@@ -6682,6 +6978,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вставьте сообщение: выходы и перерывы пойдут по таймеру"
+          }
+        }
+      }
+    },
+    "Paste the server URL and the key from Telegram" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставьте URL сервера и ключ из Telegram"
+          }
+        }
+      }
+    },
+    "Paste the server URL from Telegram first." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала вставьте URL сервера из Telegram."
+          }
+        }
+      }
+    },
+    "Paste the stream key (or the server URL and the key) copied in Telegram" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставить ключ трансляции (или URL сервера и ключ), скопированный в Telegram"
+          }
+        }
+      }
+    },
+    "Paste the stream key from Telegram first." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала вставьте ключ трансляции из Telegram."
           }
         }
       }
@@ -6738,6 +7074,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Изображение и звук"
+          }
+        }
+      }
+    },
+    "Picture and Sound" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Картинка и звук"
           }
         }
       }
@@ -7061,6 +7407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переподключаемся… %@"
+          }
+        }
+      }
+    },
+    "Reconnects" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переподключений"
           }
         }
       }
@@ -7551,6 +7907,16 @@
         }
       }
     },
+    "Retry Now" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторить сейчас"
+          }
+        }
+      }
+    },
     "Review Plan" : {
       "localizations" : {
         "ru" : {
@@ -7940,6 +8306,16 @@
         }
       }
     },
+    "Sent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправлено"
+          }
+        }
+      }
+    },
     "Series" : {
       "localizations" : {
         "ru" : {
@@ -7960,6 +8336,16 @@
         }
       }
     },
+    "Server URL" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL сервера"
+          }
+        }
+      }
+    },
     "Set All to %@" : {
       "localizations" : {
         "ru" : {
@@ -7976,6 +8362,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Настройки"
+          }
+        }
+      }
+    },
+    "Settings…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройки…"
           }
         }
       }
@@ -8478,6 +8874,26 @@
         }
       }
     },
+    "Start Again" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начать снова"
+          }
+        }
+      }
+    },
+    "Start Again…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начать снова…"
+          }
+        }
+      }
+    },
     "Start Recording" : {
       "localizations" : {
         "ru" : {
@@ -8494,6 +8910,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Включать запись вместе с тренировкой"
+          }
+        }
+      }
+    },
+    "Start Stream" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начать эфир"
+          }
+        }
+      }
+    },
+    "Start the live stream in Telegram, copy its Stream Key and paste it here or under the LIVE button, then press Start Stream." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начните трансляцию в Telegram, скопируйте «Ключ трансляции» и вставьте его сюда или под кнопкой «ЭФИР», затем нажмите «Начать эфир»."
           }
         }
       }
@@ -8588,6 +9024,16 @@
         }
       }
     },
+    "Stop Live Stream" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановить эфир"
+          }
+        }
+      }
+    },
     "Stop Recording" : {
       "localizations" : {
         "ru" : {
@@ -8624,6 +9070,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Остановить запись…"
+          }
+        }
+      }
+    },
+    "Stop Stream" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановить эфир"
           }
         }
       }
@@ -8674,6 +9130,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поток"
+          }
+        }
+      }
+    },
+    "Stream Key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключ трансляции"
           }
         }
       }
@@ -8824,6 +9290,86 @@
         }
       }
     },
+    "Telegram gives a new key for every live stream. Start it in your channel: Live Stream → Start With…, and paste its key here." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telegram даёт новый ключ для каждой трансляции. Начните её в канале: «Трансляция» → «Начать с помощью…» — и вставьте ключ сюда."
+          }
+        }
+      }
+    },
+    "Telegram gives a new key for every live stream. Start it in your channel: Live Stream → Start With…, copy the Stream Key and paste it here. The key is kept on the %@ only." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telegram даёт новый ключ для каждой трансляции. Начните её в канале: «Трансляция» → «Начать с помощью…», скопируйте «Ключ трансляции» и вставьте сюда. Ключ хранится только на %@."
+          }
+        }
+      }
+    },
+    "Telegram Live Stream" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Трансляция в Telegram"
+          }
+        }
+      }
+    },
+    "Telegram refused the stream" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telegram отказал"
+          }
+        }
+      }
+    },
+    "Telegram refused the stream: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telegram отказал: %@"
+          }
+        }
+      }
+    },
+    "Telegram sees this video: its live streams aren’t end-to-end encrypted. Only the members of your private channel or group can watch." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telegram видит это видео: трансляции в Telegram идут без сквозного шифрования. Смотрят только участники вашего закрытого канала или группы."
+          }
+        }
+      }
+    },
+    "Telegram’s server is not answering" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер Telegram не отвечает"
+          }
+        }
+      }
+    },
+    "Telegram’s server refused the connection" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер Telegram не принял подключение"
+          }
+        }
+      }
+    },
     "Test builds (nightly)" : {
       "localizations" : {
         "ru" : {
@@ -8837,12 +9383,72 @@
     "testcam" : {
       "shouldTranslate" : false
     },
+    "That isn’t a stream key. In Telegram, copy “Stream Key”." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это не ключ трансляции. В Telegram скопируйте «Ключ трансляции»."
+          }
+        }
+      }
+    },
+    "That’s a key, not the server URL. It went into the key’s row." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это ключ, а не URL сервера: он вставлен в строку ключа."
+          }
+        }
+      }
+    },
+    "That’s the server URL. Copy the Stream Key too." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это URL сервера. Скопируйте ещё и ключ трансляции."
+          }
+        }
+      }
+    },
     "The %@ disconnected" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ отключился"
+          }
+        }
+      }
+    },
+    "The %@ doesn’t stream to Telegram yet: set it up in its Settings → Live Stream." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ пока не ведёт эфир в Telegram: настройте его в Настройках → Эфир."
+          }
+        }
+      }
+    },
+    "The %@ re-encodes the camera and streams it to your Telegram channel." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ перекодирует картинку камеры и отправляет её в ваш канал Telegram."
+          }
+        }
+      }
+    },
+    "The %@ streams: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ведёт эфир: %@"
           }
         }
       }
@@ -8918,6 +9524,36 @@
       }
     },
     "The camera doesn’t respond" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Камера не отвечает"
+          }
+        }
+      }
+    },
+    "The camera goes into a live stream of your private Telegram channel or group: the trainer and the family watch it in Telegram." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Камера идёт в трансляцию вашего закрытого канала или группы: тренер и семья смотрят её в Telegram."
+          }
+        }
+      }
+    },
+    "The camera goes on the air in your Telegram channel" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Камера выйдет в эфир в вашем канале Telegram"
+          }
+        }
+      }
+    },
+    "The camera is not responding" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -9007,6 +9643,16 @@
         }
       }
     },
+    "The clipboard is empty. Copy the stream key in Telegram." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Буфер обмена пуст. Скопируйте ключ трансляции в Telegram."
+          }
+        }
+      }
+    },
     "The code arrives within a minute." : {
       "localizations" : {
         "ru" : {
@@ -9033,6 +9679,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Цвет условия, как у тренера"
+          }
+        }
+      }
+    },
+    "The connection to Telegram broke off" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Связь с Telegram оборвалась"
           }
         }
       }
@@ -9107,6 +9763,26 @@
         }
       }
     },
+    "The key has a space or a line break in it. Copy it again in Telegram." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В ключе пробел или перенос строки. Скопируйте его в Telegram заново."
+          }
+        }
+      }
+    },
+    "The key is kept in this Mac’s keychain; only its first and last characters are shown. Anyone with it can stream into your channel, so don’t share it. Telegram gives a new key for every live stream: paste it at each start, here or under the LIVE button." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ключ хранится в связке ключей этого Mac, видны только его первые и последние символы. С ним любой может вести трансляцию в ваш канал — не пересылайте его. Telegram даёт новый ключ для каждой трансляции: вставляйте его при каждом старте, здесь или под кнопкой «ЭФИР»."
+          }
+        }
+      }
+    },
     "The list will appear once go2rtc starts." : {
       "localizations" : {
         "ru" : {
@@ -9123,6 +9799,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "NAT не пропустили ни одного пакета"
+          }
+        }
+      }
+    },
+    "The One on Screen" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Та, что на экране"
           }
         }
       }
@@ -9247,6 +9933,26 @@
         }
       }
     },
+    "The server URL has no server in it. Copy “Server URL” again in Telegram." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В адресе нет сервера. Скопируйте «URL сервера» в Telegram заново."
+          }
+        }
+      }
+    },
+    "The server URL starts with rtmps://" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL сервера начинается с rtmps://"
+          }
+        }
+      }
+    },
     "the sound wasn’t converted" : {
       "localizations" : {
         "ru" : {
@@ -9263,6 +9969,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Начало — в записи %@"
+          }
+        }
+      }
+    },
+    "The stream needs the camera of the built-in go2rtc." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для эфира нужна камера встроенного go2rtc."
           }
         }
       }
@@ -10243,6 +10959,16 @@
         }
       }
     },
+    "Usually takes 2–5 seconds" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обычно 2–5 секунд"
+          }
+        }
+      }
+    },
     "Verification Code" : {
       "localizations" : {
         "ru" : {
@@ -10429,6 +11155,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Только просмотр: выходы отмечает другой iPhone"
+          }
+        }
+      }
+    },
+    "Viewers hear what happens at home." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зрители слышат, что происходит дома."
           }
         }
       }
@@ -10632,6 +11368,16 @@
         }
       }
     },
+    "Where to Find the URL and Key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Где взять адрес и ключ"
+          }
+        }
+      }
+    },
     "Which camera to show · ⌘1 / ⌘2. The one on screen is recorded" : {
       "localizations" : {
         "ru" : {
@@ -10668,6 +11414,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Весь кадр"
+          }
+        }
+      }
+    },
+    "with sound" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "со звуком"
           }
         }
       }

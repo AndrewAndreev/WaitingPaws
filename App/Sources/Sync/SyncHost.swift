@@ -362,7 +362,7 @@ final class SyncHost {
             if let controllerID, let deviceID = client.hello?.deviceID, deviceID != controllerID {
                 // An iPhone that only watches: its buttons are off; this catches the rest. Its mirror gets the state
                 // again, so a press it showed as done goes away.
-                print("[sync] \(client.hello?.deviceName ?? "?") only watches: \(command) ignored")
+                print("[sync] \(client.hello?.deviceName ?? "?") only watches: \(command.logText) ignored")
                 if var state = stateProvider?() {
                     state.controllerID = controllerID
                     state.sentAt = Date()
@@ -370,7 +370,7 @@ final class SyncHost {
                 }
                 return
             }
-            print("[sync] command \(command)")
+            print("[sync] command \(command.logText)")
             commandHandler?(command)
             broadcastIfChanged()
         case .p2p(let signal):

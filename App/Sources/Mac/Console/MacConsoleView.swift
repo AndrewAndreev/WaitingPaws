@@ -386,6 +386,7 @@ struct MacConsoleView: View {
         let devices = model.syncHost.connectedDevices
         var buttons = PanelButtons(recording: model.isRecordingNow, session: model.session != nil,
                                    devices: devices.isEmpty ? nil : devices.map(\.name).joined(separator: ", "))
+        buttons.broadcast = model.broadcast.headerLook
         #if WP_DIRECT
         buttons.update = AppUpdater.shared?.showsInToolbar ?? false
         #endif

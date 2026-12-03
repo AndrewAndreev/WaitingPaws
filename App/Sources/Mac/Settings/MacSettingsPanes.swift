@@ -15,6 +15,7 @@ struct MacSettingsDetail: View {
             case .connection: SettingsConnectionPane()
             case .training: SettingsTrainingPane()
             case .files: SettingsFilesPane()
+            case .broadcast: SettingsBroadcastPane()
             case .iPhone: SettingsIPhonePane()
             case .diagnostics: SettingsDiagnosticsPane()
             case .about: SettingsAboutPane()
@@ -76,7 +77,7 @@ struct SettingsCamera {
 }
 
 /// System Settings pane header: big icon, name, one line about the pane.
-private struct SettingsPaneHeader: View {
+struct SettingsPaneHeader: View {
     let pane: MacSettingsPane
     let text: String
 

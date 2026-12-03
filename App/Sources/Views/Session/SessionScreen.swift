@@ -308,6 +308,11 @@ struct SessionScreen: View {
             .environment(model)
             .sheetFrame(width: 520, height: 560)
         }
+        #if os(iOS)
+        .sheet(isPresented: Binding(get: { model.showsBroadcastStart }, set: { model.showsBroadcastStart = $0 })) {
+            BroadcastStartSheet().environment(model)
+        }
+        #endif
         .alert("Error", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -648,6 +653,14 @@ struct SessionScreen: View {
                         .layoutPriority(1)
                         .transition(.opacity)
                 }
+                #if os(iOS)
+                // The linked Mac streams to Telegram (or Telegram refused): the antenna, with «Остановить эфир».
+                if let broadcast = model.linkedBroadcast, broadcast.isOn || broadcast.phase == .failed {
+                    BroadcastBarButton(broadcast: broadcast)
+                        .layoutPriority(1)
+                        .transition(.opacity)
+                }
+                #endif
             }
             Spacer(minLength: 4)
             LinkPill(foldsToIcon: true)
@@ -811,6 +824,9 @@ private struct CameraMenu: View {
         Menu {
             if model.isLinkedToMac {
                 Text("Camera and quality are chosen on the \(model.linkedHostKind)")
+                #if os(iOS)
+                BroadcastMenuItems()
+                #endif
             } else {
                 Button("Choose Camera…", systemImage: "video.badge.plus", action: onPickCamera)
                 Button(model.hasSecondCamera ? "Another Second Camera…" : "Second Camera…", systemImage: "rectangle.on.rectangle",
@@ -1031,6 +1047,9 @@ private struct SessionMenu: View {
                 Button("Trainer’s Text", systemImage: "doc.text", action: onTrainerText)
             }
             Button("Edit Schedule", systemImage: "slider.horizontal.3", action: onEditPlan)
+            #if os(iOS)
+            BroadcastMenuItems()
+            #endif
             Button(model.finishTitle, systemImage: "flag.checkered", action: onFinish)
             Button("Cancel Without Saving", systemImage: "xmark.circle", role: .destructive, action: onAbandon)
         } label: {

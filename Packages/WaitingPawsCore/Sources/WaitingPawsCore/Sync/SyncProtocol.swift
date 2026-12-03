@@ -201,11 +201,14 @@ public struct SyncState: Codable, Equatable {
     /// The camera on the Mac's screen, the one it records: the iPhone shows the same one. Nil from Macs before the
     /// cameras were in step — those don't know `SyncCommand.showCamera` either (an unknown command closes the link).
     public var showsSecondCamera: Bool?
+    /// The live stream to Telegram; nil from Macs without it and while its server is not set up (`SyncBroadcast`).
+    public var broadcast: SyncBroadcast?
 
     public init(session: TrainingSession.Snapshot?, recordingSince: Date?, cameraReady: Bool, cameraTitle: String,
                 streamName: String, lastRecord: TrainingRecord?, pendingPlan: TrainingPlan? = nil, cameraSource: String? = nil,
                 streamRevision: Int? = nil, sentAt: Date? = nil, secondStreamName: String? = nil,
-                secondCameraTitle: String? = nil, secondCameraSource: String? = nil, showsSecondCamera: Bool? = nil) {
+                secondCameraTitle: String? = nil, secondCameraSource: String? = nil, showsSecondCamera: Bool? = nil,
+                broadcast: SyncBroadcast? = nil) {
         self.session = session
         self.recordingSince = recordingSince
         self.cameraReady = cameraReady
@@ -220,6 +223,7 @@ public struct SyncState: Codable, Equatable {
         self.secondCameraTitle = secondCameraTitle
         self.secondCameraSource = secondCameraSource
         self.showsSecondCamera = showsSecondCamera
+        self.broadcast = broadcast
     }
 }
 
@@ -262,6 +266,10 @@ public enum SyncCommand: Codable, Equatable {
     /// may have been swapped or changed on the Mac while the tap was on its way, and the place alone would then bring
     /// another one (`shownSecondCamera`). Nil from iPhones before it; Macs before it skip it and go by the place.
     case showCamera(second: Bool, stream: String? = nil)
+    /// «Начать эфир» on the iPhone: the Mac starts its live stream to Telegram, with this key (and server) pasted on
+    /// the iPhone, nil for the ones saved on the Mac. Only to a Mac whose state has `broadcast`.
+    case startBroadcast(server: String? = nil, key: String? = nil)
+    case stopBroadcast
 }
 
 extension SyncCommand {

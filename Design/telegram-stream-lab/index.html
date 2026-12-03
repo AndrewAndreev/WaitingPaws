@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Waiting Paws — эфир в Telegram: макеты</title>
+<style>
+:root {
+  color-scheme: dark;
+  --pink: #FFB8CC; --pinkDeep: #E35487; --blue: #8CBFFF; --yellow: #FFB34D; --red: #FF6B6B; --recred: #FF5454; --green: #6BDB8F; --grey: #8E8E93;
+  --t2: rgba(235,235,245,.6); --t3: rgba(235,235,245,.3);
+  --sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --rounded: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 var(--sf); background: #131315; color: #ececef; }
+header.top { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 10px 24px; background: rgba(19,19,21,.93); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid rgba(255,255,255,.08); }
+header.top h1 { font-size: 16px; margin: 0; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tabs a { color: var(--t2); text-decoration: none; padding: 4px 10px; border-radius: 8px; font-size: 13px; background: #232326; }
+.tabs a:hover { color: #fff; }
+.tabs a b { color: var(--green); margin-left: 4px; }
+main { padding: 0 24px 60px; max-width: 1290px; margin: 0 auto; }
+section.part { padding-top: 34px; scroll-margin-top: 56px; }
+h2 { font-size: 22px; margin: 0 0 6px; }
+.lead { margin: 0 0 10px; color: #cfcfd4; max-width: 1040px; }
+.lead b { color: #fff; }
+.intro { margin-top: 22px; padding: 14px 18px; border-radius: 16px; background: rgba(255,255,255,.04); max-width: 1100px; }
+.intro p { margin: 0 0 8px; color: #d6d6db; }
+.intro p:last-child { margin: 0; }
+.note { font-size: 13.5px; color: #c4c4ca; }
+.ctrls { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin: 8px 0 14px; font-size: 12.5px; color: var(--t2); }
+.ctrls label { display: inline-flex; gap: 8px; align-items: center; }
+.seg { display: inline-flex; background: #232326; border-radius: 9px; padding: 2px; gap: 2px; flex-wrap: wrap; }
+.seg button { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 7px; font-size: 12.5px; color: var(--t2); white-space: nowrap; }
+.seg button.on { background: #3a3a3e; color: #fff; }
+.seg button:disabled { opacity: .35; cursor: default; }
+.cards { display: flex; flex-direction: column; gap: 18px; }
+.card { background: rgba(255,255,255,.035); border: 1.5px solid rgba(255,255,255,.07); border-radius: 20px; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 14px; cursor: pointer; }
+.card:hover { border-color: rgba(255,255,255,.2); }
+.card.sel { border-color: var(--green); background: rgba(107,219,143,.05); }
+.chead { display: flex; gap: 10px; align-items: flex-start; }
+.cid { font: 800 12px/1 var(--rounded); background: #ececef; color: #111; padding: 4px 6px; border-radius: 6px; flex: none; margin-top: 2px; }
+.cmeta { max-width: 1000px; }
+.cmeta b { font-size: 16px; }
+.cmeta > span { font-size: 13.5px; color: #c9c9cf; display: block; line-height: 1.45; }
+.cmeta > span.recm { display: inline-block; margin-left: 8px; vertical-align: 2px; font: 700 11.5px/1 var(--rounded); color: #0b2a17; background: var(--green); padding: 3px 8px; border-radius: 999px; }
+.cmeta .why { color: #a9ecbe; margin-top: 3px; }
+.pick { margin-left: auto; flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); display: grid; place-items: center; }
+.card.sel .pick { border-color: var(--green); background: var(--green); }
+.card.sel .pick::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #000; }
+.mocks { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; overflow-x: auto; padding-bottom: 4px; }
+.mlabel { font-size: 11px; color: var(--t3); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+.mlabel b { color: var(--t2); font-weight: 600; }
+.ic { width: 18px; height: 18px; flex: none; display: inline-grid; place-items: center; }
+.ic svg { width: 100%; height: 100%; display: block; }
+.live { width: 8px; height: 8px; border-radius: 50%; background: var(--pink); flex: none; animation: pulse 2s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,184,204,.6); } 70% { box-shadow: 0 0 0 6px rgba(255,184,204,0); } 100% { box-shadow: 0 0 0 0 rgba(255,184,204,0); } }
+.spn { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.22); border-top-color: #fff; animation: sp 1s linear infinite; flex: none; }
+@keyframes sp { to { transform: rotate(360deg); } }
+.c-p { color: var(--pink); } .c-y { color: var(--yellow); } .c-r { color: var(--red); } .c-b { color: var(--blue); } .c-g { color: var(--green); } .c-m { color: rgba(255,255,255,.55); }
+
+/* ================= Mac console window ================= */
+.mwin { --pw: 390px; position: relative; width: 1200px; height: 400px; flex: none; background: #1c1c1e; border-radius: 16px; overflow: hidden;
+  font: 13px/1.3 var(--sf); color: #fff; -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), transparent); mask-image: linear-gradient(#000 calc(100% - 40px), transparent); }
+.mpic { position: absolute; left: 0; top: 0; bottom: 0; right: var(--pw); background: #000; }
+.mframe { position: absolute; left: 0; right: 0; top: 52px; aspect-ratio: 16 / 9; background: url(img/camera.jpg) center / cover; }
+.mpanel { position: absolute; right: 0; top: 0; bottom: 0; width: var(--pw); background: #1c1c1e; }
+.cap { position: absolute; top: 8px; height: 36px; display: flex; align-items: center; border-radius: 18px; background: #2c2c2f; color: #fff; white-space: nowrap;
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.07); }
+.cap.float { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.1), 0 .5px 1px rgba(0,0,0,.32), 0 4px 9px rgba(0,0,0,.42); }
+.rgroups { position: absolute; top: 8px; right: 8px; display: flex; gap: 8px; }
+.rgroups .cap { position: static; }
+.sg { height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 14px 0 12px; font: 600 13px var(--sf); position: relative; }
+.sg .ic { width: 16px; height: 16px; }
+.sg.io { width: 40px; padding: 0; justify-content: center; }
+.sg.alone { width: 36px; padding: 0; justify-content: center; }
+.sg.hot { background: rgba(255,255,255,.1); }
+.hair { width: 1px; height: 18px; background: rgba(255,255,255,.17); border-radius: 1px; flex: none; }
+.sg.rec { padding: 0 14px; gap: 5px; }
+.rdot { width: 7px; height: 7px; border-radius: 50%; background: var(--recred); flex: none; }
+.sg.rec b, .sg.air b { font: 700 10px var(--sf); letter-spacing: .02em; }
+.sg.rec b { color: var(--recred); }
+.sg.air { padding: 0 13px; gap: 5px; }
+.sg.air .ic { width: 14px; height: 14px; }
+.sg .tm { font-variant-numeric: tabular-nums; font-weight: 600; }
+.sess { left: 8px; padding: 0 14px 0 12px; gap: 10px; }
+.lights { display: flex; gap: 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; display: block; }
+.lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+.av { width: 28px; height: 28px; border-radius: 50%; background: #4a4a4e; display: grid; place-items: center; color: #e5e5ea; flex: none; }
+.av .ic { width: 15px; height: 15px; }
+.stt b { display: block; font: 600 14px/1.15 var(--sf); }
+.stt small { display: block; font: 12px/1.2 var(--sf); color: rgba(255,255,255,.6); }
+.isl { right: calc(var(--pw) + 8px); padding-left: 4px; gap: 2px; }
+.isl .sw { height: 28px; padding: 0 12px; border-radius: 14px; display: flex; align-items: center; font: 500 13px var(--sf); color: rgba(255,255,255,.8); }
+.isl .sw.on { background: rgba(255,255,255,.17); color: #fff; }
+.isl .cm { height: 36px; display: flex; align-items: center; gap: 3px; padding: 0 13px 0 12px; }
+.isl .cm .ic { width: 16px; height: 16px; } .isl .cm .ic + .ic { width: 9px; height: 9px; opacity: .85; }
+.ro { position: absolute; left: 10px; right: 10px; top: 52px; background: #111113; border-radius: 20px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); padding: 16px 18px; }
+.plan { display: flex; align-items: center; gap: 5px; font: 600 12px var(--rounded); color: rgba(255,255,255,.25); }
+.plan .pc { padding: 4px 8px; border-radius: 999px; background: #252527; color: #fff; }
+.plan .pc.past { color: rgba(255,255,255,.35); background: #1b1b1d; }
+.plan .pc.cur { background: var(--pink); color: #2a0e18; }
+.ro-t { font: 700 20px var(--sf); margin-top: 14px; }
+.ro-s { font-size: 12.5px; color: rgba(255,255,255,.6); margin-top: 2px; }
+.ro-s b { color: #fff; font-weight: 600; }
+.ro-big { font: 600 64px/1 var(--rounded); font-variant-numeric: tabular-nums; margin-top: 10px; }
+.ro-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); margin-top: 14px; }
+.ro-bar i { display: block; height: 100%; width: 9%; background: var(--pink); border-radius: 2px; }
+.ro-btns { position: absolute; left: 10px; right: 10px; top: 272px; display: flex; gap: 10px; }
+.ro-btns div { flex: 1; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 7px; font: 600 15px var(--sf); }
+.ro-btns .ic { width: 17px; height: 17px; }
+.b-back { background: var(--blue); color: #0a1a2c; } .b-false { background: #232325; color: var(--yellow); }
+.ro-tt { position: absolute; left: 20px; top: 332px; font-size: 12.5px; color: rgba(255,255,255,.65); display: flex; gap: 6px; align-items: center; }
+.ro-tt .ic { width: 14px; height: 14px; }
+.plate { position: absolute; top: 64px; right: 12px; height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 12px; border-radius: 15px;
+  background: rgba(28,28,30,.74); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font: 600 13px var(--sf); box-shadow: 0 2px 10px rgba(0,0,0,.35), inset 0 0 0 .5px rgba(255,255,255,.12); white-space: nowrap; }
+.plate .ic { width: 14px; height: 14px; }
+.plate .tm { font-variant-numeric: tabular-nums; }
+/* popover */
+.mpop { position: absolute; z-index: 6; width: 320px; background: #262628; border-radius: 12px; padding: 16px; font: 13px/1.38 var(--sf); color: #fff;
+  box-shadow: 0 0 0 .5px rgba(255,255,255,.17), 0 14px 40px rgba(0,0,0,.6); }
+.mpop .arr { position: absolute; top: -6px; width: 13px; height: 13px; background: #262628; transform: rotate(45deg); box-shadow: -.5px -.5px 0 rgba(255,255,255,.17); }
+.ph { display: flex; gap: 10px; align-items: flex-start; }
+.ph .pi { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none; background: rgba(255,255,255,.08); }
+.ph .pi .ic { width: 17px; height: 17px; }
+.ph b { font: 600 13.5px/1.3 var(--sf); display: block; }
+.ph small { display: block; color: rgba(255,255,255,.58); font-size: 11.5px; line-height: 1.35; margin-top: 2px; }
+.ph .tm { font-variant-numeric: tabular-nums; }
+.pkv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-top: 12px; font-size: 12px; color: rgba(255,255,255,.55); }
+.pkv b { color: #fff; font-weight: 500; }
+.pbtns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; align-items: center; }
+.pbtns .l { margin-right: auto; }
+.mb { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 11px; border-radius: 6px; background: rgba(255,255,255,.17); font: 13px/22px var(--sf); color: #fff; white-space: nowrap;
+  box-shadow: inset 0 .5px 0 rgba(255,255,255,.1); }
+.mb.pro { background: var(--pinkDeep); }
+.mb.dng { color: #FF6961; }
+.mb.dis { opacity: .4; }
+.mb.lnk { background: none; box-shadow: none; padding: 0; color: var(--pink); }
+.mb .ic { width: 12px; height: 12px; }
+.pchk { display: flex; gap: 7px; align-items: flex-start; margin-top: 12px; font-size: 12.5px; }
+.pchk small { display: block; color: rgba(255,255,255,.55); font-size: 11.5px; }
+.cbx { width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.25); display: grid; place-items: center; flex: none; margin-top: 1px; }
+.cbx.on { background: var(--pinkDeep); box-shadow: none; }
+.cbx svg { width: 10px; height: 10px; }
+.toast { position: absolute; z-index: 5; right: 14px; top: 56px; width: 300px; padding: 10px 12px; border-radius: 12px; background: rgba(38,38,40,.96); box-shadow: 0 0 0 .5px rgba(255,255,255,.15), 0 10px 30px rgba(0,0,0,.5); display: flex; gap: 10px; font-size: 12.5px; }
+
+/* ================= Mac settings window ================= */
+.swin { width: 900px; display: flex; background: #1f1f21; border-radius: 16px; overflow: hidden; position: relative; font: 13px/1.35 var(--sf); color: #fff; flex: none;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 20px 50px rgba(0,0,0,.45); }
+.swin.mini { width: 600px; display: block; }
+.sside { width: 240px; margin: 8px; border-radius: 12px; background: #2a2a2c; padding: 44px 10px 12px; position: relative; flex: none; }
+.sside .lights { position: absolute; top: 15px; left: 15px; }
+.ssearch { height: 28px; border-radius: 8px; background: #39393c; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: #98989d; font-size: 13px; }
+.ssearch .ic { width: 13px; height: 13px; }
+.scam { display: flex; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 10px; margin: 10px 0 8px; }
+.scam .th { width: 36px; height: 36px; border-radius: 50%; background: url(img/camera.jpg) 40% center / cover; flex: none; }
+.scam b { display: block; font-weight: 600; font-size: 13.5px; }
+.scam small { display: block; font-size: 11.5px; color: rgba(255,255,255,.7); }
+.sitem { display: flex; gap: 8px; align-items: center; height: 30px; padding: 0 8px; border-radius: 7px; font-size: 13px; color: rgba(255,255,255,.88); }
+.sitem.on, .scam.on { background: rgba(255,255,255,.13); }
+.sgap { height: 12px; }
+.tile { width: 20px; height: 20px; border-radius: 5.4px; display: grid; place-items: center; color: #fff; flex: none; }
+.tile .ic { width: 11px; height: 11px; }
+.newtag { margin-left: auto; font: 700 10px/1 var(--rounded); color: #2a0e18; background: var(--pink); padding: 2px 5px; border-radius: 5px; }
+.sdetail { flex: 1; padding: 0 22px 22px 14px; min-width: 0; }
+.swin.mini .sdetail { padding: 0 20px 18px; }
+.stb { height: 52px; display: flex; align-items: center; gap: 14px; }
+.snav { display: flex; height: 30px; border-radius: 15px; background: #2a2a2c; align-items: center; padding: 0 4px; color: rgba(255,255,255,.4); }
+.snav .ic { width: 28px; height: 14px; }
+.stb b { font: 700 15px var(--sf); }
+.shead { font: 600 13px var(--sf); margin: 18px 4px 7px; }
+.sgroup { background: #2a2a2c; border-radius: 10px; }
+.srow { display: flex; align-items: center; gap: 12px; padding: 9px 12px; min-height: 40px; position: relative; }
+.srow + .srow::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: rgba(255,255,255,.07); }
+.srow .lab { flex: 1; min-width: 0; }
+.srow .lab small { display: block; font-size: 11.5px; color: #98989d; line-height: 1.35; margin-top: 1px; }
+.srow .val { color: #98989d; white-space: nowrap; }
+.srow.top { align-items: flex-start; }
+.srow.fld .lab { flex: none; width: 128px; }
+.srow.fld .tf { flex: 1; width: auto; min-width: 150px; }
+.sfoot { font-size: 11.5px; color: #98989d; margin: 7px 4px 0; line-height: 1.45; }
+.sfoot .ic { width: 12px; height: 12px; vertical-align: -2px; margin-right: 3px; }
+.mseg { display: inline-flex; background: rgba(255,255,255,.1); border-radius: 7px; padding: 2px; flex: none; }
+.mseg span { padding: 2px 11px; border-radius: 5px; font-size: 12.5px; color: rgba(255,255,255,.88); white-space: nowrap; }
+.mseg span.on { background: rgba(255,255,255,.28); color: #fff; }
+.tgl { width: 32px; height: 19px; border-radius: 10px; background: rgba(255,255,255,.2); position: relative; flex: none; }
+.tgl::after { content: ""; position: absolute; left: 1.5px; top: 1.5px; width: 16px; height: 16px; border-radius: 50%; background: #e9e9ec; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.tgl.on { background: var(--pink); }
+.tgl.on::after { left: 14.5px; background: #fff; }
+.tf { height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.18); font-size: 12.5px; color: #fff; width: 300px; overflow: hidden; white-space: nowrap; }
+.tf.ph { color: rgba(255,255,255,.3); }
+.tf.key { font-family: var(--mono); font-size: 12px; letter-spacing: .02em; }
+.tf .ic { width: 12px; height: 12px; color: var(--green); margin-left: auto; }
+.tf.bad { box-shadow: inset 0 0 0 1px rgba(255,107,107,.7); }
+.popup { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 5px 0 9px; border-radius: 6px; background: rgba(255,255,255,.14); font-size: 12.5px; white-space: nowrap; flex: none; }
+.popup .ic { width: 13px; height: 13px; padding: 2px; border-radius: 4px; background: var(--pinkDeep); }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: st; }
+.steps li { counter-increment: st; display: flex; gap: 10px; padding: 3px 0; font-size: 12.5px; line-height: 1.4; }
+.steps li::before { content: counter(st); flex: none; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.12); font: 700 11px/18px var(--rounded); text-align: center; margin-top: 1px; }
+.steps q { quotes: "«" "»"; color: #fff; font-weight: 600; }
+.stopcard { background: #2a2a2c; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.stopcard .pv { width: 380px; border-radius: 10px; overflow: hidden; position: relative; box-shadow: 0 6px 20px rgba(0,0,0,.4); margin-bottom: 10px; }
+.stopcard .pvplate { position: absolute; left: 10px; bottom: 10px; height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 13px; background: rgba(40,24,16,.72); font: 600 12.5px var(--sf); color: #fff; z-index: 2; }
+.stopcard .pvplate .tm { font-variant-numeric: tabular-nums; }
+.stopcard .pvempty { position: absolute; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; color: rgba(255,255,255,.8); font-size: 13px; z-index: 1; }
+.stopcard h3 { margin: 0; font: 700 20px var(--sf); }
+.stopcard .sub { color: #98989d; font-size: 12.5px; }
+.stopcard .btns { display: flex; gap: 8px; margin-top: 10px; }
+.sheet { width: 600px; background: #262628; border-radius: 14px; padding: 20px; font: 13px/1.38 var(--sf); color: #fff; box-shadow: 0 0 0 .5px rgba(255,255,255,.17), 0 24px 60px rgba(0,0,0,.6); flex: none; }
+.sheet h4 { margin: 0 0 4px; font: 700 15px var(--sf); }
+.sheet .sgroup { background: rgba(255,255,255,.05); }
+.sheet .pbtns { margin-top: 16px; }
+
+/* ================= overlays on the picture ================= */
+.vid { position: relative; aspect-ratio: 16 / 9; background: #222 url(img/camera.jpg) center / cover; container-type: inline-size; overflow: hidden; }
+.ov { position: absolute; font-family: var(--rounded); color: #fff; --f: 2.9cqw; z-index: 1; }
+.ov.S { --f: 2.1cqw; } .ov.M { --f: 2.9cqw; } .ov.L { --f: 3.8cqw; }
+.ov.osd { left: 2.45cqw; top: 4.9cqw; }
+.ov.tr { right: 2.45cqw; top: 2.45cqw; }
+.ov.bl { left: 2.45cqw; bottom: 2.45cqw; }
+.ov.br { right: 2.45cqw; bottom: 2.45cqw; }
+.ov .d { width: calc(var(--f) * .5); height: calc(var(--f) * .5); border-radius: 50%; flex: none; background: var(--pink); }
+.ov .d.b { background: var(--blue); } .ov .d.g { background: #a1a1a6; } .ov .d.ok { background: var(--green); }
+.chip { display: inline-flex; align-items: center; gap: calc(var(--f) * .42); font-size: var(--f); font-weight: 650; line-height: 1; white-space: nowrap;
+  padding: calc(var(--f) * .42) calc(var(--f) * .62); border-radius: calc(var(--f) * .55); background: rgba(14,14,16,.62); font-variant-numeric: tabular-nums; }
+.c3 { font-size: var(--f); padding: calc(var(--f) * .6) calc(var(--f) * .75); border-radius: calc(var(--f) * .7); background: rgba(14,14,16,.62); display: flex; flex-direction: column; gap: calc(var(--f) * .3); }
+.c3 .l1 { font-size: calc(var(--f) * .78); font-weight: 600; opacity: .88; white-space: nowrap; line-height: 1.15; }
+.c3 .big { font-size: calc(var(--f) * 2.1); font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+.c3 .big.sm { font-size: calc(var(--f) * 1.25); }
+.c3 .big.blue { color: var(--blue); }
+.ov.bar { left: 0; right: 0; bottom: 0; padding: calc(var(--f) * 1.6) 2.45cqw calc(var(--f) * .7); background: linear-gradient(transparent, rgba(0,0,0,.74) 45%); }
+.ov.bar .t { font-size: calc(var(--f) * .72); opacity: .82; font-weight: 600; white-space: nowrap; }
+.b4row { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; margin-top: calc(var(--f) * .25); }
+.b4row .s { font-size: var(--f); font-weight: 700; display: flex; align-items: center; gap: calc(var(--f) * .4); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.opl { display: inline-flex; align-items: center; gap: calc(var(--f) * .22); font-size: calc(var(--f) * .72); font-weight: 650; white-space: nowrap; }
+.ov.bar .opl { font-size: calc(var(--f) * .7); flex: none; }
+.opl > i { font-style: normal; opacity: .45; }
+.op { padding: calc(var(--f) * .2) calc(var(--f) * .38); border-radius: 999px; background: rgba(255,255,255,.16); display: inline-flex; gap: calc(var(--f) * .22); align-items: baseline; }
+.op small { font-size: .8em; opacity: .6; }
+.op.past { opacity: .45; background: rgba(255,255,255,.08); }
+.op.cur { background: var(--pink); color: #2a0e18; }
+.op.cur small { opacity: .7; }
+.op.next { box-shadow: inset 0 0 0 calc(var(--f) * .09) var(--blue); background: rgba(140,191,255,.12); }
+.bigplayer { width: 720px; flex: none; border-radius: 12px; overflow: hidden; background: #0b0b0c; box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+.bigplayer .bpbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 12.5px; color: var(--t2); }
+.livebadge { font: 800 10.5px/1 var(--sf); letter-spacing: .06em; color: #fff; background: #E5383B; padding: 4px 6px; border-radius: 5px; }
+.vcount { display: inline-flex; gap: 4px; align-items: center; font-size: 12.5px; color: var(--t2); }
+.vcount .ic { width: 14px; height: 14px; }
+
+/* ================= phones ================= */
+.phone { width: 411px; height: 798px; border: 9px solid #2a2a2d; border-radius: 58px; background: #000; position: relative; overflow: hidden; flex: none; font-family: var(--sf); color: #fff; }
+.phone.land { width: 870px; height: 411px; }
+.sbar { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 40px; font: 600 16px var(--sf); }
+.sbar .r { display: flex; gap: 6px; align-items: center; }
+.sbar .r .ic { width: 17px; height: 17px; }
+.batt { width: 25px; height: 12px; border-radius: 4px; border: 1px solid rgba(255,255,255,.5); padding: 1.5px; position: relative; }
+.batt i { display: block; height: 100%; width: 80%; background: #fff; border-radius: 2px; }
+.island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 122px; height: 35px; border-radius: 18px; background: #000; box-shadow: 0 0 0 1px #111; z-index: 4; }
+.vtop { display: flex; align-items: center; gap: 10px; padding: 6px 16px; }
+.rbtn { width: 36px; height: 36px; border-radius: 50%; background: #1c1c1e; display: grid; place-items: center; flex: none; position: relative; }
+.rbtn .ic { width: 18px; height: 18px; }
+.vtop .tt { flex: 1; min-width: 0; }
+.vtop .tt b { font: 600 16px/1.2 var(--sf); display: block; }
+.vtop .tt small { font-size: 12.5px; color: var(--t2); }
+.phone .vv { position: absolute; left: 0; width: 393px; top: 250px; }
+.phone.land .vv { top: 0; left: 76px; width: 699px; }
+.phone.land .lb { position: absolute; top: 14px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.vctl { position: absolute; left: 0; right: 0; bottom: 46px; display: flex; justify-content: center; gap: 30px; }
+.vctl > div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--t2); }
+.vctl .rbtn { width: 54px; height: 54px; }
+.vctl .rbtn .ic { width: 22px; height: 22px; color: #fff; }
+.vnote { position: absolute; left: 20px; right: 20px; top: 500px; text-align: center; font-size: 13px; color: var(--t3); }
+/* app screen */
+.abar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; position: relative; }
+.apill { height: 34px; border-radius: 17px; background: #1c1c1e; display: flex; align-items: center; gap: 6px; padding: 0 11px; font: 600 15px var(--sf); white-space: nowrap; flex: none; position: relative; }
+.apill .ic { width: 17px; height: 17px; }
+.apill.cam { padding: 0 9px 0 3px; gap: 7px; }
+.apill.cam .in { height: 28px; border-radius: 14px; background: #2e2e31; display: flex; align-items: center; gap: 6px; padding: 0 9px; }
+.apill.cam .dt { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.apill.cam .ic.sm { width: 15px; height: 15px; opacity: .55; }
+.apill.rec { color: var(--recred); gap: 7px; }
+.ring { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--recred); display: grid; place-items: center; }
+.ring::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--recred); }
+.abar .sp { flex: 1; }
+.rbtn .bdot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid #000; }
+.apic { position: absolute; left: 0; width: 393px; top: 170px; }
+.acard { position: absolute; left: 12px; right: 12px; bottom: 14px; background: #161618; border-radius: 30px; padding: 18px 18px 16px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+.acard .plan { font-size: 14px; }
+.acard .plan .pc { padding: 5px 10px; }
+.acard .t { font: 700 22px var(--sf); margin-top: 14px; }
+.acard .s { font-size: 14px; color: rgba(255,255,255,.6); margin-top: 6px; }
+.acard .s b { color: #fff; font-weight: 600; }
+.acard .big { font: 600 60px/1 var(--rounded); margin-top: 12px; font-variant-numeric: tabular-nums; }
+.acard .bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); margin-top: 14px; }
+.acard .bar i { display: block; width: 10%; height: 100%; border-radius: 3px; background: var(--pink); }
+.acard .bb { display: flex; gap: 10px; margin-top: 16px; }
+.acard .bb div { flex: 1; height: 50px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 17px var(--sf); }
+.acard .bb .ic { width: 19px; height: 19px; }
+.acard.home .t { margin-top: 0; font-size: 24px; }
+.acard.home .bb { flex-direction: column; }
+.acard.home .bb div { flex: none; }
+.imenu { position: absolute; z-index: 5; width: 290px; border-radius: 22px; background: rgba(42,42,45,.97); box-shadow: 0 18px 50px rgba(0,0,0,.6), inset 0 0 0 .5px rgba(255,255,255,.08); overflow: hidden; font-size: 16px; }
+.imenu .mt { padding: 12px 18px; font-size: 13px; color: var(--t2); line-height: 1.35; position: relative; }
+.imenu .mt b { color: #fff; font-size: 15px; display: flex; align-items: center; gap: 7px; margin-bottom: 2px; }
+.imenu .mt .tm { font-variant-numeric: tabular-nums; }
+.imenu .mi { padding: 12px 18px; display: flex; align-items: center; gap: 10px; position: relative; }
+.imenu .mi .grow { flex: 1; }
+.imenu .mi .ic { width: 19px; height: 19px; }
+.imenu .mi.red { color: #FF453A; }
+.imenu .mi.dim { color: var(--t2); }
+.imenu > div + div::before { content: ""; position: absolute; top: 0; left: 18px; right: 0; height: .5px; background: rgba(84,84,88,.65); }
+.imenu > .gap { height: 8px; background: rgba(0,0,0,.28); }
+.imenu > .gap + div::before, .imenu > div + .gap::before { display: none; }
+
+/* ================= choice form ================= */
+.cform { background: rgba(255,255,255,.035); border: 1.5px solid rgba(255,255,255,.07); border-radius: 20px; padding: 16px 18px; max-width: 1100px; }
+.frow { display: flex; gap: 16px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.06); align-items: baseline; }
+.fl { width: 190px; flex: none; font-weight: 600; font-size: 14px; }
+.fr { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+.fr label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; color: #dcdce1; }
+.fr input { accent-color: var(--green); margin: 0; }
+.fr .rk { font-size: 11px; color: var(--green); }
+.cform textarea { width: 100%; min-height: 80px; margin-top: 14px; background: #1c1c1f; color: #fff; border: 1px solid #3a3a3e; border-radius: 10px; padding: 10px 12px; font: 14px/1.45 var(--sf); resize: vertical; }
+.fbtm { display: flex; gap: 14px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.fbtm button { all: unset; cursor: pointer; background: var(--green); color: #000; font-weight: 700; padding: 10px 18px; border-radius: 10px; }
+.fbtm button:hover { filter: brightness(1.08); }
+#saveSt { font-size: 13.5px; }
+#saveSt.ok { color: var(--green); } #saveSt.err { color: var(--red); }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Эфир в Telegram — макеты</h1>
+  <nav class="tabs">
+    <a href="#where">1 · Где включать<b data-tab="where"></b></a>
+    <a href="#ind">2 · Индикатор<b data-tab="ind"></b></a>
+    <a href="#ov">3 · Оверлеи<b data-tab="ov"></b></a>
+    <a href="#set">4 · Настройки<b data-tab="set"></b></a>
+    <a href="#ip">5 · iPhone<b data-tab="ip"></b></a>
+    <a href="#choice">Выбор</a>
+  </nav>
+</header>
+<main>
+  <div class="intro">
+    <p><b>Эфир в Telegram (эксперимент).</b> Mac отправляет картинку домашней камеры по RTMPS в трансляцию вашего закрытого канала или группы, тренер и семья просто смотрят её в Telegram. Адрес сервера и ключ трансляции вы берёте в Telegram сами: канал или группа → «Трансляция» → «Начать с помощью…».</p>
+    <p>Ниже пять вопросов, в каждом 2–4 варианта. Зелёная метка «рекомендую» — моё мнение с причиной. Клик по карточке отмечает вариант; выбор сохраняется внизу страницы.</p>
+    <p class="note">Слово «В эфире» уже занято: в Настройках → Камера карточка пишет «● В эфире · 2304×1296», то есть «камера в сети». Если эфир в Telegram станет «В эфире», там лучше писать «В сети».</p>
+  </div>
+
+  <section class="part" id="where">
+    <h2>1 · Где включать эфир</h2>
+    <p class="lead">Адрес и ключ в любом варианте вставляются один раз в Настройках. Вопрос — откуда эфир включают каждый раз. Вид кнопки и индикатора здесь один и тот же, его форма — в группе 2.</p>
+    <div class="cards" id="where-cards"></div>
+  </section>
+
+  <section class="part" id="ind">
+    <h2>2 · Индикатор «в эфире» и остановка</h2>
+    <p class="lead">Как Mac показывает, что картинка уходит в Telegram, и где остановить. Переключите состояние: поповер говорит, что происходит, и даёт одно главное действие.</p>
+    <div class="ctrls">
+      <label>Состояние <span class="seg" data-ctl="ind.st"></span></label>
+      <label>Поповер <span class="seg" data-ctl="ind.pop"></span></label>
+    </div>
+    <div class="cards" id="ind-cards"></div>
+  </section>
+
+  <section class="part" id="ov">
+    <h2>3 · Оверлеи на картинке</h2>
+    <p class="lead">Что зрители видят поверх видео. Оверлей Mac рисует прямо в кадр эфира — в окне приложения и в записи его нет. Дату и время камера уже пишет сама слева сверху, поэтому часов в оверлее нет, и он на них не наползает. Слева — кадр на большом экране (720 px), справа — тот же кадр в простом плеере на телефоне шириной 393 pt (как iPhone 16): так видно, читается ли он на маленьком экране.</p>
+    <div class="ctrls">
+      <label>Момент <span class="seg" data-ctl="ov.m"></span></label>
+      <label>Размер <span class="seg" data-ctl="ov.size"></span></label>
+      <label>Место <span class="seg" data-ctl="ov.pos"></span></label>
+      <label>Телефон <span class="seg" data-ctl="ov.orient"></span></label>
+    </div>
+    <div class="cards" id="ov-cards"></div>
+  </section>
+
+  <section class="part" id="set">
+    <h2>4 · Настройки эфира</h2>
+    <p class="lead">Куда (адрес и ключ из Telegram), что (камера, качество, звук, оверлей) и когда. Ключ хранится в Связке ключей и показан скрытым; «Показать» открывает его на 10 секунд. О том, что Telegram видит видео, сказано один раз — в подписи под настройками.</p>
+    <div class="ctrls"><label>Состояние <span class="seg" data-ctl="set.st"></span></label></div>
+    <div class="cards" id="set-cards"></div>
+  </section>
+
+  <section class="part" id="ip">
+    <h2>5 · iPhone и эфир</h2>
+    <p class="lead">Ключ живёт только на Mac. iPhone может ничего не знать об эфире, видеть его состояние или ещё и включать и выключать его через уже существующую связь с Mac.</p>
+    <div class="ctrls"><label>Состояние <span class="seg" data-ctl="ip.st"></span></label></div>
+    <div class="cards" id="ip-cards"></div>
+  </section>
+
+  <section class="part" id="choice">
+    <h2>Выбор</h2>
+    <p class="lead">По одному варианту в каждой строке (клик по карточке выше тоже отмечает) и, если нужно, что поменять. «Сохранить выбор» запишет <code>choice.json</code> рядом со страницей.</p>
+    <form class="cform" id="form">
+      <div id="formRows"></div>
+      <textarea id="comment" placeholder="Комментарий: что поменять в выбранных вариантах"></textarea>
+      <div class="fbtm"><button type="submit">Сохранить выбор</button><span id="saveSt"></span></div>
+    </form>
+  </section>
+</main>
+
+<script>
+// ---------------------------------------------------------------- icons (SF Symbols look-alikes)
+const I = {
+  antenna: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="10.5" r="2.2" fill="currentColor" stroke="none"/><path d="M12 12.8V21.5"/><path d="M8.2 6.6a5.5 5.5 0 0 0 0 7.8M15.8 6.6a5.5 5.5 0 0 1 0 7.8M5.2 3.6a9.7 9.7 0 0 0 0 13.8M18.8 3.6a9.7 9.7 0 0 1 0 13.8"/></svg>',
+  spkOff: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h3.6L11.5 5v14l-4.9-4H3z"/><path d="M3.5 3.5l17 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  spkOn: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 9h3.6L11 5v14l-4.9-4H2.5z"/><path d="M14.5 8.8a4.5 4.5 0 0 1 0 6.4M17.5 5.8a8.7 8.7 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  hist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12.5A8.5 8.5 0 1 0 6.3 5.7"/><path d="M3.2 3.8v4.6h4.6"/><path d="M12 7.5V12l3 2"/></svg>',
+  flag: '<svg viewBox="0 0 24 24"><path d="M5 21.5V3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5.5 3.5h13.5v10.5H5.5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 3.5H9v2.6H5.5zM12.5 3.5H16v2.6h-3.5zM9 6.1h3.5v2.6H9zM16 6.1h3v2.6h-3zM5.5 8.7H9v2.7H5.5zM12.5 8.7H16v2.7h-3.5zM9 11.4h3.5V14H9zM16 11.4h3V14h-3z" fill="currentColor"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1.5" y="6" width="14.5" height="12" rx="3"/><path d="M17.5 10.3L22.5 7.5v9l-5-2.8z"/></svg>',
+  chevD: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 9l6.5 6.5L18.5 9"/></svg>',
+  updown: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9.5l5-5 5 5M7 14.5l5 5 5-5"/></svg>',
+  paw: '<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="6.8" cy="8.6" rx="2" ry="2.6"/><ellipse cx="12" cy="5.8" rx="2.1" ry="2.7"/><ellipse cx="17.2" cy="8.6" rx="2" ry="2.6"/><ellipse cx="3.9" cy="13.4" rx="1.8" ry="2.2"/><ellipse cx="20.1" cy="13.4" rx="1.8" ry="2.2"/><path d="M12 11.3c-3.1 0-6.2 4.3-6.2 6.6 0 1.7 1.3 2.5 2.9 2.5 1.4 0 2.1-.6 3.3-.6s1.9.6 3.3.6c1.6 0 2.9-.8 2.9-2.5 0-2.3-3.1-6.6-6.2-6.6z"/></svg>',
+  warn: '<svg viewBox="0 0 24 24"><path d="M12 2.8L22.6 21H1.4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9.2v5.3" stroke="#1c1c1e" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.35" fill="#1c1c1e"/></svg>',
+  xfill: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="currentColor"/><path d="M12 6.8v6.4" stroke="#1c1c1e" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="16.9" r="1.4" fill="#1c1c1e"/></svg>',
+  retry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20.5 3.5v5h-5"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="5.5" width="13" height="13" rx="2.5"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>',
+  paste: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="17" rx="2.5"/><path d="M9 4.5V2.8h6v1.7"/><path d="M9 11h6M9 15h4" stroke-linecap="round"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  checkW: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.5" width="14" height="11" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 2.5h8l4 4v15H6z"/><path d="M14 2.5v4h4M9 12h6M9 16h6" stroke-linecap="round"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 9a14 14 0 0 1 19 0M5.8 12.4a9.3 9.3 0 0 1 12.4 0M9.1 15.7a4.6 4.6 0 0 1 5.8 0"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/></svg>',
+  signal: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="15" width="3.6" height="5" rx="1"/><rect x="7.4" y="11.5" width="3.6" height="8.5" rx="1"/><rect x="12.8" y="8" width="3.6" height="12" rx="1"/><rect x="18.2" y="4" width="3.6" height="16" rx="1"/></svg>',
+  chevL: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  chevLR: '<svg viewBox="0 0 48 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6M33 6l6 6-6 6"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/></svg>',
+  folder: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 6.5a2 2 0 0 1 2-2h5l2.2 2.5h7.8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z"/></svg>',
+  iphone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="6" y="2" width="12" height="20" rx="3"/></svg>',
+  gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 17a9 9 0 1 1 18 0"/><path d="M12 17l4-6"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="6.5" r="2"/><rect x="10.2" y="10" width="3.6" height="10" rx="1.4"/></svg>',
+  door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5H19v17h-5.5"/><path d="M3 12h10.5M9.5 8l4 4-4 4"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  xmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  zoom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"/></svg>',
+  paste2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="3" width="10" height="14" rx="2"/><rect x="10" y="7" width="10" height="14" rx="2" fill="currentColor"/></svg>',
+  rec: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
+};
+const ic = (n, cls = '', st = '') => `<span class="ic ${cls}"${st ? ` style="${st}"` : ''}>${I[n]}</span>`;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+// ---------------------------------------------------------------- state
+const S = {
+  ind: { st: 'live', pop: 'open' },
+  ov: { m: 'exit', size: 'M', pos: 'osd', orient: 'v' },
+  set: { st: 'ready' },
+  ip: { st: 'live' },
+};
+new URLSearchParams(location.search).forEach((v, k) => { const [g, kk] = k.split('.'); if (S[g] && kk in S[g]) S[g][kk] = v; });
+const CTL = {
+  'ind.st': [['off', 'Выключен'], ['conn', 'Подключаемся…'], ['live', 'В эфире 6:38'], ['retry', 'Связь пропала'], ['denied', 'Telegram отказал']],
+  'ind.pop': [['open', 'Открыт'], ['closed', 'Закрыт']],
+  'ov.m': [['before', 'До тренировки'], ['exit', 'Выход идёт'], ['brk', 'Перерыв'], ['done', 'Тренировка закончена']],
+  'ov.size': [['S', 'S'], ['M', 'M'], ['L', 'L']],
+  'ov.pos': [['osd', 'Под датой камеры'], ['tr', 'Справа сверху'], ['bl', 'Слева снизу'], ['br', 'Справа снизу']],
+  'ov.orient': [['v', 'Вертикально'], ['h', 'Лёжа, во весь экран']],
+  'set.st': [['empty', 'Ключа ещё нет'], ['ready', 'Всё вставлено'], ['live', 'В эфире']],
+  'ip.st': [['live', 'Эфир идёт'], ['retry', 'Связь пропала'], ['off', 'Эфир выключен']],
+};
+
+// ---------------------------------------------------------------- choice groups
+const GROUPS = [
+  { g: 'where', label: '1 · Где включать', rec: 'D', opts: [['A', 'Только в Настройках'], ['B', 'Кнопка в шапке'], ['C', 'Вместе с тренировкой'], ['D', 'Кнопка + автостарт']] },
+  { g: 'ind', label: '2 · Индикатор', rec: 'I2', opts: [['I1', 'Своя капсула с временем'], ['I2', 'Сегмент «ЭФИР» у REC'], ['I3', 'Метка на картинке']] },
+  { g: 'ov', label: '3 · Оверлей', rec: 'O2', opts: [['O1', 'Без оверлеев'], ['O2', 'Чип: выход и таймер'], ['O3', 'Карточка с планом'], ['O4', 'Полоса снизу']] },
+  { g: 'size', label: 'Размер оверлея', rec: 'M', opts: [['S', 'S'], ['M', 'M'], ['L', 'L']] },
+  { g: 'pos', label: 'Место оверлея', rec: 'osd', opts: [['osd', 'Под датой камеры'], ['tr', 'Справа сверху'], ['bl', 'Слева снизу'], ['br', 'Справа снизу']] },
+  { g: 'set', label: '4 · Настройки', rec: 'F1', opts: [['F1', 'Своя панель «Эфир»'], ['F2', 'Раздел в «Запись и файлы» + лист']] },
+  { g: 'ip', label: '5 · iPhone', rec: 'b', opts: [['a', 'Только Mac'], ['b', 'iPhone видит состояние'], ['c', 'iPhone включает и выключает']] },
+];
+const picks = {};
+
+// ---------------------------------------------------------------- shared pieces
+const seg = (ctl) => `${CTL[ctl].map(([k, t]) => `<button type="button" data-k="${k}">${t}</button>`).join('')}`;
+function card(g, id, name, idea, mocks, why) {
+  return `<div class="card ${picks[g] === id ? 'sel' : ''}" data-g="${g}" data-v="${id}">
+    <div class="chead"><span class="cid">${id}</span><div class="cmeta"><b>${name}</b>${why ? '<span class="recm">рекомендую</span>' : ''}<span>${idea}</span>${why ? `<span class="why">Почему: ${why}</span>` : ''}</div><span class="pick"></span></div>
+    <div class="mocks">${mocks}</div></div>`;
+}
+const box = (label, inner) => `<div><div class="mlabel">${label}</div>${inner}</div>`;
+
+// ---------------------------------------------------------------- Mac console
+const SESSION = `<div class="cap float sess"><span class="lights"><i></i><i></i><i></i></span><i class="hair"></i><span class="av">${ic('paw')}</span><span class="stt"><b>Тренировка на понедельник</b><small>Аня/Марк · с 11:33</small></span></div>`;
+const ISLAND = `<div class="cap float isl"><span class="sw on">Прихожая</span><span class="sw">Комната</span><i class="hair"></i><span class="cm">${ic('cam')}${ic('chevD')}</span></div>`;
+const READOUT = `<div class="ro"><div class="plan"><span class="pc past">15с</span>-<span class="pc past">30с</span>-<span class="pc cur">1м</span>-<span class="pc">45с</span>-<span class="pc">2м</span></div>
+  <div class="ro-t">Выход 3</div><div class="ro-s">встала и пошла <b>0:30</b> · легла <b>0:20</b></div><div class="ro-big">0:54</div><div class="ro-bar"><i></i></div></div>
+  <div class="ro-btns"><div class="b-back">${ic('door')} Вернулись</div><div class="b-false">${ic('undo')} Фальстарт</div></div>
+  <div class="ro-tt">${ic('doc')} Текст тренера ⌃</div>`;
+const sgW = (icon, word, cls = '', extra = '') => `<div class="sg ${cls}">${ic(icon)}<span>${word}</span>${extra}</div>`;
+const sgI = (icon, cls = '') => `<div class="sg io ${cls}">${ic(icon)}</div>`;
+const REC = `<div class="sg rec"><i class="rdot"></i><b>REC</b></div>`;
+const cap = (...segs) => `<div class="cap">${segs.join('<i class="hair"></i>')}</div>`;
+// fold: which words are folded into icons ('hist', 'fin', 'snd')
+function rightGroups({ air = null, airCap = null, fold = [] } = {}) {
+  const snd = fold.includes('snd') ? sgI('spkOff') : sgW('spkOff', 'Звук');
+  const hist = fold.includes('hist') ? sgI('hist') : sgW('hist', 'История');
+  const fin = fold.includes('fin') ? sgI('flag') : sgW('flag', 'Завершить');
+  const first = air ? cap(REC, air, snd) : cap(REC, snd);
+  return `<div class="rgroups">${first}${airCap || ''}${cap(hist, fin)}</div>`;
+}
+function macConsole({ right, plates = '', pop = '', extra = '', h = 400 }) {
+  return `<div class="mwin" style="height:${h}px"><div class="mpic"><div class="mframe"></div>${plates}</div><div class="mpanel">${READOUT}</div>${SESSION}${ISLAND}${right}${pop}${extra}</div>`;
+}
+
+// the stream's look per state, for each indicator form
+const ST = {
+  off: { tone: '', word: 'Эфир' },
+  conn: { tone: 'c-m', word: 'Эфир' },
+  live: { tone: '', word: 'Эфир' },
+  retry: { tone: 'c-y', word: 'Эфир' },
+  denied: { tone: 'c-r', word: 'Эфир' },
+};
+function lead(st, size = '') {
+  if (st === 'conn') return '<i class="spn"></i>';
+  if (st === 'live') return '<i class="live"></i>';
+  if (st === 'retry') return ic('retry', 'c-y');
+  if (st === 'denied') return ic('warn', 'c-r');
+  return ic('antenna');
+}
+// I1: own capsule, time shown
+function airCapsule(st, anchor = true) {
+  const a = anchor ? ' anc' : '';
+  if (st === 'off') return `<div class="cap${a}">${sgW('antenna', 'Эфир', S.ind.pop === 'open' ? 'hot' : '')}</div>`;
+  const body = {
+    conn: `<i class="spn"></i><span class="c-m">Подключаемся…</span>`,
+    live: `<i class="live"></i><span>Эфир</span><span class="tm c-m">6:38</span>`,
+    retry: `${ic('retry', 'c-y')}<span class="c-y">Повтор через 5 с</span>`,
+    denied: `${ic('warn', 'c-r')}<span class="c-r">Эфир</span>`,
+  }[st];
+  return `<div class="cap${a}"><div class="sg ${S.ind.pop === 'open' ? 'hot' : ''}" style="gap:7px">${body}</div></div>`;
+}
+// I2: segment inside the REC capsule, like «● REC»
+function airSegment(st) {
+  const hot = S.ind.pop === 'open' ? ' hot' : '';
+  if (st === 'off') return `<div class="sg io anc${hot}">${ic('antenna')}</div>`;
+  const c = { conn: 'c-m', live: 'c-p', retry: 'c-y', denied: 'c-r' }[st];
+  const l = st === 'live' ? '<i class="live" style="width:7px;height:7px"></i>' : st === 'conn' ? '<i class="spn" style="width:10px;height:10px;border-width:1.6px"></i>' : ic(st === 'retry' ? 'retry' : 'warn', c);
+  return `<div class="sg air anc${hot}">${l}<b class="${c}">ЭФИР</b></div>`;
+}
+// I3: plate over the picture
+function airPlate(st) {
+  if (st === 'off') return '';
+  const body = {
+    conn: `<i class="spn"></i><span class="c-m">Эфир · подключаемся…</span>`,
+    live: `<i class="live"></i><span>Эфир</span><span class="tm c-m">6:38</span>`,
+    retry: `${ic('retry', 'c-y')}<span class="c-y">Эфир · повтор через 5 с</span>`,
+    denied: `${ic('warn', 'c-r')}<span class="c-r">Эфир · Telegram отказал</span>`,
+  }[st];
+  return `<div class="plate anc">${body}</div>`;
+}
+// the popover, the same for every form
+function airPop(st, { auto = false, start = true } = {}) {
+  const head = (icon, title, sub) => `<div class="ph"><span class="pi">${icon}</span><div><b>${title}</b><small>${sub}</small></div></div>`;
+  let h = '';
+  if (st === 'off') {
+    h = head(ic('antenna'), 'Эфир в Telegram', 'Картинка уйдёт в трансляцию вашего канала')
+      + `<div class="pkv"><span>Камера</span><b>Прихожая · 720p · со звуком</b><span>Оверлей</span><b>Выход и таймер</b></div>`
+      + (auto ? `<div class="pchk"><span class="cbx">${''}</span><div>Включать вместе с тренировкой<small>И выключать после «Завершить»</small></div></div>` : '')
+      + `<div class="pbtns"><span class="mb lnk l">Настройки…</span>${start ? `<span class="mb pro">${ic('play')} Начать эфир</span>` : ''}</div>`;
+  } else if (st === 'conn') {
+    h = head('<i class="spn" style="width:16px;height:16px"></i>', 'Подключаемся к Telegram…', 'Обычно 2–5 секунд')
+      + `<div class="pkv"><span>Камера</span><b>Прихожая · 720p · со звуком</b></div>`
+      + `<div class="pbtns"><span class="mb">Отменить</span></div>`;
+  } else if (st === 'live') {
+    h = head('<i class="live" style="width:10px;height:10px"></i>', 'В эфире <span class="tm">6:38</span>', 'Прихожая · 720p · со звуком · оверлей «Выход и таймер»')
+      + `<div class="pkv"><span>Поток</span><b>2,4 Мбит/с, ровно</b><span>Отправлено</span><b>119 МБ</b></div>`
+      + `<div class="pbtns"><span class="mb lnk l">Настройки…</span><span class="mb dng">${ic('stop')} Остановить эфир</span></div>`;
+  } else if (st === 'retry') {
+    h = head(ic('retry', 'c-y'), 'Связь пропала — повторяем через 5 с', 'Попытка 2. Камера на месте, нет связи с Telegram: интернет дома?')
+      + `<div class="pkv"><span>Последний кадр</span><b>в 11:41:07</b><span>В эфире было</span><b>6:31</b></div>`
+      + `<div class="pbtns"><span class="mb dng l">${ic('stop')} Остановить эфир</span><span class="mb">Повторить сейчас</span></div>`;
+  } else {
+    h = head(ic('warn', 'c-r'), 'Telegram отказал: проверьте ключ', 'Ключ мог смениться в Telegram или трансляцию там завершили. Вставьте новый ключ в Настройках.')
+      + `<div class="pbtns"><span class="mb">Закрыть</span><span class="mb pro">Открыть настройки</span></div>`;
+  }
+  return `<div class="mpop"><i class="arr"></i>${h}</div>`;
+}
+// put the popover under its anchor, the arrow at the anchor's middle
+function placePops(root) {
+  $$('.mwin', root).forEach(w => {
+    const pop = $('.mpop', w), anc = $('.anc', w);
+    if (!pop || !anc) return;
+    const wr = w.getBoundingClientRect(), ar = anc.getBoundingClientRect();
+    const mid = ar.left + ar.width / 2 - wr.left;
+    const left = Math.max(8, Math.min(wr.width - pop.offsetWidth - 8, mid - pop.offsetWidth / 2));
+    pop.style.left = left + 'px';
+    pop.style.top = (ar.bottom - wr.top + 9) + 'px';
+    $('.arr', pop).style.left = (mid - left - 6.5) + 'px';
+  });
+}
+
+// ---------------------------------------------------------------- Mac settings
+const SIDE_PANES = [['globe', '#33AD5C', 'Подключение'], null, ['paw', '#E35487', 'Тренировка'], ['folder', '#2994F2', 'Запись и файлы'], ['antenna', '#E5484D', 'Эфир', 'new'], null, ['iphone', '#5C5CDB', 'iPhone'], ['gauge', '#F28C26', 'Диагностика'], null, ['info', '#8C8C8C', 'О приложении']];
+function sidebar(sel, withAir = true) {
+  const items = SIDE_PANES.filter(p => withAir || !p || p[2] !== 'Эфир').map(p => p ? `<div class="sitem ${p[2] === sel ? 'on' : ''}"><span class="tile" style="background:linear-gradient(${p[1]}, ${p[1]}dd)">${ic(p[0])}</span>${p[2]}${p[3] ? '<span class="newtag">новое</span>' : ''}</div>` : '<div class="sgap"></div>').join('');
+  return `<div class="sside"><span class="lights"><i></i><i></i><i></i></span><div class="ssearch">${ic('search')}Поиск</div>
+    <div class="scam"><span class="th"></span><div><b>Прихожая</b><small>Камера Xiaomi · в сети</small></div></div>${items}</div>`;
+}
+const stb = (title) => `<div class="stb"><span class="snav">${ic('chevLR')}</span><b>${title}</b></div>`;
+const tgl = (on) => `<span class="tgl ${on ? 'on' : ''}"></span>`;
+const mseg = (opts, on) => `<span class="mseg">${opts.map(o => `<span class="${o === on ? 'on' : ''}">${o}</span>`).join('')}</span>`;
+const PRIVACY = `${ic('lock')}Telegram видит это видео: трансляции в Telegram идут без сквозного шифрования. Смотрят только участники вашего закрытого канала или группы.`;
+const URLV = 'rtmps://dc4-1.rtmp.t.me/s/';
+const KEYM = '••••••••••:••••••••••Kd9x';
+function fieldsRows(st) {
+  const empty = st === 'empty';
+  return `<div class="srow fld"><div class="lab">URL сервера</div>${empty ? `<span class="tf ph">${URLV}</span>` : `<span class="tf">${URLV}${ic('check')}</span>`}<span class="mb">${ic('paste')} Вставить</span></div>
+    <div class="srow fld"><div class="lab">Ключ трансляции</div>${empty ? `<span class="tf key ph">1234567890:AbCdEf…</span>` : `<span class="tf key">${KEYM}</span>`}<span class="mb">${ic('paste')} Вставить</span><span class="mb ${empty ? 'dis' : ''}">${ic('eye')} Показать</span></div>`;
+}
+const KEYNOTE = 'Ключ хранится в Связке ключей этого Mac. С ним любой может вести трансляцию в ваш канал — не пересылайте его.';
+const STEPS = `<ol class="steps">
+  <li><span>В Telegram откройте свой закрытый канал или группу, нажмите на название → <q>Трансляция</q> → <q>Начать с помощью…</q></span></li>
+  <li><span>Скопируйте <q>URL сервера</q> и нажмите <q>Вставить</q> в строке адреса.</span></li>
+  <li><span>Скопируйте <q>Ключ трансляции</q> и нажмите <q>Вставить</q> в строке ключа. Новый ключ в Telegram — снова вставить сюда.</span></li></ol>`;
+function pictureRows(compact = false) {
+  return `<div class="srow"><div class="lab">Камера${compact ? '' : '<small>«Та, что на экране» переключается вместе с окном</small>'}</div>${mseg(['Прихожая', 'Комната', 'Та, что на экране'], 'Прихожая')}</div>
+    <div class="srow"><div class="lab">Качество<small>720p — около 1,1 ГБ исходящего трафика в час, 480p — около 0,5 ГБ</small></div>${mseg(['480p', '720p'], '720p')}</div>
+    <div class="srow"><div class="lab">Звук с камеры<small>Зрители слышат, что происходит дома</small></div>${tgl(true)}</div>
+    <div class="srow"><div class="lab">Оверлей<small>Поверх видео эфира; в окне и в записи его нет</small></div><span class="popup">Выход и таймер${ic('updown')}</span></div>`;
+}
+function settingsF1(st) {
+  const live = st === 'live', empty = st === 'empty';
+  const plate = live ? `<span class="pvplate"><i class="live"></i>В эфире <span class="tm">6:38</span></span>` : empty ? '' : `<span class="pvplate"><span class="sdot" style="width:7px;height:7px;border-radius:50%;background:#a1a1a6"></span>Не идёт · 720p</span>`;
+  const top = `<div class="stopcard"><div class="pv"><div class="vid">${overlay('O2', 'exit', 'M', 'osd')}</div>${empty ? '<div class="pvempty">Вставьте адрес и ключ из Telegram</div>' : ''}${plate}</div>
+    <h3>Эфир в Telegram</h3><div class="sub">${empty ? 'Картинка камеры — в трансляцию вашего канала или группы' : live ? 'Прихожая · 720p · со звуком · 2,4 Мбит/с' : 'Готов: адрес и ключ сохранены'}</div>
+    <div class="btns">${live ? `<span class="mb dng">${ic('stop')} Остановить эфир</span>` : `<span class="mb pro ${empty ? 'dis' : ''}">${ic('play')} Начать эфир</span>`}</div></div>`;
+  return `<div class="swin">${sidebar('Эфир')}<div class="sdetail">${stb('Эфир')}${top}
+    <div class="shead">Трансляция в Telegram</div><div class="sgroup">${fieldsRows(st)}</div><div class="sfoot">${KEYNOTE}</div>
+    <div class="shead">Где взять адрес и ключ</div><div class="sgroup"><div class="srow top"><div class="lab">${STEPS}</div></div></div>
+    <div class="shead">Картинка и звук</div><div class="sgroup">${pictureRows()}</div>
+    <div class="shead">Когда</div><div class="sgroup"><div class="srow"><div class="lab">Включать вместе с тренировкой<small>Эфир начинается с тренировкой и заканчивается после «Завершить»</small></div>${tgl(true)}</div></div>
+    <div class="sfoot">${PRIVACY}</div></div></div>`;
+}
+function settingsF2(st) {
+  const live = st === 'live', empty = st === 'empty';
+  const status = empty ? '<span class="val">Не настроен</span>' : live ? '<span class="val" style="color:#fff;display:flex;gap:6px;align-items:center"><i class="live"></i>В эфире 6:38</span>' : '<span class="val">Готов · ключ ••••Kd9x</span>';
+  const win = `<div class="swin">${sidebar('Запись и файлы', false)}<div class="sdetail">${stb('Запись и файлы')}
+    <div class="shead">Видео</div><div class="sgroup">
+      <div class="srow"><div class="lab">Папка<small>~/Movies/Waiting Paws</small></div><span class="mb">Показать в Finder</span></div>
+      <div class="srow"><div class="lab">Занято</div><span class="val">12,4 ГБ</span></div></div>
+    <div class="sgroup" style="margin-top:14px"><div class="srow"><div class="lab">Сохранять видео в Фото<small>Копия каждой записи попадает в медиатеку Фото.</small></div>${tgl(false)}</div></div>
+    <div class="shead">Эфир в Telegram</div><div class="sgroup">
+      <div class="srow"><div class="lab">Эфир${empty ? '<small>Картинка камеры — в трансляцию вашего канала или группы</small>' : '<small>Прихожая · 720p · со звуком · выход и таймер</small>'}</div>${status}<span class="mb ${empty ? 'pro' : ''}">Настроить…</span></div>
+      <div class="srow"><div class="lab">Включать вместе с тренировкой<small>И выключать после «Завершить»</small></div>${tgl(!empty)}</div></div>
+    <div class="sfoot">${PRIVACY}</div></div></div>`;
+  const sheet = `<div class="sheet"><h4>Эфир в Telegram</h4><div class="sub" style="color:#98989d;font-size:12.5px">Адрес и ключ — из Telegram, картинка — отсюда.</div>
+    <div class="sgroup" style="margin-top:12px">${fieldsRows(st)}</div><div class="sfoot">${KEYNOTE}</div>
+    <div class="sgroup" style="margin-top:10px"><div class="srow top"><div class="lab">${STEPS}</div></div></div>
+    <div class="sgroup" style="margin-top:10px">${pictureRows(true)}</div>
+    <div class="pbtns"><span class="mb">Отменить</span><span class="mb pro">Готово</span></div></div>`;
+  return box('<b>Настройки → Запись и файлы</b>', win) + box('<b>Лист «Настроить…»</b>', sheet);
+}
+function miniPane(title, rows, foot = '') {
+  return `<div class="swin mini"><div class="sdetail"><div class="stb"><span class="lights" style="margin-right:6px"><i></i><i></i><i></i></span><span class="snav">${ic('chevLR')}</span><b>${title}</b></div><div class="sgroup">${rows}</div>${foot ? `<div class="sfoot">${foot}</div>` : ''}</div></div>`;
+}
+
+// ---------------------------------------------------------------- overlays
+const PLAN = [['1', '15с'], ['2', '30с'], ['3', '1м'], ['4', '45с'], ['5', '2м']];
+function planChips(m) {
+  return `<span class="opl">${PLAN.map(([n, d], i) => {
+    let s = '';
+    if (m === 'exit') s = i < 2 ? 'past' : i === 2 ? 'cur' : '';
+    if (m === 'brk') s = i < 3 ? 'past' : i === 3 ? 'next' : '';
+    if (m === 'done') s = 'past';
+    return `<span class="op ${s}"><small>${n}</small>${d}</span>`;
+  }).join('<i>–</i>')}</span>`;
+}
+const MOM = {
+  before: { dot: 'g', chip: 'Ждём начала', l1: 'Тренировка на понедельник', big: 'Ждём начала', sm: true, sub: '5 выходов, первый — 15 секунд', t4: 'Тренировка на понедельник · 5 выходов', s4: 'Ждём начала' },
+  exit: { dot: 'p', chip: 'Выход 3 · 0:54', l1: 'Выход 3 из 5 · вышли в 11:38', big: '0:54', t4: 'Тренировка на понедельник · вышли в 11:38', s4: 'Выход 3 · 0:54' },
+  brk: { dot: 'b', chip: 'Перерыв 1:20', l1: 'Перерыв · дальше выход 4 (45с)', big: '1:20', blue: true, t4: 'Тренировка на понедельник · дальше выход 4', s4: 'Перерыв 1:20' },
+  done: { dot: 'ok', chip: 'Тренировка закончена', l1: 'Тренировка на понедельник', big: 'Закончена', sm: true, sub: '5 выходов · 11:33–11:46', t4: 'Тренировка на понедельник · 11:33–11:46', s4: 'Тренировка закончена' },
+};
+function overlay(kind, m, size, pos) {
+  if (kind === 'O1') return '';
+  const d = MOM[m];
+  if (kind === 'O2') return `<div class="ov ${size} ${pos}"><span class="chip"><i class="d ${d.dot}"></i>${d.chip}</span></div>`;
+  if (kind === 'O3') return `<div class="ov ${size} ${pos}"><div class="c3"><div class="l1">${d.l1}</div><div class="big ${d.sm ? 'sm' : ''} ${d.blue ? 'blue' : ''}">${d.big}</div>${d.sub ? `<div class="l1">${d.sub}</div>` : ''}${planChips(m)}</div></div>`;
+  return `<div class="ov ${size} bar"><div class="t">${d.t4}</div><div class="b4row"><div class="s"><i class="d ${d.dot}"></i>${d.s4}</div>${planChips(m)}</div></div>`;
+}
+function sbar() {
+  return `<div class="sbar"><span>9:41</span><span class="r">${ic('signal')}${ic('wifi')}<span class="batt"><i></i></span></span></div><span class="island"></span>`;
+}
+function viewerPhone(ov) {
+  if (S.ov.orient === 'h') {
+    return `<div class="phone land"><div class="vv"><div class="vid">${ov}</div></div><div class="lb"><span class="livebadge">LIVE</span><span class="vcount">${ic('eye')} 2</span></div></div>`;
+  }
+  return `<div class="phone">${sbar()}<div class="vtop"><span class="rbtn">${ic('chevL')}</span><div class="tt"><b>Тренировки дома</b><small>трансляция · 2 зрителя</small></div><span class="livebadge">LIVE</span></div>
+    <div class="vv"><div class="vid">${ov}</div></div>
+    <div class="vnote">Простой плеер, не Telegram: его кнопки появляются по касанию сверху и снизу кадра</div>
+    <div class="vctl"><div><span class="rbtn">${ic('spkOn')}</span>Звук</div><div><span class="rbtn">${ic('full')}</span>Во весь экран</div><div><span class="rbtn">${ic('xmark')}</span>Выйти</div></div></div>`;
+}
+
+// ---------------------------------------------------------------- iPhone app
+function appPhone({ air = null, menu = '', home = false, more = false }) {
+  const airBtn = air ? `<span class="rbtn anc-ip">${ic('antenna', air === 'retry' ? 'c-y' : 'c-p')}<i class="bdot" style="background:${air === 'retry' ? 'var(--yellow)' : 'var(--pink)'}"></i></span>` : '';
+  const recPill = home ? '' : `<span class="apill rec"><i class="ring"></i>REC</span>`;
+  const camPill = `<span class="apill cam"><span class="in">${ic('cam')}Прихожая</span><i class="dt"></i>${ic('cam', 'sm')}</span>`;
+  const right = home ? `<span class="rbtn">${ic('hist')}</span><span class="rbtn">${ic('gear')}</span>` : `<span class="rbtn">${ic('doc')}</span><span class="rbtn ${more ? 'anc-more' : ''}">${ic('dots')}</span>`;
+  const cardHtml = home
+    ? `<div class="acard home"><div class="t">Новая тренировка</div><div class="bb"><div style="background:var(--pink);color:#2a0e18">${ic('paste2')} Вставить расписание</div><div style="background:#232325">${ic('rec')} Записать без тренировки</div></div></div>`
+    : `<div class="acard"><div class="plan"><span class="pc past">15с</span>-<span class="pc past">30с</span>-<span class="pc cur">1м</span>-<span class="pc">45с</span>-<span class="pc">2м</span></div>
+      <div class="t">Выход 3</div><div class="s">встала и пошла <b>0:30</b> · легла <b>0:20</b></div><div class="big">0:53</div><div class="bar"><i></i></div>
+      <div class="bb"><div style="background:var(--blue);color:#0a1a2c">${ic('door')} Вернулись</div><div style="background:#232325;color:var(--yellow)">${ic('undo')} Фальстарт</div></div></div>`;
+  return `<div class="phone">${sbar()}<div class="abar">${camPill}${recPill}${airBtn}<span class="sp"></span>${right}</div>
+    <div class="apic"><div class="vid"></div></div>${cardHtml}${menu}</div>`;
+}
+function ipMenu(kind, st) {
+  // kind: 'status' (b) | 'control' (c) | 'more' (c, ⋯ menu)
+  const pos = 'top:102px;right:10px';
+  if (kind === 'more') {
+    const live = st !== 'off';
+    return `<div class="imenu" style="${pos}">
+      <div class="mi">${ic('doc')}<span class="grow">Текст тренера</span></div>
+      <div class="mi">${ic('cam')}<span class="grow">Камеры</span></div>
+      <div class="gap"></div>
+      ${live ? `<div class="mi red">${ic('stop')}<span class="grow">Остановить эфир</span></div>` : `<div class="mi">${ic('antenna')}<span class="grow">Начать эфир в Telegram</span></div>`}
+      <div class="mt" style="padding-top:4px">${live ? 'Mac ведёт эфир с камеры «Прихожая»' : 'Mac начнёт эфир со своими адресом и ключом'}</div></div>`;
+  }
+  const head = st === 'retry'
+    ? `<b>${ic('retry', 'c-y')}Связь пропала</b>Mac повторяет через 5 с. Камера на месте, нет связи с Telegram.`
+    : `<b><i class="live"></i>В эфире <span class="tm">6:38</span></b>Прихожая · 720p · со звуком · оверлей «Выход и таймер»`;
+  const foot = kind === 'status'
+    ? `<div class="mt" style="font-size:12.5px">Начать и остановить эфир можно на Mac</div>`
+    : `<div class="mi red">${ic('stop')}<span class="grow">Остановить эфир</span></div>`;
+  return `<div class="imenu" style="${pos}"><div class="mt">${head}</div>${kind === 'status' ? '<div class="gap"></div>' : ''}${foot}</div>`;
+}
+
+// ---------------------------------------------------------------- 1 · where
+function renderWhere() {
+  const autoRows = `<div class="srow"><div class="lab">Включать вместе с тренировкой<small>Эфир начинается с «Начать тренировку» и заканчивается после «Завершить»</small></div>${tgl(true)}</div>`;
+  const offBtn = `<div class="cap anc">${sgW('antenna', 'Эфир', 'hot')}</div>`;
+  const liveCap = `<div class="cap"><div class="sg" style="gap:7px"><i class="live"></i><span>Эфир</span><span class="tm c-m">0:12</span></div></div>`;
+  const html = [
+    card('where', 'A', 'Только в Настройках', 'Кнопка «Начать эфир» только в Настройках → Эфир. В шапке ничего нового, пока эфир не идёт; когда идёт — появляется индикатор (группа 2), им же и останавливают. Плюс: шапка не меняется. Минус: каждый раз ⌘, → Эфир → «Начать эфир».',
+      box('<b>Шапка</b> · эфир не идёт — кнопки нет', macConsole({ right: rightGroups() }))
+      + box('<b>Настройки → Эфир</b> · единственное место, где включить', miniPane('Эфир', `<div class="srow"><div class="lab">Эфир в Telegram<small>Картинка «Прихожей» идёт в трансляцию, пока включено. Готов: адрес и ключ сохранены</small></div><span class="mb pro">${ic('play')} Начать эфир</span></div>`))),
+    card('where', 'B', 'Кнопка в шапке', 'Капсула «Эфир» рядом с «REC / Звук». Клик — поповер с «Начать эфир»: второй клик, чтобы не показать дом в канал случайно. Кнопка появляется, только когда адрес и ключ сохранены; до этого её нет. Нужно место: «История» и «Завершить» уходят в значки.',
+      box('<b>Шапка</b> · клик по «Эфир»', macConsole({ right: rightGroups({ airCap: offBtn, fold: ['hist', 'fin'] }), pop: airPop('off') }))),
+    card('where', 'C', 'Вместе с тренировкой', 'В Настройках «Включать вместе с тренировкой»: эфир начинается с «Начать тренировку» и заканчивается после «Завершить». Кнопки в шапке нет — только индикатор, пока идёт эфир. Вне тренировки (просто посмотреть собаку) эфир не включить.',
+      box('<b>Настройки → Эфир</b>', miniPane('Эфир', autoRows))
+      + box('<b>Шапка</b> · тренировка только началась', macConsole({ right: rightGroups({ airCap: liveCap, fold: ['hist', 'fin'] }) }))),
+    card('where', 'D', 'Кнопка + автостарт', 'B и C вместе. Кнопка в шапке — когда нужно вне тренировки или разово; галочка «Включать вместе с тренировкой» — для тех, кто показывает тренеру каждую тренировку. Галочка есть и в поповере кнопки, и в Настройках (одна и та же).',
+      box('<b>Шапка</b> · клик по «Эфир»', macConsole({ right: rightGroups({ airCap: offBtn, fold: ['hist', 'fin'] }), pop: airPop('off', { auto: true }) }))
+      + box('<b>Настройки → Эфир</b> · та же галочка', miniPane('Эфир', autoRows)),
+      'тренер смотрит почти каждую тренировку — автостарт убирает лишний клик и не даёт забыть, а кнопка нужна вне тренировки и чтобы быстро остановить.'),
+  ].join('');
+  $('#where-cards').innerHTML = html;
+  placePops($('#where-cards'));
+}
+
+// ---------------------------------------------------------------- 2 · indicator
+function renderInd() {
+  const st = S.ind.st, open = S.ind.pop === 'open';
+  const pop = open ? airPop(st, { auto: true }) : '';
+  const i1 = macConsole({ right: rightGroups({ airCap: airCapsule(st), fold: ['hist', 'fin'] }), pop });
+  const i2 = macConsole({ right: rightGroups({ air: airSegment(st), fold: ['fin'] }), pop });
+  const i3 = st === 'off'
+    ? macConsole({ right: rightGroups() }) + `<div class="mlabel" style="margin-top:6px">Эфир выключен — на картинке ничего, начать можно из группы 1</div>`
+    : macConsole({ right: rightGroups(), plates: airPlate(st), pop });
+  const html = [
+    card('ind', 'I1', 'Своя капсула с временем', 'Отдельная капсула между «REC / Звук» и «История / Завершить»: «● Эфир 6:38». Время видно всегда, но капсула растёт каждую минуту, а «История» и «Завершить» сворачиваются в значки. Цвет и значок меняются с состоянием.',
+      box('<b>Шапка консоли</b>', i1)),
+    card('ind', 'I2', 'Сегмент «ЭФИР» у REC', 'Третий сегмент в капсуле записи: «● REC | ● ЭФИР | Звук». Сделан как «● REC»: короткое слово без минут, шапка не прыгает; время, поток и «Остановить» — в поповере и подсказке. Когда эфир выключен — значок антенны без слова.',
+      box('<b>Шапка консоли</b>', i2),
+      'как «● REC»: слово без минут не растёт и не двигает шапку (тот же довод, что у REC в коде); эфир и запись — обе про «картинка уходит наружу», им место рядом; «Завершить» уходит в значок, но «История» остаётся словом.'),
+    card('ind', 'I3', 'Метка на картинке', 'Шапка не меняется. На картинке справа сверху — плашка из того же стекла, что «Только камера»: «● Эфир 6:38». Сразу видно, что наружу уходит именно эта картинка; но плашка закрывает угол видео и пропадает под увеличением.',
+      box('<b>Консоль</b>', i3)),
+  ].join('');
+  $('#ind-cards').innerHTML = html;
+  placePops($('#ind-cards'));
+}
+
+// ---------------------------------------------------------------- 3 · overlays
+function renderOv() {
+  const { m, size, pos } = S.ov;
+  const V = {
+    O1: ['Без оверлеев', 'Только камера с её датой и временем. Тренер видит собаку; какой выход — знает из своего плана или спрашивает в чате. Ничего не закрывает картинку.'],
+    O2: ['Чип: выход и таймер', 'Одна строка на тёмной плашке: «● Выход 3 · 0:54». В перерыв — «● Перерыв 1:20» (синий), в конце — «Тренировка закончена», до начала — «Ждём начала».'],
+    O3: ['Карточка с планом', 'Строка «Выход 3 из 5 · вышли в 11:38», крупный таймер и план с текущим выходом. Больше всего сведений — и больше всего закрытой картинки.'],
+    O4: ['Полоса снизу', 'Во всю ширину внизу, на затемнении: название тренировки и состояние слева, план «1 15с – 2 30с – [3 1м] – 4 45с – 5 2м» справа. Место не выбирается — всегда снизу.'],
+  };
+  const why = { O2: 'одна строка у даты камеры: весь текст в одном углу, собака и дверь свободны, кнопки плеера по касанию (сверху справа и снизу) её не закрывают; на телефоне M читается, а план тренеру и так известен.' };
+  const html = Object.entries(V).map(([k, [name, idea]]) => {
+    const ov = overlay(k, m, size, pos);
+    const big = `<div class="bigplayer"><div class="vid">${ov}</div><div class="bpbar"><span class="livebadge">LIVE</span><span class="vcount">${ic('eye')} 2 зрителя</span><span style="margin-left:auto">720p</span></div></div>`;
+    return card('ov', k, name, idea, box('<b>Большой экран</b> · 720 px', big) + box(`<b>Телефон</b> · ${S.ov.orient === 'h' ? 'лёжа, кадр 699 pt' : 'вертикально, кадр 393 pt'}`, viewerPhone(ov)), why[k]);
+  }).join('');
+  $('#ov-cards').innerHTML = html;
+  // position doesn't apply to O1 / O4
+  $$('[data-ctl="ov.pos"] button').forEach(b => b.title = 'Для O2 и O3; полоса O4 всегда снизу');
+}
+
+// ---------------------------------------------------------------- 4 · settings
+function renderSet() {
+  const st = S.set.st;
+  const html = [
+    card('set', 'F1', 'Своя панель «Эфир»', 'Новый пункт в боковой панели после «Запись и файлы». Сверху — превью того, что уйдёт в эфир (с оверлеем), и главная кнопка; ниже адрес и ключ, помощь в три шага, картинка и звук, автостарт и одна строка о приватности. Поиск находит по «telegram», «трансляция», «ключ».',
+      box('<b>Настройки → Эфир</b>', settingsF1(st)),
+      'у эфира свой секрет, помощь в три шага и свой выбор картинки — в чужой панели это теснится; превью сверху сразу отвечает на «что увидит тренер».'),
+    card('set', 'F2', 'Раздел в «Запись и файлы» + лист', 'Панелей не прибавляется: в «Запись и файлы» — раздел «Эфир в Telegram» из двух строк (состояние и «Настроить…», автостарт). Адрес, ключ, помощь и картинка — в листе «Настроить…». Меньше на виду, но превью нет и настройки на два уровня.',
+      settingsF2(st)),
+  ].join('');
+  $('#set-cards').innerHTML = html;
+}
+
+// ---------------------------------------------------------------- 5 · iPhone
+function renderIp() {
+  const st = S.ip.st, on = st !== 'off';
+  const html = [
+    card('ip', 'a', 'Только Mac', 'iPhone ничего не знает об эфире: экран как сейчас. Проще всего и ничего не синхронизировать; но с телефона не видно, что дом показывается в канал, а если связь пропала — узнаете только у Mac.',
+      box('<b>iPhone</b> · экран тренировки как сейчас', appPhone({}))),
+    card('ip', 'b', 'iPhone видит состояние', 'Круглый значок антенны после REC: розовая точка — эфир идёт, жёлтая — проблемы; когда эфир выключен, значка нет. Нажатие — что идёт, с какой камеры и как. Начать и остановить — на Mac, где лежит ключ.',
+      box('<b>iPhone</b> · значок в верхней строке', appPhone({ air: on ? st : null }))
+      + (on ? box('<b>iPhone</b> · нажали на значок', appPhone({ air: st, menu: ipMenu('status', st) })) : box('<b>iPhone</b>', '<div class="mlabel" style="width:300px;text-transform:none;font-size:13px;line-height:1.4">Эфир выключен — значка нет, экран как сейчас.</div>')),
+      'видно главное — дом сейчас в канале или нет, и всё ли в порядке; ключ и решение остаются на Mac, синхронизировать нужно одно состояние, а управлять можно со следующей версии.'),
+    card('ip', 'c', 'iPhone включает и выключает', 'То же, что b, плюс управление: в меню значка — «Остановить эфир», в меню ⋯ — «Начать эфир в Telegram» (Mac берёт свои адрес и ключ; на iPhone их нет). Удобно, когда вы уже вышли из дома; но это ещё одна команда по связи и ещё одно место, откуда дом попадает в канал.',
+      (on ? box('<b>iPhone</b> · нажали на значок', appPhone({ air: st, menu: ipMenu('control', st) })) : '')
+      + box('<b>iPhone</b> · меню ⋯', appPhone({ air: on ? st : null, more: true, menu: ipMenu('more', st) }))),
+  ].join('');
+  $('#ip-cards').innerHTML = html;
+}
+
+// ---------------------------------------------------------------- controls, picks, form
+const RENDER = { ind: renderInd, ov: renderOv, set: renderSet, ip: renderIp };
+$$('[data-ctl]').forEach(el => {
+  const ctl = el.dataset.ctl, [g, k] = ctl.split('.');
+  el.innerHTML = seg(ctl);
+  const mark = () => $$('button', el).forEach(b => b.classList.toggle('on', b.dataset.k === S[g][k]));
+  mark();
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    S[g][k] = b.dataset.k; mark(); RENDER[g]();
+  });
+});
+function syncPicks() {
+  $$('.card').forEach(c => c.classList.toggle('sel', picks[c.dataset.g] === c.dataset.v));
+  $$('[data-tab]').forEach(t => {
+    const g = t.dataset.tab;
+    let s = picks[g] || '';
+    if (g === 'ov' && s) s += (picks.size ? ' ' + picks.size : '') + (picks.pos ? ' · ' + GROUPS.find(x => x.g === 'pos').opts.find(o => o[0] === picks.pos)[1].toLowerCase() : '');
+    t.textContent = s ? '· ' + s : '';
+  });
+  $$('#formRows input').forEach(i => { i.checked = picks[i.name] === i.value; });
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('.card');
+  if (!c) return;
+  picks[c.dataset.g] = c.dataset.v;
+  syncPicks();
+});
+$('#formRows').innerHTML = GROUPS.map(G => `<div class="frow"><div class="fl">${G.label}</div><div class="fr">${G.opts.map(([v, t]) => `<label><input type="radio" name="${G.g}" value="${v}">${G.g === 'size' || G.g === 'pos' ? '' : v + ' · '}${t}${G.rec === v ? ' <span class="rk">рекомендую</span>' : ''}</label>`).join('')}</div></div>`).join('');
+$('#formRows').addEventListener('change', e => { picks[e.target.name] = e.target.value; syncPicks(); });
+$('#form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = (g) => { const G = GROUPS.find(x => x.g === g); const o = G.opts.find(x => x[0] === picks[g]); return o ? o[1] : null; };
+  const body = {
+    picks: { where: picks.where || null, indicator: picks.ind || null, overlay: picks.ov || null, overlaySize: picks.size || null, overlayPosition: picks.pos || null, settings: picks.set || null, iphone: picks.ip || null },
+    names: { where: name('where'), indicator: name('ind'), overlay: name('ov'), overlaySize: name('size'), overlayPosition: name('pos'), settings: name('set'), iphone: name('ip') },
+    comment: $('#comment').value.trim(),
+  };
+  const st = $('#saveSt');
+  const missing = GROUPS.filter(G => !picks[G.g]).map(G => G.label.replace(/^\d · /, ''));
+  try {
+    const r = await fetch('/choice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('ошибка ' + r.status);
+    const saved = await r.json();
+    st.className = 'ok';
+    st.textContent = `Сохранено в choice.json · ${new Date(saved.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` + (missing.length ? ` · не выбрано: ${missing.join(', ')}` : '');
+  } catch (err) {
+    st.className = 'err';
+    st.textContent = 'Не сохранилось: ' + err.message;
+  }
+});
+
+renderWhere(); renderInd(); renderOv(); renderSet(); renderIp(); syncPicks();
+window.addEventListener('load', () => { placePops($('#where-cards')); placePops($('#ind-cards')); });
+</script>
+</body>
+</html>

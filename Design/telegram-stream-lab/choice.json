@@ -1,0 +1,23 @@
+{
+  "picks": {
+    "where": "B",
+    "indicator": "I2",
+    "overlay": "O1",
+    "overlaySize": null,
+    "overlayPosition": null,
+    "settings": "F1",
+    "iphone": "c"
+  },
+  "names": {
+    "where": "Кнопка в шапке",
+    "indicator": "Сегмент «ЭФИР» у REC",
+    "overlay": "Без оверлеев",
+    "overlaySize": null,
+    "overlayPosition": null,
+    "settings": "Своя панель «Эфир»",
+    "iphone": "iPhone включает и выключает"
+  },
+  "comment": "Дефлот эфира - это камера на экране, как с записью",
+  "savedAt": "2026-12-03T17:38:37.741Z",
+  "from": "127.0.0.1"
+}

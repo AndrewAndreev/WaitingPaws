@@ -642,12 +642,12 @@ final class SyncClient {
     }
 
     private func demoMacReceive(_ command: SyncCommand) {
-        print("[sync] demo: sent \(command)")
+        print("[sync] demo: sent \(command.logText)")
         Task { [weak self] in
             guard let lag = self?.demoMac?.lag else { return }
             try? await Task.sleep(for: .seconds(lag))
             guard let self, let mac = demoMac else { return }
-            print("[sync] demo: the Mac got \(command)")
+            print("[sync] demo: the Mac got \(command.logText)")
             switch command {
             case .session(.finish, _):
                 mac.session.finish()

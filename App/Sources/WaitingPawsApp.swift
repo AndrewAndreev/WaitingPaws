@@ -131,6 +131,8 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 
     /// The cameras are told their sessions are over, so the next launch connects at once.
     func applicationWillTerminate(_ notification: Notification) {
+        // The live stream ends with a goodbye to Telegram's server rather than a dropped connection.
+        Self.model?.broadcast.stop()
         EmbeddedGo2RTC.closeCameraSessions()
     }
 

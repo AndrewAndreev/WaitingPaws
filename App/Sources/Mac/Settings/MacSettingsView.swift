@@ -69,6 +69,8 @@ struct MacSettingsView: View {
             .environment(model)
         }
         .onAppear(perform: applyDemo)
+        .onAppear(perform: takePaneRequest)
+        .onChange(of: model.settingsPaneRequest) { takePaneRequest() }
         .preferredColorScheme(SetupDemo.colorScheme)
     }
 
@@ -123,6 +125,14 @@ struct MacSettingsView: View {
     }
 
     // MARK: Navigation
+
+    /// «Настройки…» in the stream's popover: this pane, also when the window was open on another one.
+    private func takePaneRequest() {
+        guard let request = model.settingsPaneRequest else { return }
+        model.settingsPaneRequest = nil
+        search = ""
+        if request != pane { pane = request }
+    }
 
     private func goBack() {
         guard let previous = back.popLast() else { return }
@@ -181,12 +191,12 @@ enum MacSettingsSheet: Identifiable, Hashable {
 }
 
 enum MacSettingsPane: String, CaseIterable, Identifiable, Hashable {
-    case camera, connection, training, files, iPhone, diagnostics, about
+    case camera, connection, training, files, broadcast, iPhone, diagnostics, about
 
     var id: String { rawValue }
 
     /// Sidebar groups under the camera row.
-    static let groups: [[MacSettingsPane]] = [[.connection], [.training, .files], [.iPhone, .diagnostics], [.about]]
+    static let groups: [[MacSettingsPane]] = [[.connection], [.training, .files, .broadcast], [.iPhone, .diagnostics], [.about]]
 
     var title: String {
         switch self {
@@ -194,6 +204,7 @@ enum MacSettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .connection: return String(localized: "Connection")
         case .training: return String(localized: "Training")
         case .files: return String(localized: "Recording & Files")
+        case .broadcast: return String(localized: "Live Stream")
         case .iPhone: return "iPhone"
         case .diagnostics: return String(localized: "Diagnostics")
         case .about: return String(localized: "About")
@@ -206,6 +217,7 @@ enum MacSettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .connection: return "network"
         case .training: return "pawprint.fill"
         case .files: return "folder.fill"
+        case .broadcast: return "antenna.radiowaves.left.and.right"
         case .iPhone: return "iphone"
         case .diagnostics: return "gauge.with.needle.fill"
         case .about: return "info.circle.fill"
@@ -217,6 +229,7 @@ enum MacSettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .camera, .training: return MacPalette.pinkDeep
         case .connection: return Color(red: 0.20, green: 0.68, blue: 0.36)
         case .files: return Color(red: 0.16, green: 0.58, blue: 0.95)
+        case .broadcast: return Color(red: 0.90, green: 0.28, blue: 0.30)
         case .iPhone: return Color(red: 0.36, green: 0.36, blue: 0.86)
         case .diagnostics: return Color(red: 0.95, green: 0.55, blue: 0.15)
         case .about: return Color(white: 0.55)
@@ -234,6 +247,8 @@ enum MacSettingsPane: String, CaseIterable, Identifiable, Hashable {
                                 "training", "recording", "record", "automatically", "finish", "exit"]
         case .files: return ["папка", "finder", "видео", "фото", "запись", "место",
                              "files", "folder", "video", "photos", "recording", "storage", "space"]
+        case .broadcast: return ["эфир", "трансляция", "telegram", "телеграм", "ключ", "rtmp", "канал", "группа",
+                                 "live", "stream", "broadcast", "key", "channel", "group"]
         case .iPhone: return ["телефон", "устройства", "забыть", "связь", "сеть",
                               "phone", "devices", "forget", "link", "network"]
         case .diagnostics: return ["нагрузка", "cpu", "память", "журнал", "логи",

@@ -30,12 +30,18 @@ final class AppModel {
     #if os(macOS)
     /// Lets an iPhone on the same network watch the camera and drive the training running on this Mac.
     let syncHost = SyncHost()
+    /// «Эфир в Telegram»: the camera on screen, live in the user's Telegram channel (`BroadcastController`).
+    let broadcast = BroadcastController()
+    /// A pane for the Settings window to show when it opens (the stream's popover → «Настройки…»).
+    var settingsPaneRequest: MacSettingsPane?
     #else
     /// Finds Macs running Waiting Paws and mirrors a training running there.
     let syncClient = SyncClient()
     /// The training without looking at the screen: vibrations when its timers run out, the Live Activity and the
     /// Dynamic Island (`TrainingGlance` follows `session` by itself; started at the end of `init`).
     let glance = TrainingGlance()
+    /// «Эфир в Telegram…» (the camera's menu, •••, the antenna's «Начать снова»): the sheet for the stream's key.
+    var showsBroadcastStart = false
     #endif
 
     private(set) var session: TrainingSession?
@@ -115,12 +121,19 @@ final class AppModel {
             EmbeddedGo2RTC.closeCameraSessions()
         }
         #endif
+        #if os(macOS)
+        setUpBroadcast()
+        #endif
         setUpSync()
         startStreamDiagnostics()
         #if DEBUG
         // `--demo-history`: sample trainings in the history list (in memory, nothing is written).
         if CommandLine.arguments.contains("--demo-history") { history = DemoData.history() }
         #if os(iOS)
+        // `--demo-broadcast-sheet` (with `--demo-broadcast off`): «Эфир в Telegram…» as if picked in the camera's menu.
+        if CommandLine.arguments.contains("--demo-broadcast-sheet") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.showsBroadcastStart = true }
+        }
         // `--demo-mac-link`, `--demo-mac-recording`: linked to a Mac (no network), idle or recording without a training.
         // `--demo-mac-recording-ends`: …and the Mac stops it 3 s later.
         let args = CommandLine.arguments
@@ -967,6 +980,10 @@ final class AppModel {
     /// camera keeps writing until the new one's first keyframe — up to a whole GOP after the switch — and the parts
     /// are joined into one video when the recording stops.
     func followShownCameraInRecording() {
+        #if os(macOS)
+        // The live stream follows the same camera (unless one camera is chosen for it in Settings).
+        broadcast.sourceChanged()
+        #endif
         guard isRecordingLocally, let client, let main = currentRecordingURL else { return }
         let stream = shownLocalStreamName
         guard !stream.isEmpty else { return }
@@ -1012,6 +1029,9 @@ final class AppModel {
     /// picture on screen, out until the recording ends. So the part ends here and the next one reads the new stream: a
     /// camera reconnect's pause, joined like the parts of any other break.
     func recordedStreamReplaced(_ stream: String) {
+        #if os(macOS)
+        broadcast.streamReplaced(stream)
+        #endif
         guard isRecordingLocally else { return }
         if let incomingPart, incomingPart.stream == stream {
             // Still waiting for its first keyframe: it starts again from the new stream.
@@ -2227,7 +2247,8 @@ extension AppModel {
                              secondStreamName: second ? settings.secondStreamName : nil,
                              secondCameraTitle: second ? settings.secondCameraDisplayName : nil,
                              secondCameraSource: second ? secondXiaomiSource : nil,
-                             showsSecondCamera: isShowingSecondCamera)
+                             showsSecondCamera: isShowingSecondCamera,
+                             broadcast: broadcast.syncState)
         }
         syncHost.commandHandler = { [unowned self] command in applyRemote(command) }
         syncHost.accessProvider = { [unowned self] in
@@ -2359,6 +2380,35 @@ extension AppModel {
             } else {
                 print("[sync] the camera the iPhone chose (\(stream ?? "?")) is no longer here")
             }
+        case .startBroadcast(let server, let key):
+            // A key pasted on the iPhone (Telegram gives a new one for every stream) replaces the saved one.
+            if let server, !server.isEmpty { broadcast.server = server }
+            if let key, !key.isEmpty { broadcast.setKey(key) }
+            print("[sync] the iPhone starts the live stream\(key == nil ? "" : " with a new key")")
+            broadcast.start()
+        case .stopBroadcast:
+            print("[sync] the iPhone stops the live stream")
+            broadcast.stop()
+        }
+    }
+
+    /// The live stream's cameras: this app's own go2rtc streams, nothing with «Свой сервер» (the stream reads frames
+    /// from the built-in go2rtc, the one running here).
+    private func setUpBroadcast() {
+        broadcast.sourceProvider = { [unowned self] camera in
+            #if DEBUG
+            // `--demo-camera` with `--demo-broadcast`: the still picture stands for the camera.
+            if DemoData.cameraImage != nil, BroadcastController.demoPhase != nil { return ("demo", "C302") }
+            #endif
+            guard settings.connectionMode == .embedded, settings.isConfigured else { return nil }
+            let second = settings.hasSecondCamera
+            let useSecond = switch camera {
+            case .shown: second && showsSecondCamera
+            case .first: false
+            case .second: second
+            }
+            return useSecond ? (settings.secondStreamName, settings.secondCameraDisplayName)
+                             : (settings.streamName, settings.cameraDisplayName)
         }
     }
     #endif

@@ -659,6 +659,8 @@ struct PanelButtons: Equatable {
     var session: Bool
     /// The linked devices' names, nil when none is linked.
     var devices: String?
+    /// «ЭФИР» in the recording's capsule (`BroadcastSegment`), nil when it isn't there.
+    var broadcast: BroadcastLook?
     /// «Обновление»: a new version waits (`AppUpdater.showsInToolbar`, only in the app from GitHub).
     var update = false
 
@@ -690,6 +692,7 @@ struct PanelButtons: Equatable {
         } else if session {
             first = segment(.record, Self.recordWord) + 1
         }
+        if let broadcast { first += (broadcast == .on ? HeaderLook.airSegment : HeaderLook.iconSegment) + 1 }
         first += segment(.sound, Self.soundWord, alone: first == 0)
         var total = first
         if update { total += segment(.update, Self.updateWord, alone: true) }
@@ -814,11 +817,17 @@ struct RecordSoundGroup: View {
                 record
                 HeaderHairline()
             }
+            // «ЭФИР»: the live stream to Telegram, once its server is saved (`BroadcastSegment`).
+            let broadcast = model.broadcast.headerLook != nil
+            if broadcast {
+                BroadcastSegment()
+                HeaderHairline()
+            }
             let on = model.settings.audioEnabled
             Button { model.settings.audioEnabled.toggle() } label: {
                 HeaderSegmentLabel(title: PanelButtons.soundWord, systemImage: on ? "speaker.wave.2.fill" : "speaker.slash.fill",
                                    showsWord: !folded.contains(.sound), tint: nil,
-                                   alone: !(model.isRecordingNow || model.session != nil))
+                                   alone: !(model.isRecordingNow || model.session != nil || broadcast))
             }
             .buttonStyle(HeaderSegmentStyle(isOn: on))
             .accessibilityValue(on ? Text("on") : Text("off"))
