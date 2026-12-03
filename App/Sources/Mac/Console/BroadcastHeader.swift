@@ -169,6 +169,16 @@ struct BroadcastPopover: View {
                        (String(localized: "Key"), broadcast.keyHint ?? "—")]
                       + (broadcast.reconnects > 0 ? [(String(localized: "Reconnects"), "\(broadcast.reconnects)")] : []))
                 note("Not seeing it in Telegram? The live stream must be started in the channel, and the key must be from that stream: Telegram gives a new one every time.")
+                HStack {
+                    Button("Paste New Key", systemImage: "doc.on.clipboard") {
+                        pasteProblem = broadcast.pasteWhileOn(Pasteboard.string ?? "").map(BroadcastText.pasteProblem)
+                    }
+                    .help("The stream goes on at once under the key copied in Telegram")
+                    if let pasteProblem {
+                        Text(verbatim: pasteProblem).font(.caption).foregroundStyle(MacPalette.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             case .retrying:
                 if let since = broadcast.onAirSince {
                     TimelineView(.periodic(from: .now, by: 1)) { context in

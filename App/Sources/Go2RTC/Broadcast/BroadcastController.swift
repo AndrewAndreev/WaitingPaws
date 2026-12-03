@@ -137,6 +137,21 @@ final class BroadcastController {
         return nil
     }
 
+    /// «Вставить новый ключ» while on the air (nothing to see in Telegram: the key was an earlier stream's): the
+    /// stream goes on under the new key at once.
+    @discardableResult
+    func pasteWhileOn(_ text: String) -> BroadcastAddress.Problem? {
+        let paste = BroadcastAddress.parse(text)
+        if let problem = paste.problem { return problem }
+        guard paste.key != nil else { return .notAKey }
+        self.paste(text)
+        if isOn {
+            print("[broadcast] a new key: reconnecting")
+            restart()
+        }
+        return nil
+    }
+
     func setKey(_ key: String) {
         KeychainStore.set(key, for: Key.streamKey)
         keyHint = BroadcastAddress.fingerprint(key)

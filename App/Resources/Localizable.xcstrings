@@ -6962,6 +6962,16 @@
         }
       }
     },
+    "Paste New Key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставить новый ключ"
+          }
+        }
+      }
+    },
     "Paste Schedule" : {
       "localizations" : {
         "ru" : {
@@ -9969,6 +9979,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Начало — в записи %@"
+          }
+        }
+      }
+    },
+    "The stream goes on at once under the key copied in Telegram" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эфир сразу продолжится с ключом, скопированным в Telegram"
           }
         }
       }
