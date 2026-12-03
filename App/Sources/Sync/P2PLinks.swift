@@ -771,19 +771,19 @@ final class P2PLinks {
         lan.rttMin = 2.9
         lan.connectedAt = Date().timeIntervalSince1970 * 1000 - 60_000
         lan.lastPong = Date().timeIntervalSince1970 * 1000 + 86_400_000 // stays fresh for a screenshot
-        lan.nat = P2PNATResult(mapping: "independent", public: "87.116.135.237:15261")
+        lan.nat = P2PNATResult(mapping: "independent", public: "203.0.113.7:15261")
         lan.peerNat = lan.nat
         var out = lan
         out.label = "out"
-        out.local = P2PCandidate(type: "srflx", address: "176.59.20.7", port: 40_112)
-        out.remote = P2PCandidate(type: "prflx", address: "87.116.135.237", port: 15_261)
+        out.local = P2PCandidate(type: "srflx", address: "198.51.100.20", port: 40_112)
+        out.remote = P2PCandidate(type: "prflx", address: "203.0.113.7", port: 15_261)
         out.rtt = 48
         out.rttMin = 41
-        out.nat = P2PNATResult(mapping: "dependent", public: "176.59.20.7:40112")
+        out.nat = P2PNATResult(mapping: "dependent", public: "198.51.100.20:40112")
         #if os(macOS)
         swap(&out.nat, &out.peerNat)
-        out.local = P2PCandidate(type: "srflx", address: "87.116.135.237", port: 15_261)
-        out.remote = P2PCandidate(type: "prflx", address: "176.59.20.7", port: 40_112)
+        out.local = P2PCandidate(type: "srflx", address: "203.0.113.7", port: 15_261)
+        out.remote = P2PCandidate(type: "prflx", address: "198.51.100.20", port: 40_112)
         router = P2PRouterResult(gateway: "192.168.100.1", pmp: .init(error: "no answer"), upnp: .init(error: "no answer"))
         #endif
         if variant == "failed" {

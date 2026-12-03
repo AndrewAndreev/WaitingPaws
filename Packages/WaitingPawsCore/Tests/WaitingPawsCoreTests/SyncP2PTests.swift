@@ -38,12 +38,12 @@ final class SyncP2PTests: XCTestCase {
     private let connected = #"""
     {"label":"out","role":"offer","state":"connected","since":1794521000000,"gen":0,
      "local":{"type":"srflx","protocol":"udp","address":"185.1.2.3","port":40000},
-     "remote":{"type":"prflx","protocol":"udp","address":"87.116.135.237","port":15261},
+     "remote":{"type":"prflx","protocol":"udp","address":"203.0.113.7","port":15261},
      "rtt":48.2,"rttMin":41.0,"rttAvg":46.5,"pings":10,"pongs":9,"lastPong":1794521010000,"connectedAt":1794521001000,
      "localTypes":{"srflx":2},"remoteTypes":{"srflx":2},
      "nat":{"mapping":"dependent","public":"185.1.2.3:40000","answers":["185.1.2.3:40000","185.1.2.3:40007",""],
             "servers":["stun.cloudflare.com:3478","stun.l.google.com:19302","stun1.l.google.com:19302"],"took":620},
-     "peerNat":{"mapping":"independent","public":"87.116.135.237:15261","answers":[],"servers":[],"took":0},
+     "peerNat":{"mapping":"independent","public":"203.0.113.7:15261","answers":[],"servers":[],"took":0},
      "peerIface":"en0","restarts":0,"streams":2,"streamsOpened":5,"bytesIn":7340032,"bytesOut":2048}
     """#
 
@@ -54,7 +54,7 @@ final class SyncP2PTests: XCTestCase {
         XCTAssertEqual(status.nat?.kind, .dependent)
         XCTAssertEqual(status.nat?.answeredServers, ["stun.cloudflare.com:3478", "stun.l.google.com:19302"])
         XCTAssertEqual(status.peerNat?.kind, .independent)
-        XCTAssertEqual(status.peerNat?.publicIP, "87.116.135.237")
+        XCTAssertEqual(status.peerNat?.publicIP, "203.0.113.7")
         XCTAssertTrue(status.isAlive)
         XCTAssertTrue(status.carriesStreams, "the sync link and the picture go over it")
         XCTAssertEqual(status.bytesIn, 7_340_032)
@@ -107,17 +107,17 @@ final class SyncP2PTests: XCTestCase {
 
     func testRouterVerdict() {
         let none = P2PRouterResult(gateway: "192.168.100.1", pmp: .init(error: "no answer"), upnp: .init(error: "no answer"))
-        XCTAssertEqual(none.verdict(publicIP: "87.116.135.237"), .unavailable)
+        XCTAssertEqual(none.verdict(publicIP: "203.0.113.7"), .unavailable)
         XCTAssertNil(none.method)
 
-        let mappable = P2PRouterResult(gateway: "192.168.1.1", upnp: .init(device: "Keenetic Giga", external: "87.116.135.237"))
-        XCTAssertEqual(mappable.verdict(publicIP: "87.116.135.237"), .mappable)
+        let mappable = P2PRouterResult(gateway: "192.168.1.1", upnp: .init(device: "Keenetic Giga", external: "203.0.113.7"))
+        XCTAssertEqual(mappable.verdict(publicIP: "203.0.113.7"), .mappable)
         XCTAssertEqual(mappable.method, "UPnP (Keenetic Giga)")
 
         let provider = P2PRouterResult(pmp: .init(external: "100.72.10.5"))
-        XCTAssertEqual(provider.verdict(publicIP: "87.116.135.237"), .behindAnotherNAT, "the provider's CGNAT address")
+        XCTAssertEqual(provider.verdict(publicIP: "203.0.113.7"), .behindAnotherNAT, "the provider's CGNAT address")
         let elsewhere = P2PRouterResult(pmp: .init(external: "5.6.7.8"))
-        XCTAssertEqual(elsewhere.verdict(publicIP: "87.116.135.237"), .behindAnotherNAT, "another NAT between router and internet")
+        XCTAssertEqual(elsewhere.verdict(publicIP: "203.0.113.7"), .behindAnotherNAT, "another NAT between router and internet")
         XCTAssertEqual(elsewhere.verdict(publicIP: nil), .mappable, "nothing to compare with")
     }
 
@@ -125,7 +125,7 @@ final class SyncP2PTests: XCTestCase {
         for ip in ["10.1.2.3", "192.168.100.1", "172.20.0.1", "100.64.0.1", "100.127.255.255", "169.254.1.1", "fe80::1"] {
             XCTAssertTrue(P2PAddress.isPrivate(ip), ip)
         }
-        for ip in ["87.116.135.237", "100.128.0.1", "172.32.0.1", "2a00:1fa0::1"] {
+        for ip in ["203.0.113.7", "100.128.0.1", "172.32.0.1", "2a00:1fa0::1"] {
             XCTAssertFalse(P2PAddress.isPrivate(ip), ip)
         }
     }
