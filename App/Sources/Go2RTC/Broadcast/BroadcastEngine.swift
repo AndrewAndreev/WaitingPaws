@@ -38,6 +38,9 @@ final class BroadcastEngine: NSObject, MobileBroadcastEventsProtocol {
         var cameraSound = true
         /// Send an AAC track (silence when the camera's sound is off). Off: video only.
         var audioTrack = true
+        /// A keyframe this often (`BroadcastVideoEncoder`). 2 s is what was tried live; 1 s may lower the viewers'
+        /// delay at the cost of a little more of the bitrate on keyframes.
+        var keyframeSeconds = 2
     }
 
     /// Status changes (on a background queue).
@@ -77,7 +80,7 @@ final class BroadcastEngine: NSObject, MobileBroadcastEventsProtocol {
     init(url: String, options: Options) throws {
         self.options = options
         guard let encoder = BroadcastVideoEncoder(width: options.width, height: options.height, fps: options.fps,
-                                                  bitrate: options.bitrate),
+                                                  bitrate: options.bitrate, keyframeSeconds: options.keyframeSeconds),
               let audio = BroadcastAudio() else {
             throw NSError(domain: "Broadcast", code: 1, userInfo: [NSLocalizedDescriptionKey: "VideoToolbox or AAC unavailable"])
         }

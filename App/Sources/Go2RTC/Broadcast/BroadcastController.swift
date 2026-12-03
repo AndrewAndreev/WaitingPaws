@@ -295,6 +295,7 @@ final class BroadcastController {
         sent = status.sent
         switch status.state {
         case "live":
+            if phase != .live { print(wasLive ? "[broadcast] live again (reconnected)" : "[broadcast] live") }
             if phase != .live, wasLive { reconnects += 1 }
             wasLive = true
             phase = .live

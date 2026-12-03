@@ -253,7 +253,9 @@ final class BroadcastVideoEncoder {
     private let lock = NSLock()
     private(set) var failures = 0
 
-    init?(width: Int, height: Int, fps: Int, bitrate: Int) {
+    /// `keyframeSeconds`: a keyframe this often. With 2 s Telegram's viewers were about 8 s behind the camera's clock
+    /// (2026-12-03); a shorter interval may cut that (if Telegram cuts its pieces at keyframes) — not tried yet.
+    init?(width: Int, height: Int, fps: Int, bitrate: Int, keyframeSeconds: Int = 2) {
         self.width = width
         self.height = height
         self.fps = fps
@@ -269,8 +271,8 @@ final class BroadcastVideoEncoder {
             kVTCompressionPropertyKey_RealTime: true,
             kVTCompressionPropertyKey_ProfileLevel: kVTProfileLevel_H264_Main_AutoLevel,
             kVTCompressionPropertyKey_AllowFrameReordering: false,
-            kVTCompressionPropertyKey_MaxKeyFrameInterval: fps * 2,
-            kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration: 2,
+            kVTCompressionPropertyKey_MaxKeyFrameInterval: fps * keyframeSeconds,
+            kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration: keyframeSeconds,
             kVTCompressionPropertyKey_ExpectedFrameRate: fps,
         ]
         for (key, value) in properties { VTSessionSetProperty(created, key: key, value: value as CFTypeRef) }
