@@ -1071,6 +1071,7 @@
  "→ exit %lld": "→ выход %lld",
  "≈ %@ left": "ещё ≈ %@",
  "≈ %lld min": "≈ %lld мин",
+ "≈ %lld–%lld min": "≈ %lld–%lld мин",
  "🐹 Monday training - Anna/Mark - 25.10.2026\n➡️ All breaks 2 minutes\nExit 1 - 5 seconds\nExit 2 - 10 seconds\n…": "🐹 Тренировка на понедельник - Аня/Марк - 05.10.2026\n➡️ Все перерывы 2 минуты\n1 выход - 5 секунд\n2 выход - 10 секунд\n…",
  "🟡 Yellow": "🟡 Жёлтый",
  "🟢 Green": "🟢 Зелёный"

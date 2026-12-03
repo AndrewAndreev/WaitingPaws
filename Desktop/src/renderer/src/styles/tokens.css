@@ -94,6 +94,13 @@
   --phase-leaving: #b4b4c0;
   --phase-over: var(--warning);
   --phase-done: var(--success);
+  /* An exit of several times («50мин - 1ч 10мин - 1ч 30мин»): its number from its first time on, the extension's
+     pink hatch past the first time, the ticks at its times (the owner's pick, 2026-12-03). */
+  --extension-text: #ffd3e0;
+  --extension-hatch-strong: rgba(255, 184, 204, 0.34);
+  --extension-hatch-weak: rgba(255, 184, 204, 0.1);
+  --mark-tick: rgba(255, 255, 255, 0.55);
+  --mark-tick-passed: #fff;
 
   --shadow-flyout: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
@@ -139,6 +146,11 @@
     --phase-leaving: #6b6b78;
     --phase-over: #9a5b00;
     --phase-done: #1f7a45;
+    --extension-text: #b4235a;
+    --extension-hatch-strong: rgba(180, 35, 90, 0.22);
+    --extension-hatch-weak: rgba(180, 35, 90, 0.06);
+    --mark-tick: rgba(0, 0, 0, 0.4);
+    --mark-tick-passed: rgba(0, 0, 0, 0.85);
     --success: #1f7a45;
     --warning: #9a5b00;
     --danger: #c42b2b;
@@ -186,6 +198,11 @@
   --phase-leaving: #6b6b78;
   --phase-over: #9a5b00;
   --phase-done: #1f7a45;
+  --extension-text: #b4235a;
+  --extension-hatch-strong: rgba(180, 35, 90, 0.22);
+  --extension-hatch-weak: rgba(180, 35, 90, 0.06);
+  --mark-tick: rgba(0, 0, 0, 0.4);
+  --mark-tick-passed: rgba(0, 0, 0, 0.85);
   --success: #1f7a45;
   --warning: #9a5b00;
   --danger: #c42b2b;

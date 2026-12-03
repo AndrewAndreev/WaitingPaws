@@ -12,6 +12,7 @@ import {
   compact,
   deepEqual,
   encodeDate,
+  expectNumber,
   expectString,
   newUUID,
   sameUUID,
@@ -156,7 +157,10 @@ export interface PlannedExit {
   id: string
   /** 1-based number as written in the schedule. */
   number: number
-  /** Planned time behind the door, in seconds. */
+  /**
+   * Planned time behind the door, in seconds: the last time of a range. A change keeps `marks` under it: change it
+   * with `PlannedExit.updated` / `withDuration` (Swift's `didSet`), not with a bare spread.
+   */
   duration: number
   /**
    * «ИЛИ до вставания» as the schedule or an older build says it. `TrainingPlan` turns it into the exit's own
@@ -179,6 +183,13 @@ export interface PlannedExit {
   usesCommonEarlyEntries: boolean
   /** An extra exit added after the schedule's last one: no planned time, its timer counts up. */
   isOpen: boolean
+  /**
+   * The earlier times of a range «50мин - 1ч 10мин - 1ч 30мин» (50:00 and 1:10:00), each under `duration`, which is
+   * the last one: the line of the exit gets a mark at each, and what lies past the first is the extension, drawn
+   * apart; the number counts up from the start of the exit. Empty for an exit of one time. Builds before it don't
+   * know the key and see an exit of `duration`.
+   */
+  marks: number[]
 }
 
 export const PlannedExit = {
@@ -194,12 +205,46 @@ export const PlannedExit = {
       earlyEntries: fields.earlyEntries ?? [],
       usesCommonEarlyEntries: fields.usesCommonEarlyEntries ?? true,
       isOpen: fields.isOpen ?? false,
+      marks: PlannedExit.marksUnder(fields.marks ?? [], fields.duration),
     }
   },
 
   /** The extra exit «Ещё выход» starts after the schedule's last one. */
   open(number: number): PlannedExit {
     return PlannedExit.make({ number, duration: 0, isOpen: true })
+  },
+
+  /** Marks in order, each above zero and under `duration`, once (`PlannedExit.marks(_:under:)`). */
+  marksUnder(marks: readonly number[], duration: number): number[] {
+    return [...new Set(marks.filter((mark) => Number.isFinite(mark) && mark > 0 && mark < duration))].sort((a, b) => a - b)
+  },
+
+  /**
+   * `exit` with `patch` applied. A new duration keeps the marks under it (what Swift's `didSet` on `duration` does):
+   * every edit of an exit's time goes through here (the table's popover, the timelines' drags and typing).
+   */
+  updated(exit: PlannedExit, patch: Partial<Omit<PlannedExit, 'id'>>): PlannedExit {
+    const next: PlannedExit = { ...exit, ...patch }
+    if (next.duration !== exit.duration || patch.marks !== undefined) {
+      next.marks = PlannedExit.marksUnder(next.marks ?? [], next.duration)
+    }
+    return next
+  },
+
+  /** `exit` at a new time, its marks kept under it. */
+  withDuration(exit: PlannedExit, duration: number): PlannedExit {
+    return PlannedExit.updated(exit, { duration })
+  },
+
+  /** The exit is a range of times («50 мин – 1 ч 30 мин»): its number counts up, its line has marks. */
+  hasMarks(exit: PlannedExit): boolean {
+    // `?? []`: a plan object from before the key (never through the codecs) has none.
+    return (exit.marks ?? []).length > 0 && !exit.isOpen
+  },
+
+  /** Where the extension begins: the first time of a range, else the exit's time. */
+  shortest(exit: PlannedExit): number {
+    return PlannedExit.hasMarks(exit) ? exit.marks[0] : exit.duration
   },
 
   /**
@@ -226,12 +271,37 @@ export const PlannedExit = {
     return found ? { ...exit, triggers, untilStanding: true } : exit
   },
 
-  /** Human readable planned duration, e.g. "30 с или до вставания" / "30 s or until the dog stands". */
+  /**
+   * Human readable planned duration, e.g. "30 с или до вставания" / "30 s or until the dog stands", «50 мин – 1 ч 30
+   * мин» for a range.
+   */
   durationDescription(exit: PlannedExit): string {
     if (exit.isOpen) return PlannedExit.openText()
-    let text = DurationText.short(exit.duration)
+    let text = PlannedExit.timeText(exit)
     if (PlannedExit.endsWhenStanding(exit)) text += ' ' + PlannedExit.untilStandingText()
     return text
+  },
+
+  /** «2 мин», «50 мин – 1 ч 30 мин»: the time alone, from the first time of a range to its last. */
+  timeText(exit: PlannedExit): string {
+    return PlannedExit.rangeText(exit.duration, PlannedExit.hasMarks(exit) ? exit.marks : [])
+  },
+
+  /** «5с», «50м–90м»: the time on a chip of the exits' strip. */
+  compactTimeText(exit: PlannedExit): string {
+    return PlannedExit.hasMarks(exit)
+      ? DurationText.compact(exit.marks[0]) + '–' + DurationText.compact(exit.duration)
+      : DurationText.compact(exit.duration)
+  },
+
+  /**
+   * The time of a range from its first time to its last («50 мин – 1 ч 30 мин»), or the one time (Swift's static
+   * `PlannedExit.timeText(_:marks:)`).
+   */
+  rangeText(duration: number, marks: readonly number[]): string {
+    const first = marks[0]
+    if (first === undefined) return DurationText.short(duration)
+    return DurationText.short(first) + ' – ' + DurationText.short(duration)
   },
 
   /** The note with something in it. */
@@ -262,16 +332,19 @@ export const PlannedExit = {
       earlyEntries: exit.earlyEntries.map(EarlyEntry.encode),
       usesCommonEarlyEntries: exit.usesCommonEarlyEntries,
       isOpen: exit.isOpen,
+      // An exit of one time leaves the key out: its plan reads as before in every build.
+      marks: exit.marks.length > 0 ? exit.marks : undefined,
     })
   },
 
-  /** Plans from builds before triggers and conditions decode with none of their own. */
+  /** Plans from builds before triggers and conditions decode with none of their own, before ranges with no marks. */
   decode(value: unknown, path = ''): PlannedExit {
     const json = new ObjectReader(value, path)
+    const duration = json.number('duration')
     return {
       id: json.uuid('id'),
       number: json.int('number'),
-      duration: json.number('duration'),
+      duration,
       untilStanding: json.bool('untilStanding'),
       note: json.optionalString('note'),
       breakAfter: json.optionalNumber('breakAfter'),
@@ -279,6 +352,7 @@ export const PlannedExit = {
       earlyEntries: json.has('earlyEntries') ? json.array('earlyEntries', (item, itemPath) => EarlyEntry.decode(item, itemPath)) : [],
       usesCommonEarlyEntries: json.optionalBool('usesCommonEarlyEntries') ?? true,
       isOpen: json.optionalBool('isOpen') ?? false,
+      marks: PlannedExit.marksUnder(json.has('marks') ? json.array('marks', expectNumber) : [], duration),
     }
   },
 }
@@ -359,6 +433,16 @@ export const TrainingPlan = {
       if (index < plan.exits.length - 1) total += TrainingPlan.breakAfter(plan, index)
     })
     return total
+  },
+
+  /** `estimatedDuration` with every range at its first time: the shortest the training may be. The same without ranges. */
+  estimatedShortestDuration(plan: TrainingPlan): number {
+    return plan.exits.reduce((total, exit) => total - (exit.duration - PlannedExit.shortest(exit)), TrainingPlan.estimatedDuration(plan))
+  },
+
+  /** Some exit has several times: its line shows them (and the room for them is kept under the others' lines). */
+  hasExitMarks(plan: TrainingPlan): boolean {
+    return plan.exits.some(PlannedExit.hasMarks)
   },
 
   isValid(plan: TrainingPlan): boolean {
@@ -516,7 +600,7 @@ export const TrainingPlan = {
       }
       const was = old.exits[oldIndex]
       // «или до вставания» is a condition now: «ранний вход» below says it changed.
-      if (was.duration !== exit.duration) {
+      if (was.duration !== exit.duration || !deepEqual(was.marks ?? [], exit.marks ?? [])) {
         const before = PlannedExit.durationDescription(was)
         changes.push(tr(`exit ${exit.number}: ${before} → ${description}`, `выход ${exit.number}: ${before} → ${description}`))
       }

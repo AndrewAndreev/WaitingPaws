@@ -66,6 +66,12 @@ struct TrainingActivityAttributes: ActivityAttributes {
         var progressFull: Bool
         /// No progress line at all (no link: nothing counts).
         var hidesProgress: Bool?
+        /// A number counting up whose line still fills (an exit of several times, «50мин - 1ч 30мин»): the line is
+        /// full, and `then` drawn, at this date, as at `endsAt` for a countdown.
+        var progressEndsAt: Date? = nil
+
+        /// Where the line is full and the readout gives way to `then`.
+        var lineEndsAt: Date? { endsAt ?? progressEndsAt }
     }
 
     /// The phase's sign, before the title on the lock screen, alone in the compact island: the door with the arrow out

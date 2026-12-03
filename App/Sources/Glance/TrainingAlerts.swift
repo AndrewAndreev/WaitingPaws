@@ -245,7 +245,7 @@ final class TrainingAlerts: NSObject {
     static func upcoming(_ session: TrainingSession, now: Date) -> [Alert] {
         let content = ReadoutContent(session: session)
         let status = content.status(at: now, watch: nil)
-        guard let end = status.endsAt, end > now else { return [] }
+        guard let end = status.runsOutAt, end > now else { return [] }
         let after = content.status(at: end.addingTimeInterval(0.05), watch: nil)
         guard after.kind != status.kind, let alert = alert(to: after, at: end, content: content) else {
             return []

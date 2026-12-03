@@ -115,6 +115,18 @@ const exitWordRegex = /^(?:выход\p{L}*|exit\p{L}*|departure\p{L}*)$/iu
 
 const clauseBreakRegex = /[.!?…](?=\s+[^\s\d]|\s*$)|[,;](?=\s)/u
 
+/** The dash between the times of a range: «50мин - 1ч», «45–60», "1 h—1 h 30 min". */
+const rangeDashRegex = /\s*[-–—−]\s*/gu
+
+/** «от 45 до 60 секунд», "from 50 min to 1 h 30 min". */
+const fromToRegex = /^(?:от|from)\s+(.+?)\s+(?:до|to)\s+(.+)$/iu
+
+/** «45», «1,5»: a number without its unit. */
+const bareNumberRegex = /^\d+(?:[.,]\d+)?$/u
+
+/** The unit of the time a part starts with: «60 секунд» → «секунд». */
+const leadingUnitRegex = /^\d+(?:[.,]\d+)?\s*(\p{L}+)/u
+
 /** Whether English dates with slashes are month-first in the device's region (`dMy` → "M/d/y"). */
 function localeWritesMonthFirst(): boolean {
   const parts = new Intl.DateTimeFormat(coreLocale('en'), { day: 'numeric', month: 'numeric', year: 'numeric' })
@@ -545,7 +557,10 @@ export const PlanParser = {
 
     const or = orRegex.exec(lower)
     const durationPart = or ? rest.slice(0, or.index) : rest
-    const duration = DurationText.sumOfUnits(durationPart) ?? 0
+    // «50мин - 1ч 10мин - 1ч 30мин»: the last time is the exit's, the ones before it its marks.
+    const times = PlanParser.timeMarks(durationPart)
+    const duration = times?.at(-1) ?? DurationText.sumOfUnits(durationPart) ?? 0
+    const marks = times ? times.slice(0, -1) : []
 
     // «выйти, закрыть дверь на один оборот, подождать 10 секунд и вернуться»: a sentence instead of a time. What
     // is done before the waiting is a trigger, the sentence itself stays as the exit's note.
@@ -559,7 +574,37 @@ export const PlanParser = {
       }
     }
 
-    return PlannedExit.takeUntilStandingOutOfTriggers(PlannedExit.make({ number, duration, untilStanding, note, triggers }))
+    return PlannedExit.takeUntilStandingOutOfTriggers(PlannedExit.make({ number, duration, untilStanding, note, triggers, marks }))
+  },
+
+  /**
+   * «50мин - 1ч 10мин - 1ч 30мин», «1 час 15 минут – 1 час 30 минут», «45–60 секунд», «от 45 до 60 секунд»,
+   * "45-60 seconds", "from 50 min to 1 h 30 min": the times of a range, each later than the one before. `null` for
+   * one time, and where a part is no time («10 секунд - выйти и вернуться») or comes no later than the one before
+   * («1 мин - 30 сек»): those keep the sum of their times, as before.
+   */
+  timeMarks(text: string): number[] | null {
+    const body = trimWhitespaces(text)
+    const fromTo = fromToRegex.exec(body)
+    let parts = fromTo ? [fromTo[1], fromTo[2]] : body.replace(rangeDashRegex, '\n').split('\n')
+    parts = parts.map(trimWhitespaces)
+    if (parts.length < 2) return null
+    const times: number[] = []
+    for (const [index, part] of parts.entries()) {
+      const time = DurationText.sumOfUnits(part)
+      if (time !== null) {
+        times.push(time)
+        continue
+      }
+      // A bare number takes the unit of the next time: «45–60 секунд», «1-1,5 минуты».
+      if (!bareNumberRegex.test(part) || index + 1 >= parts.length) return null
+      const unit = leadingUnitRegex.exec(parts[index + 1])
+      const bare = unit ? DurationText.sumOfUnits(`${part} ${unit[1]}`) : null
+      if (bare === null) return null
+      times.push(bare)
+    }
+    if (!(times[0] > 0) || !times.every((time, index) => index === 0 || times[index - 1] < time)) return null
+    return times
   },
 
   /** «до вставания», «пока не встанет», "until the dog stands up" (lowercased). */

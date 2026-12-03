@@ -394,8 +394,10 @@ struct MacHistoryExitLog: View {
                 }
             }
             .frame(width: Width.number, alignment: .leading)
-            Text(DurationText.clock(result.plannedDuration) + (result.untilStanding ? "*" : ""))
+            Text(result.plannedClock + (result.untilStanding ? "*" : ""))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .frame(width: Width.planned, alignment: .trailing)
             Text(result.leftAt == nil ? "—" : DurationText.clock(result.awayDuration))
                 .fontWeight(.semibold)

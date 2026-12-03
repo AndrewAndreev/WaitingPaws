@@ -66,6 +66,28 @@ export class LiveSession {
     return isOpenExit(this.session)
   }
 
+  /// The earlier times of the current exit when it is a range («50мин - 1ч 10мин - 1ч 30мин»: 50:00 and 1:10:00),
+  /// else null. In a break it is the next exit's.
+  get currentMarks(): number[] | null {
+    const exit = this.currentExit
+    return exit && PlannedExit.hasMarks(exit) ? exit.marks : null
+  }
+
+  /// Outside on an exit of several times: the number counts up from the moment behind the door (what the countdown
+  /// is measured from), no «+» past the plan; its line has a tick at each time.
+  get countsUp(): boolean {
+    return this.isAway && this.currentMarks !== null
+  }
+
+  /// The colour of such an exit's number: the plain one before its first time, the extension's from it to its last,
+  /// the overtime's past it. Null for every other exit and phase.
+  get rangeStage(): 'main' | 'extension' | 'over' | null {
+    const marks = this.countsUp ? this.currentMarks : null
+    if (!marks) return null
+    if (this.overdue) return 'over'
+    return this.elapsed >= marks[0] ? 'extension' : 'main'
+  }
+
   /// Outside, with a false-start window in the schedule: seconds of it still left (0 once it has passed). Null in a
   /// break, before the door, or with no window (the button stays the whole exit).
   get falseStartLeft(): number | null {
@@ -90,8 +112,8 @@ export class LiveSession {
     return 'outside'
   }
 
-  /// Big readout: countdown (counting up past the plan with a "+"), or elapsed time on the way to the door and on an
-  /// extra exit.
+  /// Big readout: countdown (counting up past the plan with a "+"), or elapsed time on the way to the door, on an
+  /// extra exit and on an exit of several times (`countsUp`).
   get timerText(): string {
     switch (this.phase.kind) {
       case 'ready':
@@ -100,7 +122,7 @@ export class LiveSession {
         return DurationText.clock(this.elapsed)
       case 'away':
       case 'breakTime': {
-        if (this.isOpenExit) return DurationText.clock(this.elapsed)
+        if (this.isOpenExit || this.countsUp) return DurationText.clock(this.elapsed)
         const r = this.remaining ?? 0
         return r < 0 ? '+' + DurationText.clock(-r) : DurationText.clock(r)
       }
@@ -118,6 +140,7 @@ export class LiveSession {
       case 'away':
       case 'breakTime':
         if (this.isOpenExit) return t('elapsed')
+        if (this.countsUp) return this.overdue ? t('over plan') : t('elapsed')
         return this.overdue ? t('over plan') : t('left')
       case 'finished':
         return t('total')

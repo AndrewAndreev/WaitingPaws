@@ -453,7 +453,8 @@ private struct PlanTablePane: View {
             TableColumn("Outside") { exit in
                 ExitDurationCell(exit: binding(exit), trainerValue: link.trainerDuration(of: exit)) { point(.exit(exit.id), $0) }
             }
-            .width(min: 70, ideal: 90, max: 130)
+            // «50 мин – 1 ч 30 мин» needs more room than one time.
+            .width(min: 70, ideal: plan.hasExitMarks ? 140 : 90, max: plan.hasExitMarks ? 180 : 130)
             TableColumn("Break After") { exit in
                 BreakAfterCell(exit: binding(exit), defaultBreak: plan.defaultBreak,
                                isLast: exit.id == plan.exits.last?.id,
@@ -731,14 +732,26 @@ private struct ExitDurationCell: View {
 
     var body: some View {
         Button { editing = true } label: {
-            HStack(spacing: 3) {
-                Text(MacPlanFormat.cell(exit.duration))
-                    .fontWeight(.semibold)
-                    .foregroundStyle(edited ? Color.primary : MacPlanTint.exit(scheme))
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .opacity(hovering || editing ? 1 : 0)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 3) {
+                    // An exit of several times: «50 мин – 1 ч 30 мин», a small line with its marks under it.
+                    Text(exit.timeText)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(edited ? Color.primary : MacPlanTint.exit(scheme))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .opacity(hovering || editing ? 1 : 0)
+                }
+                if let marks = ExitLineMarks(exit) {
+                    MarkedLine(progress: nil, tint: MacPlanTint.exit(scheme), marks: marks, height: 3, labels: false,
+                               track: Color.primary.opacity(0.12), tick: .primary,
+                               extensionColor: MacPlanTint.exit(scheme))
+                        .frame(maxWidth: 130)
+                        .padding(.bottom, 2)
+                }
             }
             .monospacedDigit()
             .frame(maxWidth: .infinity, alignment: .leading)

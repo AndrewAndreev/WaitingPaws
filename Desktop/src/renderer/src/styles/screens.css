@@ -389,6 +389,11 @@
 .readout__line--none {
   visibility: hidden;
 }
+/* The room of the times under an exit's marked line (`ExitMarksLine`: 5 px gap, 13 px labels): the card keeps its
+   height from exit to exit. */
+.readout__line--roomy {
+  margin-bottom: 18px;
+}
 .readout__line-bar {
   height: 100%;
   border-radius: 3px;
@@ -402,6 +407,94 @@
 }
 .readout__caption--over {
   color: var(--tint);
+}
+/* An exit of several times counts up: the plain colour before its first time, the extension's pale pink up to its
+   last, past it the overtime's tint (`LiveSession.rangeStage`). */
+.readout__digits--main {
+  color: var(--text-primary);
+}
+.readout__digits--extension {
+  color: var(--extension-text);
+}
+.readout__marks .marks-line__track {
+  height: 6px;
+  border-radius: 3px;
+}
+.readout__marks .marks-line__tick {
+  height: 14px;
+}
+.readout__marks .marks-line__fill {
+  background: var(--tint);
+}
+
+/* The line of an exit of several times (`ExitMarksLine`): track, the extension hatched from the first time, the fill,
+   a tick at each time but the end, the times under it. */
+.marks-line {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.marks-line__bar {
+  position: relative;
+}
+.marks-line__track {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-default);
+  overflow: hidden;
+}
+.marks-line__ext {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: repeating-linear-gradient(-45deg, var(--extension-hatch-strong) 0 3px, var(--extension-hatch-weak) 3px 6px);
+}
+.marks-line__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: var(--brand);
+  transition: width 250ms linear;
+}
+.marks-line__tick {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--mark-tick);
+  transform: translateY(-50%);
+}
+.marks-line__tick.is-passed {
+  background: var(--mark-tick-passed);
+}
+.marks-line__labels {
+  position: relative;
+  height: 13px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 13px;
+  color: var(--text-tertiary);
+}
+.marks-line__label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.marks-line__label--end {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.marks-line__label.is-passed {
+  color: var(--text-secondary);
 }
 .stat__value {
   font-family: var(--font-display);
@@ -989,6 +1082,35 @@
 }
 .seg--exit {
   background: color-mix(in srgb, var(--brand) 85%, transparent);
+}
+/* An exit of several times: solid up to its first time (`--first`), the extension's pink hatch after it, a thin
+   tick at each later time. */
+.seg--marked.seg--exit {
+  background: linear-gradient(to right, color-mix(in srgb, var(--brand) 85%, transparent) var(--first), transparent var(--first));
+}
+.seg__ext {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: repeating-linear-gradient(-45deg, var(--extension-hatch-strong) 0 4px, var(--extension-hatch-weak) 4px 8px);
+  pointer-events: none;
+}
+.seg__tick {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--mark-tick-passed);
+  opacity: 0.8;
+  pointer-events: none;
+}
+/* An exit still ahead (dashed): its times as ticks in its colour. */
+.seg__tick--ahead {
+  background: color-mix(in srgb, var(--brand) 70%, transparent);
+  opacity: 1;
 }
 .seg--break {
   background: color-mix(in srgb, var(--info) 40%, transparent);

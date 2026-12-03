@@ -548,7 +548,8 @@ public final class TrainingSession {
                                 endedAt: now,
                                 falseStart: falseStart,
                                 plannedBreak: plannedBreak,
-                                isOpen: exit.isOpen)
+                                isOpen: exit.isOpen,
+                                plannedMarks: exit.hasMarks ? exit.marks : [])
         results.append(result)
 
         let detail = leftAt == nil && since == now

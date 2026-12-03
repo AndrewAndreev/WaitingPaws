@@ -86,12 +86,9 @@ struct PlanEditorView: View {
     }
 
     /// "≈ 25 мин": the whole training with its breaks, not the time behind the door; seconds dropped from ten minutes
-    /// up. «с перерывами» after it went (design council, round 12): the list over it has the breaks.
-    private var totalText: String {
-        let total = DurationText.wholeSeconds(plan.estimatedDuration)
-        return total >= 600 ? String(localized: "≈ \(Int((Double(total) / 60).rounded())) min")
-                            : "≈ " + DurationText.short(plan.estimatedDuration)
-    }
+    /// up. «с перерывами» after it went (design council, round 12): the list over it has the breaks. An exit of several
+    /// times makes it a range, «≈ 57–97 мин».
+    private var totalText: String { PlanEstimate.minutes(plan) }
 
     #if os(iOS)
     private var isReordering: Bool { editMode.isEditing }
@@ -866,7 +863,7 @@ private struct CommonExitsPicker: View {
             ForEach($plan.exits) { $exit in
                 Toggle(isOn: $exit.usesCommonEarlyEntries) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Exit \(exit.number) · \(DurationText.short(exit.duration))")
+                        Text("Exit \(exit.number) · \(exit.timeText)")
                         if !exit.earlyEntries.isEmpty {
                             Text("own conditions").font(.caption).foregroundStyle(.secondary)
                         }
@@ -965,7 +962,8 @@ private struct ExitRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     number
-                    Text(exit.isOpen ? PlannedExit.openText : DurationText.short(exit.duration))
+                    // An exit of several times: «50 мин – 1 ч 30 мин», its line with the marks under it.
+                    Text(exit.isOpen ? PlannedExit.openText : exit.timeText)
                         .font(.system(.body, design: .rounded, weight: .medium).monospacedDigit())
                         .foregroundStyle(Color.primary)
                         .layoutPriority(2)
@@ -982,6 +980,12 @@ private struct ExitRow: View {
                     signs
                     Spacer(minLength: 8)
                     if !isEditing { disclosure }
+                }
+                if let marks = ExitLineMarks(exit) {
+                    MarkedLine(progress: nil, tint: Theme.accent, marks: marks)
+                        .frame(maxWidth: 220)
+                        .padding(.leading, 25)
+                        .padding(.vertical, 3)
                 }
                 if !summary.isEmpty {
                     summary
@@ -1490,7 +1494,9 @@ enum TrainerWords {
         var timeEnd = text[labelEnd...].firstIndex { $0 == "+" || $0 == "(" } ?? text.endIndex
         if let or = matches(orRegex, in: text, from: labelEnd).first, or.lowerBound < timeEnd { timeEnd = or.lowerBound }
         let written = PlanParser.parseExit(PlanParser.stripDecorations(text))
-        let timeStale = exit.map { exit in !exit.isOpen && written.map { $0.duration != exit.duration } ?? false } ?? false
+        let timeStale = exit.map { exit in
+            !exit.isOpen && written.map { $0.duration != exit.duration || $0.marks != exit.marks } ?? false
+        } ?? false
         var spans = matches(durationRegex, in: text, from: labelEnd)
             .filter { $0.upperBound <= timeEnd }
             .map { Span(range: $0, tint: .exitTime, stale: timeStale) }
@@ -1542,8 +1548,10 @@ enum TrainerWords {
     }
 
     /// "<number> <unit>": «2 минуты», «30 секунд», "45 sec".
+    /// «1 минута», «1ч 10мин» (one-letter units too), and the bare first number of a range, «45-60 секунд».
     private static let durationRegex = try! NSRegularExpression(
-        pattern: #"\d+(?:[.,]\d+)?\s*(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hours?\b|hrs?\b|min\p{L}*|sec\p{L}*)"#, options: [.caseInsensitive])
+        pattern: #"\d+(?:[.,]\d+)?\s*(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hours?\b|hrs?\b|min\p{L}*|sec\p{L}*|[чhмmсs](?!\p{L}))|\d+(?:[.,]\d+)?(?=\s*[-–—]\s*\d+(?:[.,]\d+)?\s*(?:час|мин|сек|hour|hr|min|sec|[чhмmсs](?!\p{L})))"#,
+        options: [.caseInsensitive])
 
     /// «6 выход», «выход №6», "Exit 6", "6th exit", after the trainer's marks.
     private static let exitLabelRegex = try! NSRegularExpression(

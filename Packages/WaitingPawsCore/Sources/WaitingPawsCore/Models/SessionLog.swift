@@ -69,10 +69,13 @@ public struct ExitResult: Codable, Equatable, Identifiable {
     public var actualBreak: TimeInterval?
     /// An extra exit without a planned time (after the schedule's last one).
     public var isOpen: Bool
+    /// The plan's earlier times of a range (`PlannedExit.marks`): 50:00 and 1:10:00 of «50 мин – 1 ч 30 мин», whose
+    /// `plannedDuration` is 1:30:00. Empty for one time and in records of builds before it.
+    public var plannedMarks: [TimeInterval]
 
     public init(id: UUID = UUID(), number: Int, attempt: Int, plannedDuration: TimeInterval, untilStanding: Bool,
                 startedAt: Date, leftAt: Date?, endedAt: Date, falseStart: Bool, plannedBreak: TimeInterval, actualBreak: TimeInterval? = nil,
-                isOpen: Bool = false) {
+                isOpen: Bool = false, plannedMarks: [TimeInterval] = []) {
         self.id = id
         self.number = number
         self.attempt = attempt
@@ -85,11 +88,12 @@ public struct ExitResult: Codable, Equatable, Identifiable {
         self.plannedBreak = plannedBreak
         self.actualBreak = actualBreak
         self.isOpen = isOpen
+        self.plannedMarks = plannedMarks
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, number, attempt, plannedDuration, untilStanding, startedAt, leftAt, endedAt, falseStart, plannedBreak,
-             actualBreak, isOpen
+             actualBreak, isOpen, plannedMarks
     }
 
     /// Results of builds before extra exits decode as planned ones.
@@ -107,6 +111,40 @@ public struct ExitResult: Codable, Equatable, Identifiable {
         plannedBreak = try container.decode(TimeInterval.self, forKey: .plannedBreak)
         actualBreak = try container.decodeIfPresent(TimeInterval.self, forKey: .actualBreak)
         isOpen = try container.decodeIfPresent(Bool.self, forKey: .isOpen) ?? false
+        plannedMarks = try container.decodeIfPresent([TimeInterval].self, forKey: .plannedMarks) ?? []
+    }
+
+    /// One time leaves the marks' key out: a record reads as before in every build.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(number, forKey: .number)
+        try container.encode(attempt, forKey: .attempt)
+        try container.encode(plannedDuration, forKey: .plannedDuration)
+        try container.encode(untilStanding, forKey: .untilStanding)
+        try container.encode(startedAt, forKey: .startedAt)
+        try container.encodeIfPresent(leftAt, forKey: .leftAt)
+        try container.encode(endedAt, forKey: .endedAt)
+        try container.encode(falseStart, forKey: .falseStart)
+        try container.encode(plannedBreak, forKey: .plannedBreak)
+        try container.encodeIfPresent(actualBreak, forKey: .actualBreak)
+        try container.encode(isOpen, forKey: .isOpen)
+        if !plannedMarks.isEmpty { try container.encode(plannedMarks, forKey: .plannedMarks) }
+    }
+
+    /// The least the plan asked for: the first time of a range, else the planned time. Back sooner is
+    /// «короче плана»; anywhere in the range is as planned.
+    public var plannedShortest: TimeInterval { plannedMarks.first ?? plannedDuration }
+
+    /// «1:30», «50:00–1:30:00»: the planned time in a table of results.
+    public var plannedClock: String {
+        guard let first = plannedMarks.first else { return DurationText.clock(plannedDuration) }
+        return DurationText.clock(first) + "–" + DurationText.clock(plannedDuration)
+    }
+
+    /// «2 мин», «50 мин – 1 ч 30 мин»: the planned time in words.
+    public var plannedText: String {
+        PlannedExit.timeText(plannedDuration, marks: plannedMarks)
     }
 
     /// Time actually spent behind the door ("За дверью" → "Вернулись").
@@ -189,7 +227,7 @@ public enum SessionLogFormatter {
 
         for (index, result) in record.results.enumerated() {
             var line = "\(exitName(result.number)) — "
-                + (result.isOpen ? PlannedExit.openText : DurationText.short(result.plannedDuration))
+                + (result.isOpen ? PlannedExit.openText : result.plannedText)
             if result.untilStanding { line += " " + PlannedExit.untilStandingText }
             if result.attempt > 1 { line += tr(", attempt \(result.attempt)", ru: ", попытка \(result.attempt)") }
             line += ": \(outcome(of: result)) \(result.falseStart ? "❌" : "✅")"
