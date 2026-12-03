@@ -65,7 +65,16 @@ final class BroadcastEngine: NSObject, MobileBroadcastEventsProtocol {
     private var source = ""
     private var startedAt: CFTimeInterval = 0
     private var lastReattach: CFTimeInterval = 0
-    private(set) var stats = Stats()
+    // Tick queue only, for the log: the notice is up; attaches again in this quiet stretch.
+    private var cameraQuiet = false
+    private var quietReattaches = 0
+    private var stats = Stats()
+
+    /// The counters, safe from any thread.
+    var statsNow: Stats {
+        lock.lock(); defer { lock.unlock() }
+        return stats
+    }
 
     struct Stats {
         var encoded = 0
@@ -154,12 +163,25 @@ final class BroadcastEngine: NSObject, MobileBroadcastEventsProtocol {
         lock.unlock()
 
         // go2rtc reconnects a lost camera by itself; a viewer that stays without frames is attached again.
-        if age > 10, sinceReattach > 10, !source.isEmpty { setSource(source) }
+        if age > 10, sinceReattach > 10, !source.isEmpty {
+            quietReattaches += 1
+            if quietReattaches % 30 == 1 { // the first one, then every ~5 min
+                print("[broadcast] no camera frames \(age.isFinite ? "for \(Int(age)) s" : "yet"): attaching to \(source) again")
+            }
+            setSource(source)
+        }
 
         let notice: String
         if frame == nil { notice = String(localized: "Connecting to the camera…") }
         else if age > 3 { notice = String(localized: "The camera is not responding") }
         else { notice = "" }
+        let quiet = frame != nil && age > 3
+        if quiet != cameraQuiet {
+            cameraQuiet = quiet
+            if !quiet { quietReattaches = 0 }
+            print(quiet ? "[broadcast] no camera frames for 3 s: holding the last one with a notice"
+                        : "[broadcast] camera frames again")
+        }
 
         let begin = CACurrentMediaTime()
         let canvas = CGSize(width: options.width, height: options.height)

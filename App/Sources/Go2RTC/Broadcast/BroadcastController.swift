@@ -96,6 +96,10 @@ final class BroadcastController {
     @ObservationIgnored private var source = ""
     @ObservationIgnored private var awake: NSObjectProtocol?
     @ObservationIgnored private var wasLive = false
+    // For the log (`apply`): the server's last words, the last problem, the counters at the last summary.
+    @ObservationIgnored private var loggedServerSaid: String?
+    @ObservationIgnored private var loggedProblem: String?
+    @ObservationIgnored private var lastSummary: Summary?
 
     private static let defaults = UserDefaults.standard
     private enum Key {
@@ -274,6 +278,9 @@ final class BroadcastController {
             self.engine = engine
             source = stream
             cameraTitle = title
+            loggedServerSaid = nil
+            loggedProblem = nil
+            lastSummary = nil
             engine.start(source: stream)
             return true
         } catch {
@@ -293,6 +300,7 @@ final class BroadcastController {
     private func apply(_ status: BroadcastStatus) {
         rate = status.rate
         sent = status.sent
+        log(status)
         switch status.state {
         case "live":
             if phase != .live { print(wasLive ? "[broadcast] live again (reconnected)" : "[broadcast] live") }
@@ -320,6 +328,10 @@ final class BroadcastController {
             phase = .retrying
             retryAt = status.retryAt.map { Date(timeIntervalSince1970: $0 / 1000) }
             problem = Self.readable(error)
+            if error != loggedProblem {
+                loggedProblem = error
+                print("[broadcast] connection lost: \(error)") // Go's text, the key taken out (`cleanError`)
+            }
         case "connecting", "waiting":
             phase = wasLive || status.attempt > 0 ? .retrying : .connecting
         case "stopped":
@@ -327,6 +339,41 @@ final class BroadcastController {
         default:
             break
         }
+    }
+
+    /// The counters at the last summary line.
+    private struct Summary {
+        var date: Date
+        var status: BroadcastStatus
+        var stats: BroadcastEngine.Stats
+    }
+
+    private static let summaryEvery: TimeInterval = 5 * 60
+
+    /// The log keeps what a frozen stream needs to be told apart: what the server says while the stream lives (Telegram
+    /// takes and acknowledges bytes even for a stream nobody sees), and every 5 minutes the traffic, the camera's frames
+    /// and the encoder's output since the last line.
+    private func log(_ status: BroadcastStatus) {
+        if let said = status.serverSaid, said != loggedServerSaid {
+            loggedServerSaid = said
+            print("[broadcast] server: \(said)") // Go's text, the key taken out (`cleanError`)
+        }
+        guard status.state == "live", let stats = engine?.statsNow else { return }
+        let now = Date()
+        guard let last = lastSummary else {
+            lastSummary = Summary(date: now, status: status, stats: stats)
+            return
+        }
+        guard now.timeIntervalSince(last.date) >= Self.summaryEvery else { return }
+        let seconds = now.timeIntervalSince(last.date)
+        let megabits = Double(status.sent - last.status.sent) * 8 / seconds / 1_000_000
+        let acks = (status.serverAcks ?? 0) - (last.status.serverAcks ?? 0)
+        print(String(format: "[broadcast] %.0f min: %.2f Mbit/s, sent %@ in all, camera frames +%lld, decoded +%ld, "
+                     + "encoded +%ld, dropped +%lld, server acks +%ld, reconnects %ld",
+                     seconds / 60, megabits, ByteCountFormatter.string(fromByteCount: status.sent, countStyle: .file),
+                     status.cameraFrames - last.status.cameraFrames, stats.decoded - last.stats.decoded,
+                     stats.encoded - last.stats.encoded, status.dropped - last.status.dropped, acks, reconnects))
+        lastSummary = Summary(date: now, status: status, stats: stats)
     }
     #endif
 
