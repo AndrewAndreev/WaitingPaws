@@ -1590,12 +1590,16 @@ final class AppModel {
     /// The selected stream's `xiaomi://` source. While the camera is live, `/api/streams` describes the
     /// running connection without the source URL, so the config file is read instead.
     private func xiaomiSource(client: Go2RTCClient, stream name: String? = nil) async -> String? {
-        let name = name ?? settings.streamName
+        try? await readXiaomiSource(client: client, stream: name ?? settings.streamName)
+    }
+
+    /// The same, but throws when go2rtc didn't answer (nil: it answered, and the stream has no Mi Home source).
+    private func readXiaomiSource(client: Go2RTCClient, stream name: String) async throws -> String? {
         if let stream = (try? await client.streams())?.first(where: { $0.name == name }),
            let source = stream.sources.first(where: { $0.hasPrefix("xiaomi://") }) {
             return source
         }
-        return (try? await client.configuredSources(stream: name))?.first { $0.hasPrefix("xiaomi://") }
+        return try await client.configuredSources(stream: name).first { $0.hasPrefix("xiaomi://") }
     }
 
     #if DEBUG
@@ -1649,13 +1653,38 @@ final class AppModel {
         }
         #endif
         await waitForServer()
-        guard let client, let source = await xiaomiSource(client: client), URLComponents(string: source) != nil else {
-            xiaomiQuality = nil
-            currentXiaomiSource = nil
-            return
+        let name = settings.streamName
+        // The quality menu shows only once this read has worked, and nothing reads it again until the camera
+        // changes: a go2rtc that didn't answer is asked again, and a cancelled read (the camera changed meanwhile)
+        // leaves the value alone. After one launch on 2026-12-04 the main camera had no quality item for days.
+        for attempt in 1...5 {
+            guard !Task.isCancelled, name == settings.streamName else { return }
+            guard let client else {
+                setMainXiaomiSource(nil)
+                return
+            }
+            do {
+                let source = try await readXiaomiSource(client: client, stream: name)
+                guard !Task.isCancelled, name == settings.streamName else { return }
+                setMainXiaomiSource(source)
+                if attempt > 1 { print("[camera] read \(name)'s source for the quality menu at attempt \(attempt)") }
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                print("[camera] couldn't read \(name)'s source for the quality menu (attempt \(attempt)): \(error.localizedDescription)")
+                // Our own go2rtc that isn't running won't answer later either.
+                if settings.connectionMode == .embedded, !embedded.status.isRunning { break }
+                if attempt < 5 { try? await Task.sleep(for: .seconds(2 * attempt)) }
+            }
         }
+        setMainXiaomiSource(nil)
+    }
+
+    /// The main camera's `xiaomi://` source and the quality it asks for; nil for a camera that isn't Mi Home.
+    private func setMainXiaomiSource(_ source: String?) {
+        let source = source.flatMap { URLComponents(string: $0) != nil ? $0 : nil }
         currentXiaomiSource = source
-        xiaomiQuality = Self.quality(of: source)
+        xiaomiQuality = source.map(Self.quality(of:))
     }
 
     /// Re-registers the stream with `subtype=<quality>`: the quality of that camera's picture and of the recording while
@@ -1717,7 +1746,12 @@ final class AppModel {
             : await xiaomiSource(client: Go2RTCClient(server: server), stream: shownStreamName)
         #else
         source = await xiaomiSource(client: Go2RTCClient(server: server), stream: shownStreamName)
-        if isShowingSecondCamera { secondXiaomiSource = source }
+        if isShowingSecondCamera {
+            secondXiaomiSource = source
+        } else if let source, source != currentXiaomiSource, !Task.isCancelled {
+            // The main camera's quality from the same read as its modes: the menu has both or neither.
+            setMainXiaomiSource(source)
+        }
         #endif
         await cameraModes.load(server: server, source: source)
     }
