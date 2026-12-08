@@ -332,7 +332,7 @@ private struct PlanTablePane: View {
                     }
                 }
                 .onHover { point(.commonBreak, $0) }
-            ForEach(ruleChips, id: \.title) { chip in
+            ForEach(ruleChips, id: \.help) { chip in
                 let lit = chip.pointer.map { $0 == pointer } ?? false
                 Label(chip.title, systemImage: chip.symbol)
                     .font(.system(size: 12))
@@ -590,7 +590,7 @@ private struct PlanTablePane: View {
     private var ruleChips: [RuleChip] {
         plan.notes.compactMap { note in
             if PlanParser.isDoNotEnterRule(note) {
-                return RuleChip(title: MacPlanFormat.quietRuleTitle(plan), symbol: "minus.circle.fill",
+                return RuleChip(title: MacPlanFormat.quietRuleTitle(note), symbol: "minus.circle.fill",
                                 tint: MacPalette.red, help: PlanParser.stripDecorations(note), pointer: .quietRule)
             }
             if PlanParser.isFalseStartRule(note.lowercased()) {

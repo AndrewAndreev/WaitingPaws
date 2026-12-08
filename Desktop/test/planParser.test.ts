@@ -426,6 +426,41 @@ describe('PlanParser (Russian)', () => {
     expect(TrainingPlan.doNotEnterRule(TrainingPlan.make({ notes: ['Если залаяла, завыла - ни в коем случае не заходите'] }))).not.toBeNull()
   })
 
+  // The trainer flags more than the rule: «🚩 Если всё супер спокойно… - продлеваем до 40 минут» became «ждать тишины
+  // 40 мин» on the Mac (2026-12-08), and the real rule below it showed the same 40 minutes.
+  it('takes a flagged note that is no rule for a note', () => {
+    const calm = '🚩 Если всё супер спокойно, большую часть времени лежала и отдыхала, не лаяла на вражин - продлеваем до 40 минут и ищем момент для входа'
+    const bark = '🚩 Если залаяла, завыла - ни в коем случае не входить, ждём когда станет чуть спокойнее или отойдёт от двери и входим когда молчала 1 минуту. Если скребёт дверь - ждём отхода от двери и возвращаемся на хорошем отвлечении от двери'
+    const plan = PlanParser.parse(
+      `Тренировка на вторник\n➡️ Все перерывы 2 минуты\n\n4 выход - 25-30-40 минут + обувь + ключ\n\n${calm}\n\n${bark}`,
+    )
+    expect(TrainingPlan.doNotEnterRule(plan)?.title).toBe('Залаяла, завыла')
+    expect(TrainingPlan.doNotEnterRule(plan)?.text).toBe(bark)
+    expect(plan.notes.filter((note) => PlanParser.isDoNotEnterRule(note))).toEqual([bark])
+    // Her note, flag and all.
+    expect(plan.notes).toContain(calm)
+    expect(plan.commonEarlyEntries).toEqual([])
+    expect(plan.exits[0].note ?? null).toBeNull()
+    expect(PlanParser.sourceLines(plan.rawText).map((line) => line.kind)).toEqual([
+      'header', 'note', 'blank', 'exit', 'blank', 'note', 'blank', 'doNotEnter',
+    ])
+    // A plan saved before this (the same notes) reads right: the rule is found by its words.
+    expect(TrainingPlan.doNotEnterRule(TrainingPlan.make({ notes: [calm, bark] }))?.text).toBe(bark)
+
+    // A 🚩 line that only says to wait, or how long to be quiet, is the rule all the same, and never a way in.
+    for (const line of [
+      '🚩 Если залаяла - ждём тишины',
+      '🚩 Если залаяла - входим, когда молчала 30 секунд',
+      '🚩 If she barks - come in once she has been quiet for 1 minute',
+    ]) {
+      expect(PlanParser.isDoNotEnterRule(line), line).toBe(true)
+      expect(PlanParser.parseEarlyEntry(line), line).toBeNull()
+    }
+    // Flagged, but no rule: her note, not a condition either.
+    expect(PlanParser.isDoNotEnterRule('🚩 Если встала - входим через 1 минуту')).toBe(false)
+    expect(PlanParser.parseEarlyEntry('🚩 Если встала - входим через 1 минуту')).toBeNull()
+  })
+
   // «через минуту», «через 0,5 минуты» were read as no time, and no time is «сразу».
   it('reads delays in words and with a decimal comma', () => {
     const delay = (line: string) => PlanParser.parseEarlyEntry(line)?.delay

@@ -69,8 +69,8 @@ struct PlanEditorView: View {
     /// A rule's row says what it asks — «Ждать тишины 30 с» — and the trainer's own words under it: «🚩 Если залаяла,
     /// завыла — ждём…».
     private func ruleTitle(_ note: String) -> String? {
-        guard PlanParser.isDoNotEnterRule(note) else { return nil }
-        if let quiet = plan.doNotEnterRule?.quietTime {
+        guard let rule = TrainingPlan.doNotEnterRule(in: note) else { return nil }
+        if let quiet = rule.quietTime {
             return String(localized: "Wait for quiet \(DurationText.short(quiet))")
         }
         return String(localized: "Wait for quiet")

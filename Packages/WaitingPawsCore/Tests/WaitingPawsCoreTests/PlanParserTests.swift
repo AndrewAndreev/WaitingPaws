@@ -506,6 +506,44 @@ final class PlanParserTests: XCTestCase {
         XCTAssertNotNil(TrainingPlan(notes: ["Если залаяла, завыла - ни в коем случае не заходите"]).doNotEnterRule)
     }
 
+    /// The trainer flags more than the rule: «🚩 Если всё супер спокойно… - продлеваем до 40 минут» became «ждать тишины
+    /// 40 мин» (2026-12-08), and the real rule below it showed the same 40 minutes.
+    func testFlaggedNoteThatIsNoRule() {
+        let plan = PlanParser.parse("""
+        Тренировка на вторник
+        ➡️ Все перерывы 2 минуты
+
+        4 выход - 25-30-40 минут + обувь + ключ
+
+        🚩 Если всё супер спокойно, большую часть времени лежала и отдыхала, не лаяла на вражин - продлеваем до 40 минут и ищем момент для входа
+
+        🚩 Если залаяла, завыла - ни в коем случае не входить, ждём когда станет чуть спокойнее или отойдёт от двери и входим когда молчала 1 минуту. Если скребёт дверь - ждём отхода от двери и возвращаемся на хорошем отвлечении от двери
+        """)
+        XCTAssertEqual(plan.doNotEnterRule?.title, "Залаяла, завыла")
+        XCTAssertEqual(plan.doNotEnterRule?.quietTime, 60)
+        XCTAssertEqual(plan.notes.filter(PlanParser.isDoNotEnterRule), ["🚩 Если залаяла, завыла - ни в коем случае не входить, ждём когда станет чуть спокойнее или отойдёт от двери и входим когда молчала 1 минуту. Если скребёт дверь - ждём отхода от двери и возвращаемся на хорошем отвлечении от двери"])
+        // Her note, flag and all.
+        XCTAssertTrue(plan.notes.contains("🚩 Если всё супер спокойно, большую часть времени лежала и отдыхала, не лаяла на вражин - продлеваем до 40 минут и ищем момент для входа"))
+        XCTAssertNil(TrainingPlan.doNotEnterRule(in: "🚩 Если всё супер спокойно, большую часть времени лежала и отдыхала, не лаяла на вражин - продлеваем до 40 минут и ищем момент для входа"))
+        XCTAssertTrue(plan.commonEarlyEntries.isEmpty)
+        XCTAssertNil(plan.exits[0].noteText)
+        XCTAssertEqual(PlanParser.sourceLines(plan.rawText).map(\.kind),
+                       [.header, .note, .blank, .exit, .blank, .note, .blank, .doNotEnter])
+        // A plan saved before this (the same notes) reads right: the rule is found by its words.
+        XCTAssertEqual(TrainingPlan(notes: ["🚩 Если всё супер спокойно, большую часть времени лежала и отдыхала, не лаяла на вражин - продлеваем до 40 минут и ищем момент для входа", "🚩 Если залаяла, завыла - ни в коем случае не входить, ждём когда станет чуть спокойнее или отойдёт от двери и входим когда молчала 1 минуту. Если скребёт дверь - ждём отхода от двери и возвращаемся на хорошем отвлечении от двери"]).doNotEnterRule?.quietTime, 60)
+
+        // A 🚩 line that only says to wait, or how long to be quiet, is the rule all the same, and never a way in.
+        for line in ["🚩 Если залаяла - ждём тишины", "🚩 Если залаяла - входим, когда молчала 30 секунд",
+                     "🚩 If she barks - come in once she has been quiet for 1 minute"] {
+            XCTAssertTrue(PlanParser.isDoNotEnterRule(line), line)
+            XCTAssertNil(PlanParser.parseEarlyEntry(line), line)
+        }
+        XCTAssertEqual(TrainingPlan.doNotEnterRule(in: "🚩 Если залаяла - входим, когда молчала 30 секунд")?.quietTime, 30)
+        // Flagged, but no rule: her note, not a condition either.
+        XCTAssertFalse(PlanParser.isDoNotEnterRule("🚩 Если встала - входим через 1 минуту"))
+        XCTAssertNil(PlanParser.parseEarlyEntry("🚩 Если встала - входим через 1 минуту"))
+    }
+
     /// «через минуту», «через 0,5 минуты» were read as no time, and no time is «сразу».
     func testDelaysInWordsAndWithDecimalCommas() {
         func delay(_ line: String) -> TimeInterval? { PlanParser.parseEarlyEntry(line)?.delay }

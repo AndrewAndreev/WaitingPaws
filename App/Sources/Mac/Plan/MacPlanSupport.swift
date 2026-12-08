@@ -21,9 +21,9 @@ enum MacPlanFormat {
     }
 
 
-    /// "Ждать тишины 30 с": the trainer's rule against coming in, what it asks (it holds on every exit).
-    static func quietRuleTitle(_ plan: TrainingPlan) -> String {
-        plan.doNotEnterRule?.quietTime.map { String(localized: "Wait for quiet \(DurationText.short($0))") }
+    /// "Ждать тишины 30 с": the trainer's rule against coming in (`note`), what it asks (it holds on every exit).
+    static func quietRuleTitle(_ note: String) -> String {
+        TrainingPlan.doNotEnterRule(in: note)?.quietTime.map { String(localized: "Wait for quiet \(DurationText.short($0))") }
             ?? String(localized: "Wait for quiet")
     }
 

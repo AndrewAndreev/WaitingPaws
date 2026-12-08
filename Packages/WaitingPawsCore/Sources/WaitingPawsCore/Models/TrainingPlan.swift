@@ -494,11 +494,23 @@ public struct TrainingPlan: Codable, Equatable, Hashable, Identifiable {
     private static let firstSecondsRegex = try! NSRegularExpression(
         pattern: #"(?:перв\p{L}*|first)\s+(\d+(?:[.,]\d+)?\s*\p{L}+)"#, options: [.caseInsensitive])
 
-    /// The note that says when not to come in: the trainer's 🚩 (the parser keeps it on the note), else the first
-    /// note whose words say so.
+    /// The note that says when not to come in: the trainer's 🚩 rule (the parser keeps the flag on the note), else the
+    /// first note whose words say so. Her other 🚩 notes («🚩 Если всё супер спокойно… - продлеваем до 40 минут») are
+    /// not it: plans saved with them read right too, as this looks at the words.
     public var doNotEnterRule: Rule? {
-        guard let note = notes.first(where: { PlanParser.hasMark($0, "🚩") }) ?? notes.first(where: PlanParser.isDoNotEnterRule)
+        guard let note = notes.first(where: { PlanParser.hasMark($0, "🚩") && PlanParser.isDoNotEnterRule($0) })
+                ?? notes.first(where: PlanParser.isDoNotEnterRule)
         else { return nil }
+        return Self.rule(note)
+    }
+
+    /// The rule a note says, «🚩 Если залаяла - ждём, входим когда молчала 30 секунд» → «Залаяла», 30 s of quiet; nil when
+    /// it says no rule.
+    public static func doNotEnterRule(in note: String) -> Rule? {
+        PlanParser.isDoNotEnterRule(note) ? rule(note) : nil
+    }
+
+    private static func rule(_ note: String) -> Rule {
         let (title, detail) = PlanParser.splitCondition(note)
         return Rule(title: title ?? tr("Do not come in", ru: "Не входить"), detail: detail, text: note)
     }

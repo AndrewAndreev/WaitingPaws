@@ -69,8 +69,7 @@ public enum PlanParser {
                 continue
             }
             attachedExit = nil
-            // A 🚩 rule keeps its flag: `TrainingPlan.doNotEnterRule` knows it by the flag when its words don't say
-            // «не входить».
+            // A 🚩 line keeps its flag: `TrainingPlan.doNotEnterRule` knows the rule by it when its words only say «ждём».
             let note = hasMark(rawLine, "🚩") ? "🚩 " + line : line
 
             if let duration = commonBreak(in: line) {
@@ -122,8 +121,10 @@ public enum PlanParser {
     public static func parseEarlyEntry(_ rawLine: String) -> EarlyEntry? {
         let line = stripDecorations(rawLine)
         let lower = line.lowercased()
-        // The raw line: its 🚩 says «не входить» even when the words say «заходите».
-        guard lower.hasPrefix("если ") || lower.hasPrefix("if "), !isDoNotEnterRule(rawLine) else { return nil }
+        // The raw line: a 🚩 line is the trainer's rule or her note, never a way in («🚩 Если залаяла - входим, когда
+        // молчала…» would read «залаяла → сразу»).
+        guard lower.hasPrefix("если ") || lower.hasPrefix("if "), !hasMark(rawLine, "🚩"), !isDoNotEnterRule(rawLine)
+        else { return nil }
         let range = NSRange(line.startIndex..., in: line)
         guard let verb = comeBackRegex.firstMatch(in: line, range: range), let verbRange = Range(verb.range, in: line)
         else { return nil }
@@ -192,10 +193,14 @@ public enum PlanParser {
         return (time, end)
     }
 
-    /// «🚩 Если залаяла, завыла - ни в коем случае не входить, ждём…», «…не заходите», "If she barks — do not return".
+    /// «🚩 Если залаяла, завыла - ни в коем случае не входить, ждём…», «…не заходите», "If she barks — do not return",
+    /// and with the trainer's 🚩 also a plain wait or quiet: «🚩 Если залаяла - ждём тишины», «…входим, когда молчала
+    /// 30 секунд». The 🚩 alone is not enough: she flags other things too, «🚩 Если всё супер спокойно… - продлеваем до
+    /// 40 минут и ищем момент для входа» (2026-12-08: it became «ждать тишины 40 мин»).
     public static func isDoNotEnterRule(_ line: String) -> Bool {
         let range = NSRange(line.startIndex..., in: line)
-        return hasMark(line, "🚩") || doNotEnterRegex.firstMatch(in: line, range: range) != nil
+        if doNotEnterRegex.firstMatch(in: line, range: range) != nil { return true }
+        return hasMark(line, "🚩") && waitRegex.firstMatch(in: line, range: range) != nil
     }
 
     /// The line starts with the trainer's `mark` («🟡», «🚩», «🔖»), also with a variation selector after it («🟡︎»):
@@ -345,7 +350,8 @@ public enum PlanParser {
     /// A line under an exit that belongs to it: not a rule of the whole training (🚩, 🔖) and not about the breaks.
     static func isExitNote(_ rawLine: String) -> Bool {
         let line = stripDecorations(rawLine)
-        return !isDoNotEnterRule(rawLine) && !hasMark(rawLine, "🔖") && !isFalseStartRule(line.lowercased())
+        return !hasMark(rawLine, "🚩") && !isDoNotEnterRule(rawLine) && !hasMark(rawLine, "🔖")
+            && !isFalseStartRule(line.lowercased())
             && commonBreak(in: line) == nil
     }
 
@@ -618,6 +624,12 @@ public enum PlanParser {
     /// входя резко» or "don’t enter the bedroom": that says how to come in, not whether.
     private static let doNotEnterRegex = try! NSRegularExpression(
         pattern: #"\b(?:не|нельзя)\s+(?:входи(?:ть|м|те)?|заходи(?:ть|м|те)?|возвраща(?:ться|емся|йтесь|йся))\b|(?:\b(?:not|never|cannot|dont)|n['’]t)\s+(?:(?:come|go)\s+(?:in|back|inside)|return|enter\b(?!\s+the\s+(?!(?:house|flat|apartment|home)\b)\p{L}))\b"#,
+        options: [.caseInsensitive])
+
+    /// «ждём», «ждите», «подождём», «дожидаемся», «тишины», «молчала», «замолчит», "wait", "quiet", "silent": what a 🚩
+    /// rule asks instead of coming in.
+    private static let waitRegex = try! NSRegularExpression(
+        pattern: #"\b(?:жд(?:ём|ем|ите|ать|ёт|ет)|подожд\p{L}*|дожида\p{L}*|тишин\p{L}*|молча\p{L}*|замолч\p{L}*|wait\p{L}*|quiet\p{L}*|silen\p{L}*)\b"#,
         options: [.caseInsensitive])
 
     /// Where the time after «через» ends: a comma (not the one in «1,5»), a semicolon or a colon.

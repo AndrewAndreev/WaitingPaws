@@ -73,6 +73,15 @@ const doNotEnterRegex = new RegExp(
   'iu',
 )
 
+/**
+ * «ждём», «ждите», «подождём», «дожидаемся», «тишины», «молчала», «замолчит», "wait", "quiet", "silent": what a 🚩 rule
+ * asks instead of coming in.
+ */
+const waitRegex = new RegExp(
+  `${wordStart}(?:жд(?:ём|ем|ите|ать|ёт|ет)|подожд\\p{L}*|дожида\\p{L}*|тишин\\p{L}*|молча\\p{L}*|замолч\\p{L}*|wait\\p{L}*|quiet\\p{L}*|silen\\p{L}*)${wordEnd}`,
+  'iu',
+)
+
 /** Where the time after «через» ends: a comma (not the one in «1,5»), a semicolon or a colon. */
 const clauseEndRegex = /[;:]|(?<!\d),|,(?!\d)/u
 
@@ -196,8 +205,7 @@ export const PlanParser = {
         continue
       }
       attachedExit = null
-      // A 🚩 rule keeps its flag: `TrainingPlan.doNotEnterRule` knows it by the flag when its words don't say
-      // «не входить».
+      // A 🚩 line keeps its flag: `TrainingPlan.doNotEnterRule` knows the rule by it when its words only say «ждём».
       const note = PlanParser.hasMark(rawLine, '🚩') ? '🚩 ' + line : line
 
       const commonBreak = PlanParser.commonBreak(line)
@@ -249,8 +257,10 @@ export const PlanParser = {
   parseEarlyEntry(rawLine: string): EarlyEntry | null {
     const line = PlanParser.stripDecorations(rawLine)
     const lower = line.toLowerCase()
-    // The raw line: its 🚩 says «не входить» even when the words say «заходите».
-    if (!(lower.startsWith('если ') || lower.startsWith('if ')) || PlanParser.isDoNotEnterRule(rawLine)) return null
+    // The raw line: a 🚩 line is the trainer's rule or her note, never a way in («🚩 Если залаяла - входим, когда
+    // молчала…» would read «залаяла → сразу»).
+    if (!(lower.startsWith('если ') || lower.startsWith('if ')) || PlanParser.hasMark(rawLine, '🚩') || PlanParser.isDoNotEnterRule(rawLine))
+      return null
     const verb = comeBackRegex.exec(line)
     if (!verb) return null
 
@@ -331,9 +341,14 @@ export const PlanParser = {
     return seconds === null ? null : { seconds, end }
   },
 
-  /** «🚩 Если залаяла, завыла - ни в коем случае не входить, ждём…», «…не заходите», "If she barks — do not return". */
+  /**
+   * «🚩 Если залаяла, завыла - ни в коем случае не входить, ждём…», «…не заходите», "If she barks — do not return", and
+   * with the trainer's 🚩 also a plain wait or quiet: «🚩 Если залаяла - ждём тишины», «…входим, когда молчала 30
+   * секунд». The 🚩 alone is not enough: she flags other things too, «🚩 Если всё супер спокойно… - продлеваем до 40
+   * минут и ищем момент для входа» (2026-12-08: it became «ждать тишины 40 мин» on the Mac).
+   */
   isDoNotEnterRule(line: string): boolean {
-    return PlanParser.hasMark(line, '🚩') || doNotEnterRegex.test(line)
+    return doNotEnterRegex.test(line) || (PlanParser.hasMark(line, '🚩') && waitRegex.test(line))
   },
 
   /**
@@ -473,6 +488,7 @@ export const PlanParser = {
   isExitNote(rawLine: string): boolean {
     const line = PlanParser.stripDecorations(rawLine)
     return (
+      !PlanParser.hasMark(rawLine, '🚩') &&
       !PlanParser.isDoNotEnterRule(rawLine) &&
       !PlanParser.hasMark(rawLine, '🔖') &&
       !PlanParser.isFalseStartRule(line.toLowerCase()) &&

@@ -580,12 +580,14 @@ export const TrainingPlan = {
   defaultFalseStartWindow: 20,
 
   /**
-   * The note that says when not to come in: the trainer's 🚩 (the parser keeps it on the note), else the first note
-   * whose words say so.
+   * The note that says when not to come in: the trainer's 🚩 rule (the parser keeps the flag on the note), else the
+   * first note whose words say so. Her other 🚩 notes («🚩 Если всё супер спокойно… - продлеваем до 40 минут») are not
+   * it: plans saved with them read right too, as this looks at the words.
    */
   doNotEnterRule(plan: TrainingPlan): PlanRule | null {
     const note =
-      plan.notes.find((text) => PlanParser.hasMark(text, '🚩')) ?? plan.notes.find((text) => PlanParser.isDoNotEnterRule(text))
+      plan.notes.find((text) => PlanParser.hasMark(text, '🚩') && PlanParser.isDoNotEnterRule(text)) ??
+      plan.notes.find((text) => PlanParser.isDoNotEnterRule(text))
     if (note === undefined) return null
     const { title, detail } = PlanParser.splitCondition(note)
     return { title: title ?? tr('Do not come in', 'Не входить'), detail, text: note }
