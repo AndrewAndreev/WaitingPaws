@@ -1548,9 +1548,10 @@ enum TrainerWords {
     }
 
     /// "<number> <unit>": «2 минуты», «30 секунд», "45 sec".
-    /// «1 минута», «1ч 10мин» (one-letter units too), and the bare first number of a range, «45-60 секунд».
+    /// «1 минута», «1ч 10мин» (one-letter units too), and the bare numbers of a range, «45-60 секунд»,
+    /// «25-30-45-60 минут».
     private static let durationRegex = try! NSRegularExpression(
-        pattern: #"\d+(?:[.,]\d+)?\s*(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hours?\b|hrs?\b|min\p{L}*|sec\p{L}*|[чhмmсs](?!\p{L}))|\d+(?:[.,]\d+)?(?=\s*[-–—]\s*\d+(?:[.,]\d+)?\s*(?:час|мин|сек|hour|hr|min|sec|[чhмmсs](?!\p{L})))"#,
+        pattern: #"\d+(?:[.,]\d+)?\s*(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hours?\b|hrs?\b|min\p{L}*|sec\p{L}*|[чhмmсs](?!\p{L}))|\d+(?:[.,]\d+)?(?=(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)+\s*(?:час|мин|сек|hour|hr|min|sec|[чhмmсs](?!\p{L})))"#,
         options: [.caseInsensitive])
 
     /// «6 выход», «выход №6», "Exit 6", "6th exit", after the trainer's marks.

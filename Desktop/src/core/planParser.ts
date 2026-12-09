@@ -612,9 +612,11 @@ export const PlanParser = {
         times.push(time)
         continue
       }
-      // A bare number takes the unit of the next time: «45–60 секунд», «1-1,5 минуты».
-      if (!bareNumberRegex.test(part) || index + 1 >= parts.length) return null
-      const unit = leadingUnitRegex.exec(parts[index + 1])
+      // A bare number takes the unit of the next time that has one: «45–60 секунд», «1-1,5 минуты»,
+      // «25-30-45-60 минут».
+      const next = parts.slice(index + 1).find((later) => !bareNumberRegex.test(later))
+      if (!bareNumberRegex.test(part) || next === undefined) return null
+      const unit = leadingUnitRegex.exec(next)
       const bare = unit ? DurationText.sumOfUnits(`${part} ${unit[1]}`) : null
       if (bare === null) return null
       times.push(bare)

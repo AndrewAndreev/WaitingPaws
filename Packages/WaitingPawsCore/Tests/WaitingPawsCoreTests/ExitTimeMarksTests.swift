@@ -45,6 +45,18 @@ final class ExitTimeMarksTests: XCTestCase {
         XCTAssertEqual(exit("Exit 2 - from 50 min to 1 h 30 min").duration, 90 * 60)
     }
 
+    func testSeveralBareNumbersTakeTheUnitAtTheEnd() {
+        // The trainer's 2026-12-09 plan: extended in steps as the dog allows.
+        let parsed = exit("4 выход - 25-30-45-60 минут + обувь + сумка/рюкзак + куртка + ключ")
+        XCTAssertEqual(parsed.duration, 60 * 60)
+        XCTAssertEqual(parsed.marks, [25 * 60, 30 * 60, 45 * 60])
+        XCTAssertEqual(parsed.triggers, ["обувь", "сумка/рюкзак", "куртка", "ключ"])
+        XCTAssertEqual(exit("4 выход - 30-45 мин - 1 ч").marks, [30 * 60, 45 * 60])
+        XCTAssertEqual(exit("4 выход - 30-45 мин - 1 ч").duration, 3600)
+        // No unit anywhere: no range.
+        XCTAssertEqual(exit("4 выход - 25-30-45").marks, [])
+    }
+
     func testOneTimeStaysOneTime() {
         let sum = exit("3 выход - 1 мин 30 сек")
         XCTAssertEqual(sum.duration, 90)

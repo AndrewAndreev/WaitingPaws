@@ -51,6 +51,18 @@ describe('Exit time marks', () => {
     expect(exit('Exit 2 - from 50 min to 1 h 30 min').duration).toBe(90 * 60)
   })
 
+  it('gives several bare numbers the unit at the end', () => {
+    // The trainer's 2026-12-09 plan: extended in steps as the dog allows.
+    const parsed = exit('4 выход - 25-30-45-60 минут + обувь + сумка/рюкзак + куртка + ключ')
+    expect(parsed.duration).toBe(60 * 60)
+    expect(parsed.marks).toEqual([25 * 60, 30 * 60, 45 * 60])
+    expect(parsed.triggers).toEqual(['обувь', 'сумка/рюкзак', 'куртка', 'ключ'])
+    expect(exit('4 выход - 30-45 мин - 1 ч').marks).toEqual([30 * 60, 45 * 60])
+    expect(exit('4 выход - 30-45 мин - 1 ч').duration).toBe(3600)
+    // No unit anywhere: no range.
+    expect(exit('4 выход - 25-30-45').marks).toEqual([])
+  })
+
   it('keeps one time one time', () => {
     const sum = exit('3 выход - 1 мин 30 сек')
     expect(sum.duration).toBe(90)

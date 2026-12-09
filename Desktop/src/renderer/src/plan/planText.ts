@@ -124,10 +124,10 @@ export interface PlanTextRun {
 /// The parser's units (`DurationText`) in Russian and English, one-letter ones too («50мин», «1ч», «30 с», "5 s").
 const durationUnit = String.raw`(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hour\p{L}*|hr\p{L}*|min\p{L}*|sec\p{L}*|ч|h|м|m|с|s)(?!\p{L})`
 const durationPiece = String.raw`\d+(?:[.,]\d+)?\s*` + durationUnit
-/// A time of several pieces is one run: «1ч 10мин», «1 час 15 минут», «1 мин 30 сек». Also the bare first number of a
-/// range, «45-60 секунд», «1-1,5 минуты» (the parser gives it the next time's unit).
+/// A time of several pieces is one run: «1ч 10мин», «1 час 15 минут», «1 мин 30 сек». Also the bare numbers of a
+/// range, «45-60 секунд», «1-1,5 минуты», «25-30-45-60 минут» (the parser gives them the next unit).
 const durationRegex = new RegExp(
-  `${durationPiece}(?:\\s+${durationPiece})*|\\d+(?:[.,]\\d+)?(?=\\s*[-–—−]\\s*\\d+(?:[.,]\\d+)?\\s*${durationUnit})`,
+  `${durationPiece}(?:\\s+${durationPiece})*|\\d+(?:[.,]\\d+)?(?=(?:\\s*[-–—−]\\s*\\d+(?:[.,]\\d+)?)+\\s*${durationUnit})`,
   'giu',
 )
 const exitLabelRegex =

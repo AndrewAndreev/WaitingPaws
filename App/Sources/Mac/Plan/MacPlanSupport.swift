@@ -160,9 +160,10 @@ struct MacSourceLine: Identifiable, Equatable {
 
     // MARK: Highlighting
 
-    /// «1 минута», «1ч 10мин» (one-letter units too), and the bare first number of a range, «45-60 секунд».
+    /// «1 минута», «1ч 10мин» (one-letter units too), and the bare numbers of a range, «45-60 секунд»,
+    /// «25-30-45-60 минут».
     private static let durationRegex = try! NSRegularExpression(
-        pattern: #"\d+(?:[.,]\d+)?\s*(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hour\p{L}*|hr\p{L}*|min\p{L}*|sec\p{L}*|[чhмmсs](?!\p{L}))|\d+(?:[.,]\d+)?(?=\s*[-–—]\s*\d+(?:[.,]\d+)?\s*(?:час|мин|сек|hour|hr|min|sec|[чhмmсs](?!\p{L})))"#,
+        pattern: #"\d+(?:[.,]\d+)?\s*(?:час\p{L}*|мин\p{L}*|сек\p{L}*|hour\p{L}*|hr\p{L}*|min\p{L}*|sec\p{L}*|[чhмmсs](?!\p{L}))|\d+(?:[.,]\d+)?(?=(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)+\s*(?:час|мин|сек|hour|hr|min|sec|[чhмmсs](?!\p{L})))"#,
         options: [.caseInsensitive])
     private static let exitLabelRegex = try! NSRegularExpression(
         pattern: #"\d+\s*[-–—.)]?\s*выход\p{L}*|выход\p{L}*\s*(?:№\s*)?\d+|exit\s*(?:№|#)?\s*\d+|\d+(?:st|nd|rd|th)?\s+exit"#,

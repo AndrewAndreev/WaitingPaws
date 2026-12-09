@@ -134,6 +134,7 @@ describe('the trainer’s text', () => {
     expect(durations('4 выход - 50мин - 1ч 10мин - 1ч 30мин + рюкзак')).toEqual(['50мин', '1ч 10мин', '1ч 30мин'])
     expect(durations('5 выход - 1 час 15 минут - 1 час 30 минут')).toEqual(['1 час 15 минут', '1 час 30 минут'])
     expect(durations('3 выход - 45-60 секунд')).toEqual(['45', '60 секунд'])
+    expect(durations('4 выход - 25-30-45-60 минут + обувь')).toEqual(['25', '30', '45', '60 минут'])
     expect(durations('3 выход - 30 с')).toEqual(['30 с'])
     expect(durations('Exit 3 - 5 seconds')).toEqual(['5 seconds'])
     expect(durations('3 выход - 1 мин 30 сек ИЛИ до вставания')).toEqual(['1 мин 30 сек'])

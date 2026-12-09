@@ -484,10 +484,10 @@ public enum PlanParser {
                 times.append(time)
                 continue
             }
-            // A bare number takes the unit of the next time: «45–60 секунд», «1-1,5 минуты».
-            let partRange = NSRange(part.startIndex..., in: part)
-            guard bareNumberRegex.firstMatch(in: part, range: partRange) != nil, parts.indices.contains(index + 1) else { return nil }
-            let next = parts[index + 1]
+            // A bare number takes the unit of the next time that has one: «45–60 секунд», «1-1,5 минуты»,
+            // «25-30-45-60 минут».
+            let isBare = { (part: String) in bareNumberRegex.firstMatch(in: part, range: NSRange(part.startIndex..., in: part)) != nil }
+            guard isBare(part), let next = parts[(index + 1)...].first(where: { !isBare($0) }) else { return nil }
             guard let unitMatch = leadingUnitRegex.firstMatch(in: next, range: NSRange(next.startIndex..., in: next)),
                   let unit = Range(unitMatch.range(at: 1), in: next),
                   let time = DurationText.sumOfUnits(in: "\(part) \(next[unit])") else { return nil }
