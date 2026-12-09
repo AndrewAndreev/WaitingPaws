@@ -285,9 +285,13 @@ public struct P2PLinkStatus: Codable, Equatable, Sendable {
         return "\(local.type) ↔ \(remote.type)\(v6)"
     }
 
-    /// Seconds since the last pong (nil before the first).
-    public func silence(now: Date = Date()) -> TimeInterval? {
+    /// Seconds since the last pong (nil before the first), but no further back than `awakeSince`: nothing could answer
+    /// while the app was suspended, so a link counts its silence from the app's return (2026-12-09 11:24: back after
+    /// 510 s, the `out` link came back by itself, but a pong from before made it look silent and a new one replaced it).
+    public func silence(now: Date = Date(), awakeSince: Date? = nil) -> TimeInterval? {
         guard let last = Self.set(lastPong) ?? Self.set(connectedAt) else { return nil }
-        return now.timeIntervalSince1970 - last / 1000
+        let silence = now.timeIntervalSince1970 - last / 1000
+        guard let awakeSince else { return silence }
+        return min(silence, max(0, now.timeIntervalSince(awakeSince)))
     }
 }

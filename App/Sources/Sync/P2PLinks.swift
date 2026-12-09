@@ -87,6 +87,8 @@ final class P2PLinks {
     @ObservationIgnored private var reported: Set<Key> = []
     @ObservationIgnored private var lastLogged: [Key: String] = [:]
     @ObservationIgnored private var backgroundSince: Date?
+    /// When the app last came back from the background (or launched): a link's silence counts from here.
+    @ObservationIgnored private var awakeSince = Date()
     @ObservationIgnored let network = P2PNetwork()
     @ObservationIgnored private var lastRoute: String?
 
@@ -190,7 +192,7 @@ final class P2PLinks {
         guard let lan = statuses[Key(peer: peer, kind: .lan)], lan.everConnected else { return false }
         switch lan.outcome() {
         case .lost: return true
-        case .direct(stale: true): return (lan.silence() ?? 0) > Self.homeSilence
+        case .direct(stale: true): return (lan.silence(awakeSince: awakeSince) ?? 0) > Self.homeSilence
         case .direct(stale: false), .checking, .failed: return false
         }
         #else
@@ -694,13 +696,19 @@ final class P2PLinks {
             // gets one (2026-11-16 19:04: it held the knock back for 30 s).
             case .checking: if viaDoor.contains(key) { return }
             case .direct(stale: false): return
-            case .direct(stale: true): if (status.silence() ?? 0) < Self.knockAfterSilence { return }
+            // Silent since the app came back, not since before it went: a link that was frozen with the app comes
+            // back by itself within a ping or two once the app is.
+            case .direct(stale: true): if (status.silence(awakeSince: awakeSince) ?? 0) < Self.knockAfterSilence { return }
             case .lost, .failed: break
             }
         }
         // A Mac that is off or asleep never answers: after `knockTries` the iPhone waits until the app is opened again.
         guard Date() >= nextKnock, knockFailures < Self.knockTries else { return }
-        if doors[peer] != nil, door?.interface != cellular {
+        // A new socket for every knock, as the Mac's router is opened for (`P2PCarrierPorts`: the carrier's next
+        // socket gets a port near the ones seen). One kept from an earlier knock may have lost its carrier mapping
+        // while the app slept (2026-12-09 11:24–11:27: three knocks through the door opened at 10:50 never reached
+        // the Mac; the first one from a new socket, after a relaunch, did at once).
+        if doors[peer] != nil {
             closeDoor()
             door = DoorHandle.open(port: 0, interface: cellular, stun: [], owner: self)
         }
@@ -729,6 +737,7 @@ final class P2PLinks {
     func didBecomeActive(peer: String?, syncLinked: @escaping () -> Bool) {
         guard let since = backgroundSince else { return }
         backgroundSince = nil
+        awakeSince = Date()
         knockFailures = 0
         nextKnock = .distantPast
         let back = Date()

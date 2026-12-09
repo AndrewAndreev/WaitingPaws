@@ -88,6 +88,10 @@ final class SyncClient {
     @ObservationIgnored private(set) var links = 0
     @ObservationIgnored private var reconnectTimeout: Task<Void, Never>?
     private static let reconnectGrace: Duration = .seconds(120)
+    /// Away from home the way back is a new direct link through the Mac's door, knocked for on a schedule of about a
+    /// minute between tries (`P2PLinks.considerKnock`), and the iPhone is the only window on the training while
+    /// the owner is out on an exit (2026-12-09 11:26: the training left the screen while the iPhone was still knocking).
+    private static let awayReconnectGrace: Duration = .seconds(600)
 
     /// Called with every state from the host, and with nil when the link is gone (not while `reconnecting`).
     @ObservationIgnored var onState: ((SyncState?) -> Void)?
@@ -588,14 +592,16 @@ final class SyncClient {
     }
 
     /// The link dropped mid-training: the training stays on screen (the app disables its buttons) while this iPhone
-    /// joins the host again; after `reconnectGrace` it goes, and the host is still joined whenever it shows up.
+    /// joins the host again; after `reconnectGrace` (`awayReconnectGrace` away from home) it goes, and the host is
+    /// still joined whenever it shows up.
     private func startReconnecting(_ device: SyncDevice, log: Bool = true) {
-        if log { print("[sync] lost \(device.name), reconnecting") }
+        let away = route == .direct || homeNetworkGone(device.id)
+        if log { print("[sync] lost \(device.name), reconnecting" + (away ? " (away from home)" : "")) }
         if reconnecting?.id != device.id { reconnectingSince = Date() }
         reconnecting = device
         reconnectTimeout?.cancel()
         reconnectTimeout = Task { [weak self] in
-            try? await Task.sleep(for: Self.reconnectGrace)
+            try? await Task.sleep(for: away ? Self.awayReconnectGrace : Self.reconnectGrace)
             guard !Task.isCancelled, let self, self.reconnecting != nil else { return }
             print("[sync] \(device.name) did not come back, its training goes from the screen")
             // An attempt still going on carries on.

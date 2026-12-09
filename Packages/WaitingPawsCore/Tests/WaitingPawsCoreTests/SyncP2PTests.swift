@@ -77,6 +77,27 @@ final class SyncP2PTests: XCTestCase {
         XCTAssertNil(P2PLinkStatus.decode("not json"))
     }
 
+    /// 2026-12-09 11:24: the app came back after 510 s; the `out` link's ICE was connected again 2 s later, before its
+    /// first pong. Counted from the pong before the app went, it looked silent for 8 minutes and a knock replaced it.
+    func testSilenceCountsFromTheAppsReturn() {
+        let wentAway = Date(timeIntervalSince1970: 1_794_521_000)
+        var status = P2PLinkStatus(label: "out", state: "connected")
+        status.connectedAt = (wentAway.timeIntervalSince1970 - 600) * 1000
+        status.lastPong = wentAway.timeIntervalSince1970 * 1000
+        let back = wentAway.addingTimeInterval(510)
+        let twoSecondsLater = back.addingTimeInterval(2)
+        XCTAssertEqual(status.silence(now: twoSecondsLater) ?? 0, 512, accuracy: 0.01, "the plain silence")
+        XCTAssertEqual(status.silence(now: twoSecondsLater, awakeSince: back) ?? 0, 2, accuracy: 0.01)
+        XCTAssertEqual(status.outcome(now: twoSecondsLater), .direct(stale: true), "no pong since the return yet")
+        // Still silent well after the return: it counts as dead as before.
+        XCTAssertEqual(status.silence(now: back.addingTimeInterval(15), awakeSince: back) ?? 0, 15, accuracy: 0.01)
+        // A pong since the return counts as usual.
+        status.lastPong = back.addingTimeInterval(3).timeIntervalSince1970 * 1000
+        XCTAssertEqual(status.silence(now: back.addingTimeInterval(5), awakeSince: back) ?? 0, 2, accuracy: 0.01)
+        // Never connected: no silence either way.
+        XCTAssertNil(P2PLinkStatus(label: "out", state: "failed").silence(awakeSince: back))
+    }
+
     func testZerosFromGoMeanNotYet() throws {
         // What the first build's Go side sent for a link that never connected (0 for "not yet")…
         let zeros = #"{"label":"out","state":"failed","since":1794521000000,"rtt":0,"lastPong":0,"connectedAt":0,"pings":0,"pongs":0,"error":"no direct path","seq":4}"#
