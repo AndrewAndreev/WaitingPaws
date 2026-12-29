@@ -145,7 +145,7 @@ cmd_build() {
       info="$archive/Products/Applications/WaitingPaws.app/Contents/Info.plist"
     fi
     rm -rf "$archive"
-    echo "Archiving $scheme $version ($commit), $VARIANT_NAME…"
+    echo "Archiving $scheme $version ($commit), ${VARIANT_NAME}…"
     xcodebuild archive -project "$copy/WaitingPaws.xcodeproj" -scheme "$scheme" -configuration Release \
       -destination "$destination" -derivedDataPath "$ROOT/DerivedData/Release/build$VARIANT" -archivePath "$archive" \
       -allowProvisioningUpdates -quiet \
@@ -599,7 +599,7 @@ cmd_nightly() {
   cat <<EOF
 
 Nightly $version ($build) from $commit is ready in $github.
-  Tools/release.sh publish-nightly     moves the «$NIGHTLY» pre-release to $commit and replaces its files
+  Tools/release.sh publish-nightly     moves the «${NIGHTLY}» pre-release to $commit and replaces its files
 EOF
 }
 
@@ -608,13 +608,13 @@ EOF
 cmd_publish_nightly() {
   local mode="${1:-}" dir="$NIGHTLY_OUT/latest"
   if [ "$mode" = refresh ]; then
-    gh release view "$NIGHTLY" --repo "$REPO" > /dev/null 2>&1 || { echo "No «$NIGHTLY» pre-release: nothing to refresh."; return; }
+    gh release view "$NIGHTLY" --repo "$REPO" > /dev/null 2>&1 || { echo "No «${NIGHTLY}» pre-release: nothing to refresh."; return; }
     SCRATCH="$(mktemp -d)"
     curl -fsSL -o "$SCRATCH/nightly-appcast.xml" "$REPO_URL/releases/download/$NIGHTLY/appcast.xml" ||
-      die "could not download the «$NIGHTLY» appcast"
+      die "could not download the «${NIGHTLY}» appcast"
     nightly_appcast "$SCRATCH/nightly-appcast.xml" "$SCRATCH/appcast.xml"
     gh release upload "$NIGHTLY" "$SCRATCH/appcast.xml" --repo "$REPO" --clobber
-    echo "The «$NIGHTLY» appcast now lists the newest release too."
+    echo "The «${NIGHTLY}» appcast now lists the newest release too."
     return
   fi
   [ -z "$mode" ] || die "usage: Tools/release.sh publish-nightly [refresh]"
@@ -645,7 +645,7 @@ the Mac ones (.github/workflows/windows.yml, on this tag)."
     case "$asset" in *-Setup.exe | *-Setup.exe.blockmap | *-win-x64.zip | latest.yml) continue ;; esac
     grep -qxF "$asset" <<< "$keep" || gh release delete-asset "$NIGHTLY" "$asset" --repo "$REPO" --yes
   done
-  echo "«$NIGHTLY» is $version ($commit): $REPO_URL/releases/tag/$NIGHTLY"
+  echo "«${NIGHTLY}» is $version ($commit): $REPO_URL/releases/tag/$NIGHTLY"
 }
 
 case "${1:-}" in
