@@ -569,6 +569,8 @@ struct MacConsoleView: View {
     @ToolbarContentBuilder
     private var legacyToolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) { capsuleItem }
+        // AppKit's flexible space: with no title in the toolbar the items would stay at the capsule.
+        ToolbarItem { Spacer() }
         ToolbarItem { islandItem }
         let folded = clipMode ? [] : panelButtons.folded(foldLevel)
         let floating: Double = clipMode ? 1 : 0
