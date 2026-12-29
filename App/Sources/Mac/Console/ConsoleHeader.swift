@@ -53,7 +53,7 @@ struct HeaderGlass: ViewModifier {
         content
             .background(Capsule().fill(.white.opacity(HeaderLook.lift)))
             .background(Capsule().fill(.black.opacity(appearsActive ? 0 : ClipRecordingHUD.inactiveShade)))
-            .glassEffect(ClipRecordingHUD.glass, in: .capsule)
+            .macGlass(ClipRecordingHUD.glass, in: Capsule())
             .modifier(FloatingShadow(amount: floating, animation: sweep))
             .environment(\.colorScheme, .dark)
     }

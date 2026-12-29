@@ -521,7 +521,7 @@ struct ClipRecordingHUD: View {
     /// read as blown out (the owner, 2026-11-06). The owner picked clear glass, the picture's colours showing
     /// through, at twice the darkening of a 45 % tint so the words read well: 80 % darkens the picture under it by
     /// about a quarter.
-    static let glass = Glass.clear.tint(.black.opacity(0.8))
+    static let glass = MacGlass.clearTinted(.black.opacity(0.8))
     /// An inactive window drops the clear glass's tint and frosts it light: over a white wall the panel all but
     /// vanished, while «Только камера» is often watched from another app. A shade over the glass (under the words)
     /// stands in for the tint there; one under it barely showed through the frost.
@@ -564,7 +564,7 @@ private struct HUDGlass: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(Capsule().fill(.black.opacity(appearsActive ? 0 : ClipRecordingHUD.inactiveShade)))
-            .glassEffect(ClipRecordingHUD.glass, in: .capsule)
+            .macGlass(ClipRecordingHUD.glass, in: Capsule())
             .modifier(FloatingShadow(amount: 1))
     }
 }

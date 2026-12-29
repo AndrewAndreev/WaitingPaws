@@ -43,12 +43,14 @@ struct MacConsoleView: View {
     /// whole window and a panel floats over it (the clock, or the way to record or back).
     private var clipMode: Bool { model.isRecordingClip || (ui.cameraOnly && model.session == nil) }
 
-    var body: some View {
-        @Bindable var ui = ui
+    // In parts: with macOS 14 supported the compiler gives up on one chain this long.
+    var body: some View { withSheets(withKeysAndTasks(withToolbar(layout))) }
+
+    private var layout: some View {
         // The camera stays the first child in every layout, so the player is not recreated.
         let clipMode = clipMode
         let turning = model.panTilt.isActive && model.canPanTilt
-        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 MacCameraArea(reloadToken: reloadToken)
                     .overlay { if turning { PanTiltFrame().transition(.opacity) } }
@@ -67,21 +69,7 @@ struct MacConsoleView: View {
                         }
                     }
                 if !clipMode {
-                    // The camera just as wide as the picture by default; the edge drags wider for a timer read from
-                    // across the room, or past the narrowest to «Только камера» (back with «Панели», Esc or ⇧⌘F).
-                    let range = ConsolePanelLayout.widthRange(window: windowWidth)
-                    let width = panelWidth(in: range)
-                    HStack(spacing: 0) {
-                        TrainingPanelEdge(width: Binding(get: { Double(width) }, set: { draggedPanelWidth = $0 }),
-                                          range: range, canFold: model.session == nil && model.settings.isConfigured) {
-                            withAnimation(ConsolePanelLayout.foldAnimation) { ui.cameraOnly = true }
-                        }
-                        rightPanel
-                            .frame(width: width)
-                    }
-                    // Not while it slides away: the place it leaves for is off the window.
-                    .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minX }) { if !self.clipMode { panelEdge = $0 } }
-                    .transition(.move(edge: .trailing))
+                    sidePanel
                 }
             }
             .frame(maxHeight: .infinity)
@@ -112,181 +100,214 @@ struct MacConsoleView: View {
             toolbarToken += 1
             updateToolbarFit()
         }
-        .background(Color.black)
-        // For the Window menu, Mission Control and VoiceOver; on screen the session's capsule says it.
-        .navigationTitle(title)
-        .navigationSubtitle(subtitle)
-        .toolbar { toolbar }
-        .toolbar(removing: .title)
-        // No bar of its own: the picture and the panel run up under the toolbar, and the camera's island stays on the
-        // camera's side of the seam between them (see `ConsolePanelLayout`). Hidden, not automatic: automatic is a
-        // solid bar (a hard scroll-edge pocket) until the player's web view is laid out again — folding the panel, or
-        // the window back from the Dock.
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        .focusable()
-        .focusEffectDisabled()
-        .focused($focused)
-        .onKeyPress(.space) {
-            guard model.session != nil || model.pendingPlan != nil else { return .ignored }
-            ui.primaryStep(model)
-            return .handled
-        }
-        .onKeyPress(.delete) {
-            guard ui.canFalseStart(model) else { return .ignored }
-            ui.falseStart(model)
-            return .handled
-        }
-        // Arrows turn the camera only while the turning mode is on (never by accident).
-        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .up]) { press in
-            guard model.panTilt.isActive, let direction = PanTiltDirection(key: press.key) else { return .ignored }
-            if press.phase == .up {
-                model.panTilt.release(direction)
-            } else {
-                model.panTilt.press(direction, target: model.panTiltTarget)
+    }
+
+    private func withToolbar(_ content: some View) -> some View {
+        content
+            .background(Color.black)
+            // For the Window menu, Mission Control and VoiceOver; on screen the session's capsule says it.
+            .navigationTitle(title)
+            .navigationSubtitle(subtitle)
+            .toolbar {
+                if #available(macOS 26, *) { toolbar } else { legacyToolbar }
             }
-            return .handled
-        }
-        .onKeyPress(.escape) {
-            if model.panTilt.isActive {
-                withAnimation(.smooth(duration: 0.25)) { model.panTilt.stop() }
+            .macToolbarWithoutTitle()
+            // No bar of its own: the picture and the panel run up under the toolbar, and the camera's island stays on the
+            // camera's side of the seam between them (see `ConsolePanelLayout`). Hidden, not automatic: automatic is a
+            // solid bar (a hard scroll-edge pocket) until the player's web view is laid out again — folding the panel, or
+            // the window back from the Dock.
+            .macToolbarBackgroundHidden()
+    }
+
+    private func withKeysAndTasks(_ content: some View) -> some View {
+        content
+            .focusable()
+            .focusEffectDisabled()
+            .focused($focused)
+            .onKeyPress(.space) {
+                guard model.session != nil || model.pendingPlan != nil else { return .ignored }
+                ui.primaryStep(model)
                 return .handled
             }
-            if ui.cameraOnly, model.session == nil, !model.isRecordingClip {
-                ui.cameraOnly = false
+            .onKeyPress(.delete) {
+                guard ui.canFalseStart(model) else { return .ignored }
+                ui.falseStart(model)
                 return .handled
             }
-            return .ignored
-        }
-        .onChange(of: model.panTilt.isActive) { _, active in if active { focused = true } }
-        .onChange(of: model.canPanTilt) { _, can in if !can { model.panTilt.stop() } }
-        .onAppear {
-            focused = true
-            #if DEBUG
-            // `--demo-edit-plan`: the running session's schedule open for edits (UI checks).
-            if CommandLine.arguments.contains("--demo-edit-plan") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { ui.editSessionPlan(model) }
+            // Arrows turn the camera only while the turning mode is on (never by accident).
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .up]) { press in
+                guard model.panTilt.isActive, let direction = PanTiltDirection(key: press.key) else { return .ignored }
+                if press.phase == .up {
+                    model.panTilt.release(direction)
+                } else {
+                    model.panTilt.press(direction, target: model.panTiltTarget)
+                }
+                return .handled
             }
-            // `--demo-camera-only`: «Только камера»; `--demo-pan-tilt` (with `--demo-camera-modes`): the turning mode on.
-            if CommandLine.arguments.contains("--demo-camera-only") { ui.cameraOnly = true }
-            if CommandLine.arguments.contains("--demo-pan-tilt") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { model.panTilt.start() }
+            .onKeyPress(.escape) {
+                if model.panTilt.isActive {
+                    withAnimation(.smooth(duration: 0.25)) { model.panTilt.stop() }
+                    return .handled
+                }
+                if ui.cameraOnly, model.session == nil, !model.isRecordingClip {
+                    ui.cameraOnly = false
+                    return .handled
+                }
+                return .ignored
             }
-            if CommandLine.arguments.contains("--demo-panel-sweep") { Task { await sweepPanel() } }
-            if CommandLine.arguments.contains("--demo-fold-cycle") { Task { await foldCycle() } }
-            if CommandLine.arguments.contains("--demo-window-cycle") { ConsoleToolbarAudit.startOnce() }
-            // `--demo-full-screen=<seconds>`: the window in full screen for that long (the header's checks there).
-            if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--demo-full-screen=") })?.dropFirst(19),
-               let seconds = Double(raw) {
-                Task {
-                    try? await Task.sleep(for: .seconds(1.5))
-                    let window = NSApp.windows.first { $0.isVisible && $0.toolbar != nil }
-                    window?.toggleFullScreen(nil)
-                    try? await Task.sleep(for: .seconds(seconds))
-                    window?.toggleFullScreen(nil)
+            .onChange(of: model.panTilt.isActive) { _, active in if active { focused = true } }
+            .onChange(of: model.canPanTilt) { _, can in if !can { model.panTilt.stop() } }
+            .onAppear {
+                focused = true
+                #if DEBUG
+                // `--demo-edit-plan`: the running session's schedule open for edits (UI checks).
+                if CommandLine.arguments.contains("--demo-edit-plan") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { ui.editSessionPlan(model) }
+                }
+                // `--demo-camera-only`: «Только камера»; `--demo-pan-tilt` (with `--demo-camera-modes`): the turning mode on.
+                if CommandLine.arguments.contains("--demo-camera-only") { ui.cameraOnly = true }
+                if CommandLine.arguments.contains("--demo-pan-tilt") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { model.panTilt.start() }
+                }
+                if CommandLine.arguments.contains("--demo-panel-sweep") { Task { await sweepPanel() } }
+                if CommandLine.arguments.contains("--demo-fold-cycle") { Task { await foldCycle() } }
+                if CommandLine.arguments.contains("--demo-window-cycle") { ConsoleToolbarAudit.startOnce() }
+                // `--demo-full-screen=<seconds>`: the window in full screen for that long (the header's checks there).
+                if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--demo-full-screen=") })?.dropFirst(19),
+                   let seconds = Double(raw) {
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        let window = NSApp.windows.first { $0.isVisible && $0.toolbar != nil }
+                        window?.toggleFullScreen(nil)
+                        try? await Task.sleep(for: .seconds(seconds))
+                        window?.toggleFullScreen(nil)
+                    }
+                }
+                // `--demo-window-size <width>x<height>`: the window at that size (the panel in a tall or short window).
+                let args = CommandLine.arguments
+                if let i = args.firstIndex(of: "--demo-window-size"), i + 1 < args.count {
+                    let size = args[i + 1].split(separator: "x").compactMap { Double($0) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        guard size.count == 2, let window = NSApp.windows.first(where: { $0.isVisible && $0.toolbar != nil }) else { return }
+                        window.setFrame(NSRect(origin: window.frame.origin, size: CGSize(width: size[0], height: size[1])), display: true)
+                    }
+                }
+                #endif
+            }
+            // A training started from a linked iPhone: the review of its schedule is over here too.
+            .onChange(of: model.session != nil) { _, running in
+                if running {
+                    ui.reviewingPlan = false
+                    // The training needs its readout and timeline.
+                    ui.cameraOnly = false
+                } else {
+                    // Ended elsewhere (finished on the iPhone, the last break ran out): these would act on no training,
+                    // and «Отменить без сохранения» would delete a recording started after it.
+                    ui.confirmFinish = false
+                    ui.editingSessionPlan = nil
                 }
             }
-            // `--demo-window-size <width>x<height>`: the window at that size (the panel in a tall or short window).
-            let args = CommandLine.arguments
-            if let i = args.firstIndex(of: "--demo-window-size"), i + 1 < args.count {
-                let size = args[i + 1].split(separator: "x").compactMap { Double($0) }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    guard size.count == 2, let window = NSApp.windows.first(where: { $0.isVisible && $0.toolbar != nil }) else { return }
-                    window.setFrame(NSRect(origin: window.frame.origin, size: CGSize(width: size[0], height: size[1])), display: true)
-                }
+            // The menu's «Фальстарт» greys out when the trainer's window outside closes.
+            .task(id: model.session?.phase) { await ui.watchFalseStartWindow(model) }
+            .task(id: model.settings.streamName) { await model.refreshXiaomiQuality() }
+            // The modes and turning of the camera on screen (the second one's too, after the switcher).
+            .task(id: model.cameraModesKey) {
+                model.panTilt.stop()
+                await model.refreshCameraModes()
             }
-            #endif
-        }
-        // A training started from a linked iPhone: the review of its schedule is over here too.
-        .onChange(of: model.session != nil) { _, running in
-            if running {
-                ui.reviewingPlan = false
-                // The training needs its readout and timeline.
-                ui.cameraOnly = false
-            } else {
-                // Ended elsewhere (finished on the iPhone, the last break ran out): these would act on no training,
-                // and «Отменить без сохранения» would delete a recording started after it.
-                ui.confirmFinish = false
-                ui.editingSessionPlan = nil
+            .task(id: model.settings.secondStreamName) { await model.refreshSecondCameraSource() }
+    }
+
+    private func withSheets(_ content: some View) -> some View {
+        @Bindable var ui = ui
+        return content
+            .sheet(isPresented: $ui.reviewingPlan, onDismiss: { focused = true }) {
+                MacPlanReviewSheet(plan: pendingPlanBinding,
+                                   onStart: { ui.startPending(model) },
+                                   onDone: { ui.reviewingPlan = false })
+                    .environment(model)
             }
-        }
-        // The menu's «Фальстарт» greys out when the trainer's window outside closes.
-        .task(id: model.session?.phase) { await ui.watchFalseStartWindow(model) }
-        .task(id: model.settings.streamName) { await model.refreshXiaomiQuality() }
-        // The modes and turning of the camera on screen (the second one's too, after the switcher).
-        .task(id: model.cameraModesKey) {
-            model.panTilt.stop()
-            await model.refreshCameraModes()
-        }
-        .task(id: model.settings.secondStreamName) { await model.refreshSecondCameraSource() }
-        .sheet(isPresented: $ui.reviewingPlan, onDismiss: { focused = true }) {
-            MacPlanReviewSheet(plan: pendingPlanBinding,
-                               onStart: { ui.startPending(model) },
-                               onDone: { ui.reviewingPlan = false })
-                .environment(model)
-        }
-        .sheet(item: $ui.editingSessionPlan, onDismiss: { focused = true }) { _ in
-            MacPlanReviewSheet(plan: Binding(get: { ui.editingSessionPlan ?? TrainingPlan() }, set: { ui.editingSessionPlan = $0 })
-                                .keepingCommonEntriesScope,
-                               fixedExits: model.session?.fixedExitCount ?? 0,
-                               onStart: { ui.saveSessionPlan(model) },
-                               onDone: { ui.editingSessionPlan = nil })
-                .environment(model)
-        }
-        #if !WP_NO_XIAOMI
-        .sheet(isPresented: $ui.showXiaomiSignIn, onDismiss: { focused = true }) {
-            SetupXiaomiSignInSheet(onSignedIn: { _ in
-                ui.showXiaomiSignIn = false
-                // Straight to the account's cameras.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ui.showCameraPicker = true }
-            })
-            .environment(model)
-            .environment(ui)
-        }
-        #endif
-        .sheet(isPresented: $ui.showSecondCameraPicker, onDismiss: { focused = true }) {
-            MacCameraPickerSheet(target: .second) { model.showCamera(second: true) }
-        }
-        .sheet(isPresented: $ui.showCameraPicker, onDismiss: { focused = true }) {
-            MacCameraPickerSheet()
+            .sheet(item: $ui.editingSessionPlan, onDismiss: { focused = true }) { _ in
+                MacPlanReviewSheet(plan: Binding(get: { ui.editingSessionPlan ?? TrainingPlan() }, set: { ui.editingSessionPlan = $0 })
+                                    .keepingCommonEntriesScope,
+                                   fixedExits: model.session?.fixedExitCount ?? 0,
+                                   onStart: { ui.saveSessionPlan(model) },
+                                   onDone: { ui.editingSessionPlan = nil })
+                    .environment(model)
+            }
+            #if !WP_NO_XIAOMI
+            .sheet(isPresented: $ui.showXiaomiSignIn, onDismiss: { focused = true }) {
+                SetupXiaomiSignInSheet(onSignedIn: { _ in
+                    ui.showXiaomiSignIn = false
+                    // Straight to the account's cameras.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ui.showCameraPicker = true }
+                })
                 .environment(model)
                 .environment(ui)
-        }
-        .sheet(item: lastRecordBinding, onDismiss: { focused = true }) { record in
-            MacSummarySheet(record: record, onClose: { model.lastRecord = nil })
-                .environment(model)
-        }
-        .sheet(item: lastClipBinding, onDismiss: { focused = true }) { clip in
-            MacClipSavedSheet(clip: clip,
-                              onHistory: { model.lastClip = nil; openWindow(id: "history") },
-                              onClose: { model.lastClip = nil })
-                .environment(model)
-        }
-        .alert("Finish Training?", isPresented: $ui.confirmFinish) {
-            Button("Finish and Save") { model.finishSession() }
-            Button("Cancel Without Saving", role: .destructive) { model.abandonSession() }
-            Button("Continue", role: .cancel) {}
-        } message: {
-            Text("Recording will stop; the log and video will be saved to History.")
-        }
-        // Return keeps the recording going: a stop needs its own click.
-        .alert("Stop recording?", isPresented: $ui.confirmStopRecording) {
-            Button("Keep Recording", role: .cancel) {}
-                .keyboardShortcut(.defaultAction)
-            Button("Stop Recording", role: .destructive) { model.stopRecording(deleteFile: false) }
-        } message: {
-            Text(model.session != nil ? "The training goes on without video. What has been recorded so far will be kept." : "The video will be saved to History.")
-        }
-        // Stopped elsewhere (from the iPhone, by «Завершить»): nothing left to stop.
-        .onChange(of: model.isRecordingNow) { _, recording in if !recording { ui.confirmStopRecording = false } }
-        .alert("Error", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
-        .background(MinimizedPanelHook(model: model, ui: ui))
+            }
+            #endif
+            .sheet(isPresented: $ui.showSecondCameraPicker, onDismiss: { focused = true }) {
+                MacCameraPickerSheet(target: .second) { model.showCamera(second: true) }
+            }
+            .sheet(isPresented: $ui.showCameraPicker, onDismiss: { focused = true }) {
+                MacCameraPickerSheet()
+                    .environment(model)
+                    .environment(ui)
+            }
+            .sheet(item: lastRecordBinding, onDismiss: { focused = true }) { record in
+                MacSummarySheet(record: record, onClose: { model.lastRecord = nil })
+                    .environment(model)
+            }
+            .sheet(item: lastClipBinding, onDismiss: { focused = true }) { clip in
+                MacClipSavedSheet(clip: clip,
+                                  onHistory: { model.lastClip = nil; openWindow(id: "history") },
+                                  onClose: { model.lastClip = nil })
+                    .environment(model)
+            }
+            .alert("Finish Training?", isPresented: $ui.confirmFinish) {
+                Button("Finish and Save") { model.finishSession() }
+                Button("Cancel Without Saving", role: .destructive) { model.abandonSession() }
+                Button("Continue", role: .cancel) {}
+            } message: {
+                Text("Recording will stop; the log and video will be saved to History.")
+            }
+            // Return keeps the recording going: a stop needs its own click.
+            .alert("Stop recording?", isPresented: $ui.confirmStopRecording) {
+                Button("Keep Recording", role: .cancel) {}
+                    .keyboardShortcut(.defaultAction)
+                Button("Stop Recording", role: .destructive) { model.stopRecording(deleteFile: false) }
+            } message: {
+                Text(model.session != nil ? "The training goes on without video. What has been recorded so far will be kept." : "The video will be saved to History.")
+            }
+            // Stopped elsewhere (from the iPhone, by «Завершить»): nothing left to stop.
+            .onChange(of: model.isRecordingNow) { _, recording in if !recording { ui.confirmStopRecording = false } }
+            .alert("Error", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(model.errorMessage ?? "")
+            }
+            .background(MinimizedPanelHook(model: model, ui: ui))
     }
 
     // MARK: - Parts
+
+    /// The camera just as wide as the picture by default; the edge drags wider for a timer read from
+    /// across the room, or past the narrowest to «Только камера» (back with «Панели», Esc or ⇧⌘F).
+    private var sidePanel: some View {
+        let range = ConsolePanelLayout.widthRange(window: windowWidth)
+        let width = panelWidth(in: range)
+        return HStack(spacing: 0) {
+            TrainingPanelEdge(width: Binding(get: { Double(width) }, set: { draggedPanelWidth = $0 }),
+                              range: range, canFold: model.session == nil && model.settings.isConfigured) {
+                withAnimation(ConsolePanelLayout.foldAnimation) { ui.cameraOnly = true }
+            }
+            rightPanel
+                .frame(width: width)
+        }
+        // Not while it slides away: the place it leaves for is off the window.
+        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minX }) { if !self.clipMode { panelEdge = $0 } }
+        .transition(.move(edge: .trailing))
+    }
 
     /// The dragged width, or the one that leaves the camera the picture's width; within what the window allows.
     private func panelWidth(in range: ClosedRange<CGFloat>) -> CGFloat {
@@ -505,43 +526,14 @@ struct MacConsoleView: View {
     /// The session's capsule at the window's buttons; the camera's island right before the panel's edge; the panel's
     /// groups over the panel at the window's edge: a new version (the app from GitHub) · recording and sound · the linked
     /// iPhone · history and finishing.
+    @available(macOS 26, *)
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            SessionCapsule(identity: identity, lights: lights, room: capsuleRoom) { read in
-                if read != lights { lights = read }
-            }
-        }
-        .sharedBackgroundVisibility(.hidden)
+        ToolbarItem(placement: .navigation) { capsuleItem }
+            .sharedBackgroundVisibility(.hidden)
         ToolbarSpacer(.flexible)
-        ToolbarItem {
-            // The island, then a clear room as wide as the panel's groups leave over the panel: the island lands right
-            // before the panel's edge and follows it when the panel is resized. Without the panel, the usual gap.
-            HStack(spacing: 0) {
-                CameraIsland(onReconnect: { model.videoSize = nil; model.secondVideoSize = nil; reloadToken += 1 })
-                    .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { islandWidth = $0 }
-                    .offset(x: islandSlide)
-                    .background {
-                        ToolbarNeighboursProbe(token: toolbarToken) { read in
-                            var read = read
-                            // Without the panel the room after the island is fixed: the gap read is the toolbar's alone.
-                            if clipMode, let gap = places?.itemGap { read.itemGap = gap }
-                            // Only real moves: an update with the same places must not start another round.
-                            if read != places { places = read }
-                        }
-                    }
-                    .background(WindowLightsProbe { read in
-                        if abs((islandMinX ?? -100) - read.itemMinX) > 0.5 { islandMinX = read.itemMinX }
-                    })
-                Color.clear
-                    .frame(width: clipMode ? ConsolePanelLayout.clipModePad : ConsolePanelLayout.islandPad(
-                        buttonsWidth: buttonsWidth(level: foldLevel),
-                        itemGap: places?.itemGap ?? ConsolePanelLayout.defaultItemGap,
-                        edge: panelEdge, window: windowWidth), height: 1)
-                    .accessibilityHidden(true)
-            }
-        }
-        .sharedBackgroundVisibility(.hidden)
+        ToolbarItem { islandItem }
+            .sharedBackgroundVisibility(.hidden)
         let folded = clipMode ? [] : panelButtons.folded(foldLevel)
         let floating: Double = clipMode ? 1 : 0
         // «Обновление» (the app from GitHub) comes first, so the other groups keep their places when it goes.
@@ -571,6 +563,68 @@ struct MacConsoleView: View {
             HistoryFinishGroup(folded: folded, floating: floating, sweep: sweep(groupCount - 1))
         }
         .sharedBackgroundVisibility(.hidden)
+    }
+
+    /// The same pieces before macOS 26: its toolbar has no shared glass to turn off, and keeps its items apart by itself.
+    @ToolbarContentBuilder
+    private var legacyToolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) { capsuleItem }
+        ToolbarItem { islandItem }
+        let folded = clipMode ? [] : panelButtons.folded(foldLevel)
+        let floating: Double = clipMode ? 1 : 0
+        let first = panelButtons.update ? 1 : 0
+        #if WP_DIRECT
+        if panelButtons.update, let updater = AppUpdater.shared {
+            ToolbarItem {
+                UpdateGroup(updater: updater, folded: folded, floating: floating, sweep: sweep(0))
+            }
+        }
+        #endif
+        ToolbarItem {
+            RecordSoundGroup(folded: folded, floating: floating, sweep: sweep(first))
+        }
+        if panelButtons.devices != nil {
+            ToolbarItem {
+                LinkedDeviceGroup(folded: folded, floating: floating, sweep: sweep(first + 1))
+            }
+        }
+        ToolbarItem {
+            HistoryFinishGroup(folded: folded, floating: floating, sweep: sweep(groupCount - 1))
+        }
+    }
+
+    private var capsuleItem: some View {
+        SessionCapsule(identity: identity, lights: lights, room: capsuleRoom) { read in
+            if read != lights { lights = read }
+        }
+    }
+
+    /// The island, then a clear room as wide as the panel's groups leave over the panel: the island lands right
+    /// before the panel's edge and follows it when the panel is resized. Without the panel, the usual gap.
+    private var islandItem: some View {
+        HStack(spacing: 0) {
+            CameraIsland(onReconnect: { model.videoSize = nil; model.secondVideoSize = nil; reloadToken += 1 })
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { islandWidth = $0 }
+                .offset(x: islandSlide)
+                .background {
+                    ToolbarNeighboursProbe(token: toolbarToken) { read in
+                        var read = read
+                        // Without the panel the room after the island is fixed: the gap read is the toolbar's alone.
+                        if clipMode, let gap = places?.itemGap { read.itemGap = gap }
+                        // Only real moves: an update with the same places must not start another round.
+                        if read != places { places = read }
+                    }
+                }
+                .background(WindowLightsProbe { read in
+                    if abs((islandMinX ?? -100) - read.itemMinX) > 0.5 { islandMinX = read.itemMinX }
+                })
+            Color.clear
+                .frame(width: clipMode ? ConsolePanelLayout.clipModePad : ConsolePanelLayout.islandPad(
+                    buttonsWidth: buttonsWidth(level: foldLevel),
+                    itemGap: places?.itemGap ?? ConsolePanelLayout.defaultItemGap,
+                    edge: panelEdge, window: windowWidth), height: 1)
+                .accessibilityHidden(true)
+        }
     }
 }
 

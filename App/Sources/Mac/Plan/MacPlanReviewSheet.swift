@@ -223,7 +223,7 @@ private struct PaneDivider: View {
                 Color.clear
                     .frame(width: 9)
                     .contentShape(Rectangle())
-                    .pointerStyle(.columnResize)
+                    .macPointer(.column)
                     .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                         .onChanged { drag in
                             let from = start ?? min(range.upperBound, max(range.lowerBound, width))

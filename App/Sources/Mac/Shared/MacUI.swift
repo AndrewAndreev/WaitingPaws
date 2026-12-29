@@ -164,7 +164,7 @@ struct HUDButtonStyle: ButtonStyle {
             .background {
                 if let tint { shape.fill(tint) }
             }
-            .glassEffect(tint == nil ? Glass.regular.interactive() : Glass.clear.interactive(), in: shape)
+            .macGlass(tint == nil ? .regularInteractive : .clearInteractive, in: shape)
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }

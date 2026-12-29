@@ -391,7 +391,7 @@ struct SessionTimelineView: View {
             .onHover { inside in
                 if inside { hovered = edge } else if hovered == edge, drag == nil { hovered = nil }
             }
-            .pointerStyle(.frameResize(position: .trailing))
+            .macPointer(.trailingEdge)
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { value in resize(edge, by: value.translation.width, width: width, axis: axis) }

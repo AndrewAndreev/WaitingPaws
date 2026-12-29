@@ -52,7 +52,7 @@ struct MacWelcomeView: View {
         // The panels run up under the hidden title bar; the window itself stays 880×560.
         .ignoresSafeArea()
         .frame(width: 880, height: 560 - Self.titleBarHeight)
-        .containerBackground(.thickMaterial, for: .window)
+        .macWindowBackground(.thickMaterial)
         .sheet(item: $sheet) { sheet in
             Group {
                 switch sheet {

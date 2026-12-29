@@ -54,7 +54,7 @@ struct MacPlanTimelineEditor: View {
     @State private var staged: BlockEdge?
     @State private var viewport: CGFloat = 0
     @State private var offset: CGFloat = 0
-    @State private var position = ScrollPosition()
+    @State private var position = MacScrollPosition()
     @State private var pinch: Pinch?
 
     // MARK: Geometry
@@ -106,11 +106,11 @@ struct MacPlanTimelineEditor: View {
                     GeometryReader { geo in
                         ScrollView(.horizontal) {
                             lanes(width: geo.size.width, height: geo.size.height)
+                                .macScrollContent(position) { offset = $0 }
                         }
-                        .scrollPosition($position)
+                        .macScrollPosition($position) { offset = $0 }
                         .scrollIndicators(zoom > 1.001 ? .visible : .hidden)
                         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                        .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.x }) { _, x in offset = x }
                         .onChange(of: geo.size.width, initial: true) { _, width in viewport = width }
                         .background(OptionScrollZoom { factor, x in setZoom(zoom * factor, anchor: x) })
                         .simultaneousGesture(magnify)
@@ -124,7 +124,7 @@ struct MacPlanTimelineEditor: View {
             }
         }
         .background(Color(nsColor: .underPageBackgroundColor))
-        .pointerStyle(drag == nil ? nil : PointerStyle.frameResize(position: .trailing))
+        .macPointer(.trailingEdge, while: drag != nil)
         #if DEBUG
         .task { await debugStage() }
         #endif
@@ -494,7 +494,7 @@ struct MacPlanTimelineEditor: View {
                     if hovered == block.edge { hovered = nil }
                 }
             }
-            .pointerStyle(.frameResize(position: .trailing))
+            .macPointer(.trailingEdge)
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { value in resize(block, by: value.translation.width, pps: pps) }

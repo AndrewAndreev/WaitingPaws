@@ -117,7 +117,7 @@ struct TrainingPanelEdge: View {
             // starts at the same edge there as below.
             .background(Color(nsColor: .windowBackgroundColor))
             .contentShape(Rectangle())
-        .pointerStyle(.columnResize)
+        .macPointer(.column)
         .gesture(
             // Window coordinates: the edge moves under the pointer while dragging.
             DragGesture(minimumDistance: 1, coordinateSpace: .global)

@@ -31,7 +31,13 @@ struct MacHistoryWindow: View {
             content(rows: rows, selected: selected, isEmpty: isEmpty)
                 .navigationTitle("History")
                 .navigationSubtitle(subtitle)
-                .toolbar { toolbar(selected: selected, isEmpty: isEmpty) }
+                .toolbar {
+                    if #available(macOS 26, *) {
+                        toolbar(selected: selected, isEmpty: isEmpty)
+                    } else {
+                        legacyToolbar(selected: selected, isEmpty: isEmpty)
+                    }
+                }
                 .inspector(isPresented: Binding(get: { controller.showsInspector && !isEmpty },
                                                 set: { controller.showsInspector = $0 })) {
                     Group {
@@ -151,8 +157,31 @@ struct MacHistoryWindow: View {
 
     // MARK: Toolbar
 
+    @available(macOS 26, *)
     @ToolbarContentBuilder
     private func toolbar(selected: MacHistoryRow?, isEmpty: Bool) -> some ToolbarContent {
+        scopeItem(isEmpty: isEmpty)
+        logItems(selected: selected)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        deleteItem(selected: selected, isEmpty: isEmpty)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        inspectorItem(isEmpty: isEmpty)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        searchItem
+    }
+
+    /// Before macOS 26 the toolbar keeps its items apart by itself.
+    @ToolbarContentBuilder
+    private func legacyToolbar(selected: MacHistoryRow?, isEmpty: Bool) -> some ToolbarContent {
+        scopeItem(isEmpty: isEmpty)
+        logItems(selected: selected)
+        deleteItem(selected: selected, isEmpty: isEmpty)
+        inspectorItem(isEmpty: isEmpty)
+        searchItem
+    }
+
+    @ToolbarContentBuilder
+    private func scopeItem(isEmpty: Bool) -> some ToolbarContent {
         @Bindable var controller = controller
         ToolbarItem(placement: .principal) {
             Picker("Show", selection: $controller.scope) {
@@ -163,7 +192,10 @@ struct MacHistoryWindow: View {
             .fixedSize()
             .disabled(isEmpty)
         }
+    }
 
+    @ToolbarContentBuilder
+    private func logItems(selected: MacHistoryRow?) -> some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             if let selected, let record = selected.record, let text = selected.logText {
                 MacShareButton(.text(text, title: record.plan.title, subject: record.plan.title)) {
@@ -180,9 +212,10 @@ struct MacHistoryWindow: View {
             }
             .help(selected?.video != nil ? "Show the video in Finder" : selected?.record != nil ? "Show Log in Finder" : "Show the history folder in Finder")
         }
+    }
 
-        ToolbarSpacer(.fixed, placement: .primaryAction)
-
+    @ToolbarContentBuilder
+    private func deleteItem(selected: MacHistoryRow?, isEmpty: Bool) -> some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 if let selected {
@@ -198,18 +231,21 @@ struct MacHistoryWindow: View {
             .disabled(isEmpty)
             .help("Delete selected (⌫)")
         }
+    }
 
-        ToolbarSpacer(.fixed, placement: .primaryAction)
-
+    @ToolbarContentBuilder
+    private func inspectorItem(isEmpty: Bool) -> some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Button("Inspector", systemImage: "sidebar.trailing") { controller.showsInspector.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(isEmpty)
                 .help(controller.showsInspector ? "Hide inspector (⌥⌘I)" : "Show inspector (⌥⌘I)")
         }
+    }
 
-        ToolbarSpacer(.fixed, placement: .primaryAction)
-
+    @ToolbarContentBuilder
+    private var searchItem: some ToolbarContent {
+        @Bindable var controller = controller
         // Last in the toolbar, so at the window's edge: as wide as the inspector it sits on, which puts the buttons
         // above right before the inspector's edge; with the inspector closed, a plain field next to them.
         ToolbarItem(placement: .primaryAction) {
@@ -330,6 +366,7 @@ struct MacToolbarSearchField: View {
             }
         }
         .padding(.horizontal, 10)
+        .macToolbarField()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(prompt))
     }

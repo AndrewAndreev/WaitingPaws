@@ -127,7 +127,7 @@ private struct MinimizedStrip: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
-            GlassEffectContainer(spacing: 10) {
+            MacGlassContainer(spacing: 10) {
                 HStack(spacing: 12) {
                     Image(systemName: "pawprint.fill")
                         .font(.system(size: 13, weight: .semibold))
@@ -201,7 +201,7 @@ private struct MinimizedStrip: View {
                 .padding(.leading, 12)
                 .padding(.trailing, 10)
                 .frame(height: 58)
-                .glassEffect(.regular, in: .capsule)
+                .macGlass(.regular, in: Capsule())
             }
             .padding(10)
         }

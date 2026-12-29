@@ -428,7 +428,7 @@ private struct SettingsCameraCard: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 9)
                 .frame(height: 24)
-                .glassEffect(.regular, in: .capsule)
+                .macGlass(.regular, in: Capsule())
                 .padding(8)
             }
         }
@@ -442,7 +442,7 @@ private struct SettingsCameraCard: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 26, height: 24)
-                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .macGlass(.regularInteractive, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .help("Reconnect the camera")

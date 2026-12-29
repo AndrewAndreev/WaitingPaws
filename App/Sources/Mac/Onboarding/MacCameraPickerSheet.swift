@@ -404,7 +404,7 @@ private struct SetupPickerTile: View {
         ProgressView().controlSize(.mini).tint(.white)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
-            .glassEffect(.regular.tint(.black.opacity(0.25)), in: Capsule())
+            .macGlass(.regularTinted(.black.opacity(0.25)), in: Capsule())
             .environment(\.colorScheme, .dark)
     }
 }

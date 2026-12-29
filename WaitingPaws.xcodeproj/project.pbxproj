@@ -18,6 +18,7 @@
 		0A6F5ABF623344A7262E9307 /* CameraPanTilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A126E5AF78BEE277CC91B1A6 /* CameraPanTilt.swift */; };
 		0A8569E541657B396F606530 /* WaitingPawsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9C9680E83C89D28AB3F3B99D /* WaitingPawsCore */; };
 		0AD1CD73A6DD1C01A2B7C695 /* SessionHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A543FFBD67D604BF950292 /* SessionHUD.swift */; };
+		0CD16D4CE7081DA4F54BDFAC /* MacCompat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 017A7A97FAF53C7C0D4D9744 /* MacCompat.swift */; };
 		0CF17D71AB159A90FED95885 /* SetupKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 363380F0C18A871DAEBE09A7 /* SetupKit.swift */; };
 		0EC2986C7F1ABF5F2A6E6F18 /* PanTiltPad.swift in Sources */ = {isa = PBXBuildFile; fileRef = C12AA8AD184DFA81BBF19749 /* PanTiltPad.swift */; };
 		0F27B707150DF71743612E5E /* AppUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CB1326D5D8D229C6136BA8C /* AppUpdater.swift */; };
@@ -85,6 +86,7 @@
 		37A35BE245FE8E8A61A6758F /* Acknowledgements.txt in Resources */ = {isa = PBXBuildFile; fileRef = 5EC3D18A3329671AE524D52A /* Acknowledgements.txt */; };
 		38048302C7C286187CB0F576 /* AboutViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB09408266FBD3CE9B6B8826 /* AboutViews.swift */; };
 		3827503EDD3396DD1D56CE5D /* MacPlanReviewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28FDC5895F54428AAD643933 /* MacPlanReviewSheet.swift */; };
+		389678DE452675B3B9EFE44A /* MacCompat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 017A7A97FAF53C7C0D4D9744 /* MacCompat.swift */; };
 		38C28DF7359EA3529CF915AA /* MacRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81A6B39818DB94C898964AF2 /* MacRootView.swift */; };
 		38D6C97B6C7E48BAF2ABDE3D /* VideoPreparationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC4824E50726B55F2CABBDA /* VideoPreparationViews.swift */; };
 		38FD25FEBDF1B3E69F80FA12 /* DurationField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E1A8877B9AD4ACCCA9AE763 /* DurationField.swift */; };
@@ -177,6 +179,7 @@
 		7ADEB6214CBE9D22BDA3921F /* SetupCommon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A837352B67FA611D8111C00 /* SetupCommon.swift */; };
 		7AE4B75A5F0B841DA37CA766 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1261108E95A90E5810FED4AD /* PrivacyInfo.xcprivacy */; };
 		7AF1FC9CE7DF588C42176EF3 /* AppModel+PanTilt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 346A8A39B13E33AAF999D38E /* AppModel+PanTilt.swift */; };
+		7C0FAE5F3A12284830859A4E /* MacCompat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 017A7A97FAF53C7C0D4D9744 /* MacCompat.swift */; };
 		7C5E844445801042A84D4CD7 /* AppUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CB1326D5D8D229C6136BA8C /* AppUpdater.swift */; };
 		7DAE02536A3B4738ECA07D06 /* SyncIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D5E56CC601BE031A3D48DF0 /* SyncIdentity.swift */; };
 		7DEF204DF55B922C66463EBB /* CameraPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EB15E742A63332D0305C49E /* CameraPickerView.swift */; };
@@ -365,6 +368,7 @@
 /* Begin PBXFileReference section */
 		01122BD8A48CF9189911C5CE /* PhotoLibrarySaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibrarySaver.swift; sourceTree = "<group>"; };
 		0127E9EA89A5E7E309D8EE8F /* BroadcastVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadcastVideo.swift; sourceTree = "<group>"; };
+		017A7A97FAF53C7C0D4D9744 /* MacCompat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCompat.swift; sourceTree = "<group>"; };
 		01FB3F4D076095A1AA0D6891 /* PlanEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanEditorView.swift; sourceTree = "<group>"; };
 		04F2CC6C4D3C383081A36A11 /* BroadcastController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BroadcastController.swift; sourceTree = "<group>"; };
 		0CB1326D5D8D229C6136BA8C /* AppUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdater.swift; sourceTree = "<group>"; };
@@ -725,6 +729,7 @@
 			isa = PBXGroup;
 			children = (
 				67C46490ED793F437A72C93B /* LiveSessionModel.swift */,
+				017A7A97FAF53C7C0D4D9744 /* MacCompat.swift */,
 				1A6A10316003D7B9694E2D64 /* MacShare.swift */,
 				2D6A82A48DDE5C69EEC2D9E8 /* MacUI.swift */,
 			);
@@ -1118,6 +1123,7 @@
 				908A4752DD246826DC468FDD /* LogMirror.swift in Sources */,
 				473AD97AF9885AECBAEF0BC8 /* MacCameraArea.swift in Sources */,
 				8FFE05025837B6EB9C8EFC24 /* MacCameraPickerSheet.swift in Sources */,
+				0CD16D4CE7081DA4F54BDFAC /* MacCompat.swift in Sources */,
 				3C2C291FDBDB142AA9910F71 /* MacConsoleView.swift in Sources */,
 				5A2150E42293E4512371DA05 /* MacExitInspector.swift in Sources */,
 				A56DA8369E589B98950B0375 /* MacHistoryDebug.swift in Sources */,
@@ -1223,6 +1229,7 @@
 				4202EDB0B3A165BA78EFB4AB /* LogMirror.swift in Sources */,
 				53E050F689CD9C6E8BEECB90 /* MacCameraArea.swift in Sources */,
 				FEFD6E6763997E2936FFAE24 /* MacCameraPickerSheet.swift in Sources */,
+				389678DE452675B3B9EFE44A /* MacCompat.swift in Sources */,
 				692A59018D536EDEC2A1901F /* MacConsoleView.swift in Sources */,
 				E117838967686D96D2EDEB59 /* MacExitInspector.swift in Sources */,
 				A7F87679F35F59F6E8C58775 /* MacHistoryDebug.swift in Sources */,
@@ -1339,6 +1346,7 @@
 				1B45915553565FDD60456B02 /* LogMirror.swift in Sources */,
 				3D02A0EC6348B36CDB24C029 /* MacCameraArea.swift in Sources */,
 				59B9A6D75E43BA6D00482A3C /* MacCameraPickerSheet.swift in Sources */,
+				7C0FAE5F3A12284830859A4E /* MacCompat.swift in Sources */,
 				30DA9B7C10D3A01F1A1A0AF0 /* MacConsoleView.swift in Sources */,
 				411CEC96E56962966008B0A3 /* MacExitInspector.swift in Sources */,
 				26878B09577BBEE4588B8F69 /* MacHistoryDebug.swift in Sources */,
@@ -1515,7 +1523,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -1605,7 +1613,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;

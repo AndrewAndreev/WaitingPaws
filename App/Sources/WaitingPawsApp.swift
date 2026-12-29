@@ -33,6 +33,7 @@ struct WaitingPawsApp: App {
         // «Пульт»: camera, readout, the session timeline.
         Window("Waiting Paws", id: "main") {
             MacMainWindow()
+                .macWindowBehavior()
                 .debugRetinaWindow()
                 .environment(model)
                 .environment(ui)
@@ -44,12 +45,13 @@ struct WaitingPawsApp: App {
         .defaultSize(width: 1440, height: 860)
         // The items carry their own titles; AppKit's «Значок и текст» would add a second row of labels and break
         // the title, so the toolbar's display-mode menu is turned off.
-        .windowToolbarLabelStyle(fixed: .iconOnly)
+        .macToolbarIconsOnly()
         .commands { MacCommands(model: model, ui: ui) }
 
         // First launch: sign in to Xiaomi or pick a go2rtc stream (Xcode-style welcome window).
         Window("Welcome to Waiting Paws", id: "welcome") {
             MacWelcomeView()
+                .macWindowBehavior(restorable: false)
                 .debugRetinaWindow()
                 .environment(model)
                 .environment(ui)
@@ -60,11 +62,11 @@ struct WaitingPawsApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         // Opened by the main window when no camera is set up; never on its own or restored from last time.
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
+        .macOpenedByAppOnly()
 
         Window("History", id: "history") {
             MacHistoryWindow()
+                .macWindowBehavior(restorable: false)
                 .debugRetinaWindow()
                 .environment(model)
                 .environment(ui)
@@ -72,10 +74,9 @@ struct WaitingPawsApp: App {
                 .tint(MacPalette.accent)
         }
         .defaultSize(width: 1360, height: 840)
-        .windowToolbarLabelStyle(fixed: .iconOnly)
+        .macToolbarIconsOnly()
         // Only from the toolbar button / ⌘Y — not at launch, not restored from the previous session.
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
+        .macOpenedByAppOnly()
 
         Settings {
             MacSettingsView()
@@ -85,7 +86,7 @@ struct WaitingPawsApp: App {
                 .environment(\.locale, Self.locale)
                 .tint(MacPalette.accent)
         }
-        .windowToolbarLabelStyle(fixed: .iconOnly)
+        .macToolbarIconsOnly()
         #else
         WindowGroup {
             RootView()

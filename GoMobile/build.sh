@@ -106,7 +106,8 @@ go mod tidy >/dev/null
 # Build next to the sources and swap at the end, so an Xcode build started meanwhile still finds the old one.
 NEW="$BUILD/Go2RTC.xcframework"
 rm -rf "$NEW"
-gomobile bind -target ios,iossimulator,macos -iosversion 17.0 -ldflags="-s -w" -o "$NEW" ./mobile
+# The C parts of the macOS slice take their oldest macOS from here (the app's, project.yml); without it, this Mac's own.
+MACOSX_DEPLOYMENT_TARGET=14.0 gomobile bind -target ios,iossimulator,macos -iosversion 17.0 -ldflags="-s -w" -o "$NEW" ./mobile
 mkdir -p "$(dirname "$OUT")" # Frameworks/ is not in git: a fresh clone has none
 rm -rf "$OUT" "$STAMP"
 mv "$NEW" "$OUT"

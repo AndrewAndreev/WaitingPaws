@@ -5,8 +5,9 @@ options:
   developmentLanguage: en
   deploymentTarget:
     iOS: "17.0"
-    # The Mac UI uses macOS 26 APIs (Liquid Glass, toolbar spacers, window launch behaviour).
-    macOS: "26.0"
+    # The oldest macOS Apple still patches (14.8.10, 21 December 2026). The Mac UI is drawn for macOS 26 (Liquid Glass,
+    # toolbar spacers, window launch behaviour); the older ones get stand-ins from App/Sources/Mac/Shared/MacCompat.swift.
+    macOS: "14.0"
   createIntermediateGroups: true
   groupSortPosition: top
   generateEmptyDirectories: true
