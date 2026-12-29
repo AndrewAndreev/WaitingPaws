@@ -1402,6 +1402,8 @@ final class P2PMailbox {
     func watch(_ boxes: Set<String>) {
         guard boxes != watched else { return }
         watched = boxes
+        // As everywhere here: no iCloud in previews and UI checks (an unsigned copy is stopped for asking).
+        guard !AppModel.isUIPreview else { return }
         for box in boxes.subtracting(subscribed) { subscribe(box) }
         if boxes.isEmpty {
             pollTask?.cancel()

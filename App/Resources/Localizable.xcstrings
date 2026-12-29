@@ -384,6 +384,16 @@
         }
       }
     },
+    "%@ is the main iPhone and is offline. It marks the exits again once it is back." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — основной, но сейчас не на связи. Вернётся и снова будет отмечать выходы."
+          }
+        }
+      }
+    },
     "%@ keeps recording" : {
       "localizations" : {
         "ru" : {
