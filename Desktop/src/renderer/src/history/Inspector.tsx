@@ -5,39 +5,25 @@ import { ExitResult, SessionLogFormatter, type TrainingRecord } from '@core/sess
 import { call, ui, useStore } from '../store'
 import { formatTime } from '../model'
 import { formatBytes } from '../format'
+import { ChevronDownIcon, CopyFileIcon, FalseStartIcon, FolderIcon, InspectorIcon, PlayFilledIcon } from '../ui/icons'
+import { Button, Spinner, Tooltip } from '../ui/kit'
 import {
-  CheckIcon,
-  ChevronDownIcon,
-  CopyFileIcon,
-  CopyIcon,
-  DeleteIcon,
-  DoneCircleIcon,
-  FalseStartFilledIcon,
-  FolderIcon,
-  InspectorIcon,
-  PlayFilledIcon,
-  VideoOffIcon,
-} from '../ui/icons'
-import { Button, Menu, MenuContent, MenuItem, MenuTrigger, Spinner, Tooltip } from '../ui/kit'
-import {
-  awayText,
   breakIsOff,
-  completedExits,
+  exitMarks,
   exitOffset,
-  falseStarts,
-  keyOf,
-  longestPlanned,
-  longestStay,
+  freeNotes,
   recordDuration,
   recordingStart,
+  stripMarks,
   stripSegments,
   stripTicks,
+  type ClipFile,
   type HistoryRow,
-  type StripSegment,
 } from './logic'
-import { longDay } from './format'
+import { whenText } from './format'
 import { useMedia, videoURL } from './media'
 import { recoveryTitle, remainingText } from './recovery'
+import { recordingReport } from './report'
 import { ProgressBar } from '../shell/UpdateButton'
 import type { PartsRecovery } from '@shared/api'
 import { historyUI, player, useHistoryUI, usePlayer } from './state'
@@ -45,28 +31,32 @@ import type { RowActions } from './HistoryTable'
 import { useDelayed } from './useDelayed'
 import { useSize } from './useSize'
 
-/// Details pane of the selected row (MacHistoryInspector): video with the exit strip, totals, the per-exit log
-/// for the trainer, the file and delete. `recovery`: the video is being put back together from the parts a crash left
+/// Details pane of the selected row (MacHistoryInspector): the video, when there is one, with the exit strip, the title
+/// with when, how long and who, the per-exit log, the file. Deleting is the toolbar's, the row's menu and the Delete
+/// key: one place, not a button here too. `recovery`: the video is being put back together from the parts a crash left
 /// (`AppBackend.recoverLeftoverParts`); `recoveredParts`: it was, from that many.
 export function Inspector({
   row,
+  clips,
   preparing,
   recovery,
   recoveredParts,
   actions,
+  onSelectClip,
 }: {
   row: HistoryRow | null
+  clips: readonly ClipFile[]
   preparing: boolean
   recovery: PartsRecovery | null
   recoveredParts: number | null
   actions: RowActions
+  onSelectClip: (fileName: string) => void
 }) {
   if (!row) {
     return (
       <div className="empty-state hinspector__empty">
         <InspectorIcon style={{ width: 32, height: 32 }} />
         <div className="empty-state__title">{t('Nothing Selected')}</div>
-        <div>{t('Select a training or a recording in the table.')}</div>
       </div>
     )
   }
@@ -74,29 +64,29 @@ export function Inspector({
   return (
     <div className="hinspector__content">
       <div className="hinspector__top">
-        {row.video ? <VideoPlayer fileName={row.video.fileName} exists={row.video.exists} preparing={preparing} recovery={recovery} /> : <NoVideo record={record} />}
+        {/* Without a video, nothing in its place: the row's missing thumbnail says it. */}
+        {row.video && <VideoPlayer fileName={row.video.fileName} exists={row.video.exists} preparing={preparing} recovery={recovery} />}
         {record && <Strip row={row} record={record} />}
-        <div className="hinspector__heading">
-          <div className="hinspector__title selectable">{row.title}</div>
-          <div className="muted tabular">{longDay(row)}</div>
+        {/* «Тренировка на пятницу · Аня / Марк», «Пт, 2 окт. · 18:36–19:04 · 28 мин»: the trainers and the length are
+            what the table leaves out. */}
+        <div className="hinspector__heading selectable">
+          <div className="hinspector__line" title={row.trainers ? `${row.title} · ${row.trainers}` : row.title}>
+            <span className="hinspector__title">{row.title}</span>
+            {row.trainers && <span className="hinspector__trainers muted">{' · ' + row.trainers}</span>}
+          </div>
+          <div className="hinspector__when muted tabular">{whenText(row)}</div>
         </div>
       </div>
       {record && (
-        <Section id="summary" title={t('Summary')}>
-          <Totals record={record} />
-        </Section>
-      )}
-      {record && (
         <Section id="log" title={t('Log')}>
-          <ExitLog row={row} record={record} actions={actions} />
+          <ExitLog row={row} record={record} />
         </Section>
       )}
-      <Section id="video" title={t('Video')}>
-        <VideoInfoSection row={row} preparing={preparing} recovery={recovery} recoveredParts={recoveredParts} actions={actions} />
-      </Section>
-      <div className="hinspector__footer">
-        <DeleteButton row={row} actions={actions} />
-      </div>
+      {row.video && (
+        <Section id="video" title={t('Video')}>
+          <VideoInfoSection row={row} clips={clips} preparing={preparing} recovery={recovery} recoveredParts={recoveredParts} actions={actions} onSelectClip={onSelectClip} />
+        </Section>
+      )}
     </div>
   )
 }
@@ -201,25 +191,11 @@ function VideoPlayer({ fileName, exists, preparing, recovery }: { fileName: stri
   )
 }
 
-function NoVideo({ record }: { record: TrainingRecord | null }) {
-  return (
-    <div className="hnovideo">
-      <VideoOffIcon />
-      <div>
-        <div>{t('No video')}</div>
-        <div className="faint" style={{ fontSize: 12 }}>
-          {record?.recordingFileName ? t('Video file deleted') : t('Recording was off')}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 // MARK: - Exit strip
 
-/// The training laid along its recording (MacHistoryExitStrip): walks to the door, time behind it (numbered),
-/// false starts, breaks. The bar follows the video; a click on an exit jumps to it, a click or drag on the track
-/// seeks.
+/// The training laid along its recording (MacHistoryExitStrip): walks to the door, time behind it (numbered), false
+/// starts, breaks, and what the owner marked from behind the door as dots on it. The bar follows the video; a click or
+/// drag seeks, a click on a dot goes to that moment.
 function Strip({ row, record }: { row: HistoryRow; record: TrainingRecord }) {
   const video = row.video
   const loaded = usePlayer((state) => (video ? state.loaded === video.fileName : false))
@@ -228,6 +204,7 @@ function Strip({ row, record }: { row: HistoryRow; record: TrainingRecord }) {
   const base = video ? recordingStart(record) : record.startedAt
   const total = video ? video.duration ?? (record.finishedAt - base) / 1000 : recordDuration(record)
   const segments = stripSegments(record, base, total)
+  const marks = stripMarks(record, base, total)
   const width = size.width
   const x = (offset: number) => width * Math.min(1, Math.max(0, offset / Math.max(1, total)))
   const ticks = stripTicks(base, total, width)
@@ -245,7 +222,16 @@ function Strip({ row, record }: { row: HistoryRow; record: TrainingRecord }) {
         {width > 0 &&
           segments
             .filter((segment) => segment.kind === 'away' || segment.kind === 'falseStart')
-            .map((segment) => <Marker key={segment.id} segment={segment} left={Math.min(Math.max(7, x((segment.start + segment.end) / 2)), width - 7)} canSeek={canSeek} />)}
+            .map((segment) => (
+              <span
+                key={segment.id}
+                className={'hstrip__marker' + (segment.kind === 'falseStart' ? ' hstrip__marker--false' : '')}
+                style={{ left: Math.min(Math.max(7, x((segment.start + segment.end) / 2)), width - 7) }}
+                title={segment.kind === 'falseStart' ? t('Exit %lld: false start', segment.exit) : t('Exit %lld', segment.exit)}
+              >
+                {segment.kind === 'falseStart' ? <FalseStartIcon /> : segment.exit}
+              </span>
+            ))}
       </div>
       <div
         className={'hstrip__track' + (canSeek ? ' hstrip__track--seekable' : '')}
@@ -268,6 +254,19 @@ function Strip({ row, record }: { row: HistoryRow; record: TrainingRecord }) {
               />
             ))}
         </div>
+        {width > 0 &&
+          marks.map((mark) => (
+            <Tooltip key={mark.id} content={`${exitName(mark.exit, mark.attempt)} · ${mark.text}`} side="top">
+              <span
+                className={'hstrip__mark hstrip__mark--' + mark.tone}
+                style={{ left: Math.min(Math.max(4.5, x(mark.offset)), width - 4.5) }}
+                onPointerDown={(event) => {
+                  event.stopPropagation()
+                  if (canSeek) player.seek(mark.offset)
+                }}
+              />
+            </Tooltip>
+          ))}
         {canSeek && width > 0 && <span className="hstrip__playhead" style={{ left: x(time) }} />}
       </div>
       <div className="hstrip__ticks">
@@ -281,23 +280,9 @@ function Strip({ row, record }: { row: HistoryRow; record: TrainingRecord }) {
   )
 }
 
-function Marker({ segment, left, canSeek }: { segment: StripSegment; left: number; canSeek: boolean }) {
-  const help = segment.kind === 'falseStart' ? t('Exit %lld: false start', segment.exit) : t('Exit %lld', segment.exit)
-  return (
-    <Tooltip content={canSeek ? t('%@. Click to jump to this exit in the video.', help) : help} side="top">
-      <button
-        type="button"
-        tabIndex={-1}
-        className={'hstrip__marker' + (segment.kind === 'falseStart' ? ' hstrip__marker--false' : '')}
-        style={{ left }}
-        disabled={!canSeek}
-        aria-label={help}
-        onClick={() => player.seek(segment.jump)}
-      >
-        {segment.kind === 'falseStart' ? <FalseStartFilledIcon /> : segment.exit}
-      </button>
-    </Tooltip>
-  )
+/// «Выход 3», «Выход 7, попытка 2».
+function exitName(number: number, attempt: number): string {
+  return attempt > 1 ? t('Exit %lld, attempt %lld', number, attempt) : t('Exit %lld', number)
 }
 
 // MARK: - Sections
@@ -310,37 +295,17 @@ function Section({ id, title, children }: { id: string; title: string; children:
         type="button"
         className="hsection__header"
         aria-expanded={!collapsed}
+        aria-label={collapsed ? t('Expand “%@”', title) : t('Collapse “%@”', title)}
         onClick={() => {
           const list = historyUI.get().collapsed
           historyUI.set({ collapsed: collapsed ? list.filter((item) => item !== id) : [...list, id] })
         }}
       >
-        <span className="section-title">{title}</span>
+        <span className="hsection__title">{title}</span>
         <ChevronDownIcon className={'hsection__chevron' + (collapsed ? ' hsection__chevron--collapsed' : '')} />
       </button>
       {!collapsed && <div className="hsection__body">{children}</div>}
     </section>
-  )
-}
-
-function Totals({ record }: { record: TrainingRecord }) {
-  const count = falseStarts(record)
-  return (
-    <dl className="hfacts">
-      {record.plan.trainers && <Fact label={t('Trainers')} value={record.plan.trainers} />}
-      <Fact label={t('Exits')} value={t('%lld of %lld planned', completedExits(record), record.plan.exits.length)} />
-      <Fact label={t('False Starts')} value={<span style={count ? { color: 'var(--warning)' } : undefined}>{count === 0 ? t('none') : String(count)}</span>} />
-      <Fact
-        label={t('Longest')}
-        value={
-          <>
-            <strong>{DurationText.clock(longestStay(record))}</strong>
-            <span className="muted">{'  ' + t('plan %@', DurationText.clock(longestPlanned(record)))}</span>
-          </>
-        }
-      />
-      <Fact label={t('Duration')} value={DurationText.clock(recordDuration(record))} />
-    </dl>
   )
 }
 
@@ -353,16 +318,16 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
   )
 }
 
-/// Planned vs actual, one row per attempt (MacHistoryExitLog); with a video a click jumps to that exit.
-function ExitLog({ row, record, actions }: { row: HistoryRow; record: TrainingRecord; actions: RowActions }) {
+/// Planned vs actual, one row per attempt (MacHistoryExitLog), with what the owner marked from behind the door under it;
+/// with a video a click jumps to that exit. Copying is the toolbar's, the row's menu and Ctrl+Shift+C.
+function ExitLog({ row, record }: { row: HistoryRow; record: TrainingRecord }) {
   const loaded = usePlayer((state) => (row.video ? state.loaded === row.video.fileName : false))
-  const copied = useHistoryUI((store) => store.copiedKey === keyOf(row))
-  const notes = record.events.filter((event) => event.kind === 'note' && (event.detail ?? '') !== '')
+  const notes = freeNotes(record)
   return (
-    <div className="col" style={{ gap: 0 }}>
+    <>
       {/* Exits of several times print «50:00–1:30:00»: a wider plan column. */}
       <div className={'hlog' + (record.results.some((result) => result.plannedMarks.length > 0) ? ' hlog--ranges' : '')} role="table" aria-label={t('Log')}>
-        <div className="hlog__row hlog__row--header" role="row">
+        <div className="hlog__header" role="row">
           <span role="columnheader">№</span>
           <span role="columnheader" className="hlog__num">
             {t('Plan')}
@@ -370,14 +335,9 @@ function ExitLog({ row, record, actions }: { row: HistoryRow; record: TrainingRe
           <span role="columnheader" className="hlog__num">
             {t('Actual')}
           </span>
-          <span role="columnheader" />
           <span role="columnheader" className="hlog__num">
             {t('Break')}
           </span>
-          <span role="columnheader" className="hlog__num">
-            {t('plan')}
-          </span>
-          <span role="columnheader" />
         </div>
         {record.results.map((result, index) => (
           <ExitLine key={result.id} record={record} result={result} isLast={index === record.results.length - 1} canJump={loaded} />
@@ -395,40 +355,42 @@ function ExitLog({ row, record, actions }: { row: HistoryRow; record: TrainingRe
           })}
         </div>
       )}
-      <div className="row" style={{ marginTop: 12 }}>
-        <Tooltip content={t('Copy the log for the trainer') + ' (Ctrl+Shift+C)'}>
-          <Button size="sm" icon={copied ? <CheckIcon /> : <CopyIcon />} shortcut={copied ? undefined : 'Ctrl+Shift+C'} onClick={() => actions.copyLog(row)}>
-            {copied ? t('Copied') : t('Copy')}
-          </Button>
-        </Tooltip>
-      </div>
-    </div>
+    </>
   )
 }
 
 function ExitLine({ record, result, isLast, canJump }: { record: TrainingRecord; result: ExitResult; isLast: boolean; canJump: boolean }) {
   const rest = isLast ? null : result.actualBreak
-  const off = rest !== null && breakIsOff(result)
-  const away = awayText(result, DurationText.clock)
-  const parts = [result.attempt > 1 ? t('Exit %lld, attempt %lld', result.number, result.attempt) : t('Exit %lld', result.number), SessionLogFormatter.outcome(result)]
+  const marks = exitMarks(record, result).map((mark) => mark.text)
+  const parts = [exitName(result.number, result.attempt), SessionLogFormatter.outcome(result)]
+  if (!isLast) parts.push(t('break %@', DurationText.short(result.plannedBreak)))
+  parts.push(...marks)
   if (result.untilStanding) parts.push(t('* plan: or until the dog stands'))
   const help = parts.join(', ')
   return (
     <Tooltip content={canJump ? t('%@. Click to jump to this exit in the video.', help) : help} side="left">
       <div
         role="row"
-        className={'hlog__row' + (canJump ? ' hlog__row--jump' : '')}
+        className={'hlog__line' + (canJump ? ' hlog__line--jump' : '')}
         onClick={() => {
           if (canJump) player.seek(exitOffset(record, result))
         }}
       >
-        <span className="muted">{result.attempt > 1 ? `${result.number}·${result.attempt}` : result.number}</span>
-        <span className="hlog__num muted">{result.isOpen ? t('extra') : ExitResult.plannedClock(result) + (result.untilStanding ? '*' : '')}</span>
-        <span className={'hlog__num hlog__actual' + (result.falseStart ? ' hlog__actual--false' : '')}>{away ?? '—'}</span>
-        <span className={'hlog__status' + (result.falseStart ? ' hlog__status--false' : '')}>{result.falseStart ? <FalseStartFilledIcon /> : <DoneCircleIcon />}</span>
-        <span className={'hlog__num' + (off ? ' hlog__off' : rest === null ? ' faint' : '')}>{rest === null ? '—' : DurationText.clock(rest)}</span>
-        <span className="hlog__num faint">{rest === null ? '' : DurationText.clock(result.plannedBreak)}</span>
-        <span className="hlog__jump">{canJump && <PlayFilledIcon />}</span>
+        <div className="hlog__row">
+          {/* The interrupted attempt «7 ↶» in orange with its orange time, the repeat a plain «7». */}
+          <span className={result.falseStart ? 'hlog__number hlog__orange' : 'hlog__number muted'}>
+            {result.number}
+            {result.falseStart && <FalseStartIcon />}
+          </span>
+          <span className="hlog__num muted">{result.isOpen ? t('extra') : ExitResult.plannedClock(result) + (result.untilStanding ? '*' : '')}</span>
+          <span className={'hlog__num hlog__actual' + (result.falseStart ? ' hlog__orange' : '')}>{result.leftAt === null ? '—' : DurationText.clock(ExitResult.awayDuration(result))}</span>
+          {/* The break as it was; orange where it was off its plan (the plan in the tooltip). */}
+          <span className={'hlog__num' + (rest === null ? ' faint' : breakIsOff(result) ? ' hlog__orange' : '')}>{rest === null ? '—' : DurationText.clock(rest)}</span>
+          <span className="hlog__jump">{canJump && <PlayFilledIcon />}</span>
+        </div>
+        {/* Under the plan and fact, past the number column: the why behind an early return. No-break spaces, so that a
+            wrapping list never splits a mark. */}
+        {marks.length > 0 && <div className="hlog__marks">{marks.map((mark) => mark.replaceAll(' ', '\u00A0')).join(' · ')}</div>}
       </div>
     </Tooltip>
   )
@@ -436,44 +398,58 @@ function ExitLine({ record, result, isLast, canJump }: { record: TrainingRecord;
 
 function VideoInfoSection({
   row,
+  clips,
   preparing,
   recovery,
   recoveredParts,
   actions,
+  onSelectClip,
 }: {
   row: HistoryRow
+  clips: readonly ClipFile[]
   preparing: boolean
   recovery: PartsRecovery | null
   recoveredParts: number | null
   actions: RowActions
+  onSelectClip: (fileName: string) => void
 }) {
   const delayed = useDelayed(preparing)
   const video = row.video
-  if (!video) {
-    return (
-      <div className="col" style={{ gap: 8, alignItems: 'flex-start' }}>
-        <span className="muted">{t('Only the log remains from this training.')}</span>
-        {row.record && (
-          <Button size="sm" icon={<FolderIcon />} onClick={() => actions.reveal(row)}>
-            {t('Show Log in Explorer')}
-          </Button>
-        )}
-      </div>
-    )
-  }
+  if (!video) return null
+  const report = row.record ? recordingReport(row.record, clips) : null
   return (
     <div className="col" style={{ gap: 10 }}>
       <dl className="hfacts">
         <Fact label={t('File')} value={<span className="hfacts__file" title={video.fileName}>{video.fileName}</span>} />
         <Fact label={t('Length')} value={video.duration !== null ? DurationText.clock(video.duration) : '—'} />
-        <Fact label={t('Size')} value={preparing ? t('preparing…') : video.bytes ? formatBytes(video.bytes) : '—'} />
+        <Fact label={t('Size')} value={video.bytes ? formatBytes(video.bytes) : '—'} />
         {/* Put back together from the parts a crash left (while that runs, the line under the buttons says so). */}
         {!recovery && recoveredParts !== null && <Fact label={t('Parts')} value={t('%lld, recovered after a crash', recoveredParts)} />}
+        {/* «Запись шла всю тренировку», or how much of the training this video holds, with the way to the part before a
+            break (a recording of its own). */}
+        {report && (
+          <Fact
+            label={t('Record')}
+            value={
+              <>
+                <div>{report.text}</div>
+                {report.detail && <div className="muted">{report.detail}</div>}
+                {report.earlierParts.map((part) => (
+                  <Button key={part.fileName} variant="link" className="hfacts__link" onClick={() => onSelectClip(part.fileName)}>
+                    {part.title}
+                  </Button>
+                ))}
+              </>
+            }
+          />
+        )}
       </dl>
-      <div className="row" style={{ flexWrap: 'wrap' }}>
-        <Button size="sm" icon={<FolderIcon />} onClick={() => actions.reveal(row)}>
-          {t('Show in Explorer')}
-        </Button>
+      <div className="hvideo-actions">
+        <Tooltip content={t('Show the video in Explorer')}>
+          <Button size="sm" icon={<FolderIcon />} onClick={() => actions.reveal(row)}>
+            {t('Show in Explorer|short')}
+          </Button>
+        </Tooltip>
         <Tooltip content={t('The file goes to the clipboard — paste it into a messenger or a folder')}>
           <Button size="sm" icon={<CopyFileIcon />} disabled={preparing} onClick={() => actions.copyFile(row)}>
             {t('Copy File')}
@@ -491,32 +467,5 @@ function VideoInfoSection({
         </div>
       )}
     </div>
-  )
-}
-
-function DeleteButton({ row, actions }: { row: HistoryRow; actions: RowActions }) {
-  if (row.kind === 'record' && row.video) {
-    return (
-      <Menu>
-        <MenuTrigger asChild>
-          <button type="button" className="btn btn--sm btn--danger">
-            <DeleteIcon />
-            <span>{t('Delete…')}</span>
-            <ChevronDownIcon />
-          </button>
-        </MenuTrigger>
-        <MenuContent>
-          <MenuItem icon={<DeleteIcon />} danger onSelect={() => actions.confirmDelete(row, false)}>
-            {t('Delete Training and Video…')}
-          </MenuItem>
-          <MenuItem onSelect={() => actions.confirmDelete(row, true)}>{t('Delete Log Only, Keep Video…')}</MenuItem>
-        </MenuContent>
-      </Menu>
-    )
-  }
-  return (
-    <Button size="sm" variant="danger" icon={<DeleteIcon />} onClick={() => actions.confirmDelete(row, false)}>
-      {row.kind === 'clip' ? t('Delete Recording…') : t('Delete Training…')}
-    </Button>
   )
 }

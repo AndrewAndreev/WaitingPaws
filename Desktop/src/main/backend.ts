@@ -2,14 +2,15 @@ import { app, clipboard, ClipboardItem, shell } from 'electron'
 import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { Go2RTCClient, Go2RTCServer, queryValue } from '@core/go2rtcClient'
-import { TrainingSession, type TrainingSessionSnapshot } from '@core/trainingSession'
+import { Go2RTCClient, Go2RTCError, Go2RTCServer, queryValue } from '@core/go2rtcClient'
+import { PlanParser } from '@core/planParser'
+import { SessionPhase, TrainingSession, type TrainingSessionSnapshot } from '@core/trainingSession'
 import { TrainingPlan } from '@core/models'
 import { SessionLogFormatter, type TrainingRecord } from '@core/sessionLog'
 import { SessionStore } from '@core/sessionStore'
 import { setCoreLanguage, setCoreRegion, tr } from '@core/localization'
 import { RecordingParts, type PlacedFile, type RecordingLeftover, type RecordingManifest } from '@core/recordingParts'
-import type { AppState, PartsRecoveryNotice, RecordingClip, XiaomiQuality } from '@shared/api'
+import type { AppState, PartsRecoveryNotice, RecordingClip, XiaomiQuality, PanTiltDirection } from '@shared/api'
 import { secondAfterChoosing, type Settings } from '@shared/settings'
 import { EmbeddedGo2RTC, LAN_USERNAME } from './go2rtc'
 import { StreamRecorder } from './recorder'
@@ -45,6 +46,20 @@ function placedAt(segment: Pick<RecordingSegment, 'startedAt' | 'mediaStartedAt'
 /// How long after launch the parts a crash left unjoined are put back together: the camera and the window first (as
 /// the Mac's `recoverLeftoverParts`).
 const RECOVERY_DELAY = 8000
+/// `--demo-recording`, `--demo-iphones=N`, `--demo-turning` (see `applyDemoArguments`).
+const demoTurning = process.argv.includes('--demo-turning')
+const demoRecordingSince = process.argv.includes('--demo-recording') ? Date.now() - 88_000 : null
+function demoPhones(): Partial<AppState['sync']> {
+  const count = Number(argValue('demo-iphones') ?? 0)
+  if (!count) return {}
+  const linked = [
+    { id: 'a', name: 'iPhone Ани', model: 'iPhone 17 Pro', viewOnly: false },
+    { id: 'b', name: 'iPhone Марка', model: 'iPhone 16', viewOnly: true },
+  ].slice(0, count)
+  return { enabled: true, linked, connectedDevices: linked.map((device) => device.name) }
+}
+/// An undo of «Фальстарт» this soon puts the owner back outside (the Mac's `falseStartBackOutsideFor`), ms.
+const FALSE_START_BACK_OUTSIDE_FOR = 10_000
 
 /// The settings that choose the go2rtc server.
 const CONNECTION_KEYS: (keyof Settings)[] = ['connectionMode', 'serverURL', 'serverUsername', 'serverPassword']
@@ -61,6 +76,8 @@ export class AppBackend {
   readonly updater: AppUpdater
 
   private session: TrainingSession | null = null
+  /// The training before the last «Фальстарт» pressed here and the break it led to (the Mac's `FalseStartUndo`).
+  private storedFalseStartUndo: { snapshot: TrainingSessionSnapshot; exitNumber: number; pressedAt: number; breakAfter: number; breakSince: number } | null = null
   private sessionUnsubscribe: (() => void) | null = null
   private pendingPlan: TrainingPlan | null = null
   private pendingOriginal: TrainingPlan | null = null
@@ -192,16 +209,20 @@ export class AppBackend {
 
   /// Launch arguments for checks and screenshots (nothing is written): `--demo-history` (sample trainings),
   /// `--demo-plan` (a parsed schedule waiting), `--demo-session` with `--demo-exits-done=N` and
-  /// `--demo-phase=leaving|away|break`.
+  /// `--demo-phase=leaving|away|break`, `--demo-schedule=<file>` (that text instead of the sample), `--demo-recording`
+  /// and `--demo-iphones=N` (the title bar's REC and linked iPhones; nothing records or listens), `--demo-turning` (the
+  /// camera as one that turns).
   private applyDemoArguments(): void {
     const args = process.argv
     if (args.includes('--demo-history')) {
       this.history = demoHistory()
       this.historyRevision += 1
     }
-    if (args.includes('--demo-plan')) this.setPending(demoPlan())
+    const schedule = argValue('demo-schedule')
+    const samplePlan = () => (schedule ? PlanParser.parse(readFileSync(schedule, 'utf8')) : demoPlan())
+    if (args.includes('--demo-plan')) this.setPending(samplePlan())
     if (args.includes('--demo-session')) {
-      const plan = demoPlan()
+      const plan = samplePlan()
       const done = Number(argValue('demo-exits-done') ?? 0)
       const session = done > 0 ? demoReplay(plan, done) : new TrainingSession(plan)
       this.session = session
@@ -280,9 +301,10 @@ export class AppBackend {
       },
       server: server ? { baseURL: server.baseURL, hasCredentials: Go2RTCServer.hasCredentials(server) } : null,
       session: this.session?.snapshot ?? null,
+      falseStartUndo: this.falseStartUndo && { exitNumber: this.falseStartUndo.exitNumber, pressedAt: this.falseStartUndo.pressedAt },
       pendingPlan: this.pendingPlan,
       pendingOriginal: this.pendingOriginal,
-      recording: { since: this.localRecordingStartedAt, resuming: this.resuming },
+      recording: { since: this.localRecordingStartedAt ?? demoRecordingSince, resuming: this.resuming },
       lastRecord: this.lastRecord,
       lastClip: this.lastClip,
       historyRevision: this.historyRevision,
@@ -290,8 +312,8 @@ export class AppBackend {
       recovering: [...this.recovering].map(([fileName, item]) => ({ fileName, date: item.date, fraction: item.fraction, parts: item.parts, remaining: item.remaining })),
       partsRecovery: this.partsRecoveryNotice,
       camera: { xiaomiQuality: this.xiaomiQuality, xiaomiSource: this.xiaomiSource, videoSize: this.videoSize, playerGeneration: this.playerGeneration },
-      cameraModes: this.cameraModes.view(),
-      sync: { ...this.sync.view(), hostName: this.sync.name },
+      cameraModes: demoTurning ? { ...this.cameraModes.view(), panTilt: true } : this.cameraModes.view(),
+      sync: { ...this.sync.view(), ...demoPhones(), hostName: this.sync.name },
       errorMessage: this.errorMessage,
       updates: this.updater.view(),
       paths: {
@@ -525,6 +547,62 @@ export class AppBackend {
         return
     }
     void this.completeSessionIfNeeded()
+  }
+
+  /// «Фальстарт» pressed on this computer (an iPhone's press goes through `sessionCommand` alone, as on the Mac).
+  private falseStart(): void {
+    const session = this.session
+    if (!session) return
+    const snapshot = session.snapshot
+    const exitNumber = session.currentExit?.number
+    const pressedAt = Date.now()
+    this.sessionCommand('resetExit')
+    const phase = session.phase
+    this.storedFalseStartUndo =
+      exitNumber !== undefined && phase.kind === 'breakTime' ? { snapshot, exitNumber, pressedAt, breakAfter: phase.afterExitIndex, breakSince: phase.since } : null
+    this.emit()
+  }
+
+  /// The way back from it, while the break it led to lasts.
+  private get falseStartUndo(): AppBackend['storedFalseStartUndo'] {
+    const undo = this.storedFalseStartUndo
+    const phase = this.session?.phase
+    if (!undo || !this.session?.isSameSession(undo.snapshot) || phase?.kind !== 'breakTime') return null
+    return phase.afterExitIndex === undo.breakAfter && phase.since === undo.breakSince ? undo : null
+  }
+
+  /// One step of the main camera's motor (the Mac's `CameraPanTilt.step`); the words for the pad when it failed.
+  private async turnCamera(direction: PanTiltDirection): Promise<string | null> {
+    const client = this.client()
+    if (!client || !this.settings.value.streamName) return tr('The camera is offline', 'Камера не на связи')
+    try {
+      await client.turnCamera(this.settings.value.streamName, ({ left: 1, right: 2, up: 3, down: 4 } as const)[direction])
+      return null
+    } catch (error) {
+      log(`[camera] turn ${direction}: ${(error as Error).message}`)
+      switch (error instanceof Go2RTCError ? error.status : null) {
+        case 404:
+          return tr('This go2rtc can’t turn the camera', 'Этот go2rtc не умеет поворачивать камеру')
+        case 409:
+          return tr('The camera isn’t sending video right now — wait for the picture', 'Камера сейчас не передаёт видео — подождите картинку')
+        case 502:
+          return tr('The camera didn’t take the command', 'Камера не приняла команду')
+        default:
+          return (error as Error).message
+      }
+    }
+  }
+
+  /// «Отменить фальстарт»: within `FALSE_START_BACK_OUTSIDE_FOR` of the press back outside, the exit still running;
+  /// later the owner is plainly inside, and the exit ends normally at the press.
+  private undoFalseStart(): void {
+    const undo = this.falseStartUndo
+    const session = this.session
+    if (!undo || !session) return
+    session.revert(undo.snapshot)
+    if (SessionPhase.isOutside(session.phase) && Date.now() - undo.pressedAt > FALSE_START_BACK_OUTSIDE_FOR) session.endExit(undo.pressedAt)
+    this.storedFalseStartUndo = null
+    this.emit()
   }
 
   /// The running session's schedule, edited here or on a linked iPhone. False when the edit drops exits already done.
@@ -1421,7 +1499,8 @@ export class AppBackend {
       }
     },
     'session.start': (plan: TrainingPlan) => this.startSession(plan),
-    'session.command': (command: string) => this.sessionCommand(command),
+    'session.command': (command: string) => (command === 'resetExit' ? this.falseStart() : this.sessionCommand(command)),
+    'session.undoFalseStart': () => this.undoFalseStart(),
     'session.abandon': () => this.abandonSession(),
     'session.updatePlan': (plan: TrainingPlan, options?: { quiet?: boolean; changesSince?: TrainingPlan | null }) =>
       this.updateSessionPlan(plan, options),
@@ -1463,6 +1542,7 @@ export class AppBackend {
       this.emit()
     },
     'camera.refresh': () => this.refreshCamera(),
+    'camera.turn': (direction: PanTiltDirection) => this.turnCamera(direction),
     'camera.setMode': async (key: string, value: boolean | number) => {
       const error = await this.cameraModes.set(key, value)
       if (error) this.fail(error)
@@ -1478,6 +1558,7 @@ export class AppBackend {
     'sync.setEnabled': (enabled: boolean) => this.setSharing(enabled),
     'sync.respond': (requestId: string, allow: boolean) => this.sync.respond(requestId, allow),
     'sync.forget': (deviceId: string) => this.sync.forget(deviceId),
+    'sync.makeMain': (deviceId: string) => this.sync.makeMain(deviceId),
     'shell.showItem': (kind: string, name?: string) => {
       if (kind === 'parts' && name) return this.showLeftParts(name)
       const target =

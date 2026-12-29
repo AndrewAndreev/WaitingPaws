@@ -87,6 +87,9 @@ export {
   SearchInfo20Regular as NoResultsIcon,
 } from '@fluentui/react-icons'
 
+// History page: «Удалить только лог, видео оставить…».
+export { DocumentDismiss20Regular as DeleteLogIcon } from '@fluentui/react-icons'
+
 // Settings page.
 export {
   CheckmarkCircle20Filled as SuccessFilledIcon,
@@ -129,6 +132,8 @@ export {
   CopyAdd20Regular as DuplicateIcon,
   DocumentText20Regular as SourceTextIcon,
   FlagCheckered20Regular as FinishLineIcon,
+  PanelLeft20Filled as SourcePaneFilledIcon,
+  PanelLeft20Regular as SourcePaneIcon,
   Pause20Filled as BreakFilledIcon,
   Warning20Filled as WarningFilledIcon,
 } from '@fluentui/react-icons'
@@ -144,3 +149,13 @@ export {
 
 // An exit's triggers, conditions for coming back early and note (drawn in conditionIcons.tsx).
 export { DoNotEnterIcon, EarlyEntryIcon, ExitNoteIcon, ExpandIcon, PrepIcon, TriggerIcon } from './conditionIcons'
+
+// Training page: the plan's menu, «Только камера», the linked iPhones.
+export {
+  ArrowExpand20Regular as FullPictureIcon,
+  ArrowMove20Regular as TurnIcon,
+  Eye20Regular as WatchIcon,
+  MoreCircle20Regular as MoreIcon,
+  Options20Regular as ScheduleIcon,
+  TaskListLtr20Regular as ChecklistIcon,
+} from '@fluentui/react-icons'

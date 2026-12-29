@@ -1,10 +1,10 @@
-// An exit of several times on Windows: the readout counting up, the estimate as a range, the plan's edits keeping the
+// An exit of several times on Windows: the readout counting up, the plan's edits keeping the
 // marks under the exit's time, the timelines' blocks and the trainer's text highlighting.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { PlanParser, PlannedExit, TrainingPlan, TrainingSession, setCoreLanguage } from '@core/index'
 import { setLanguage } from '@shared/i18n'
-import { PlanFormat, updateExit } from '../src/renderer/src/plan/planEdit'
-import { classifyLines, highlightLine } from '../src/renderer/src/plan/planText'
+import { updateExit } from '../src/renderer/src/plan/planEdit'
+import { lineWords, planTextLink } from '../src/renderer/src/plan/trainerText'
 import { Timeline, blockChanged, blockHelp, differs, planBlocks, withBlockValue, withOriginalBlock } from '../src/renderer/src/plan/timelineGeometry'
 import { LiveSession } from '../src/renderer/src/training/live'
 import { markLabel } from '../src/renderer/src/ui/ExitMarksLine'
@@ -64,18 +64,6 @@ describe('the readout of an exit of several times', () => {
   })
 })
 
-describe('the estimate', () => {
-  it('runs from the shortest training to the longest', () => {
-    const plan = PlanParser.parse(text)
-    expect(PlanFormat.estimate(plan)).toBe('≈ 57–97 мин')
-    expect(PlanFormat.approx(1690)).toBe('≈ 28 мин')
-    expect(PlanFormat.approx(1690, 1675)).toBe('≈ 28 мин')
-    expect(PlanFormat.approx(330, 315)).toBe('≈ 5 мин 15 с – 5 мин 30 с')
-    setLanguage('en')
-    expect(PlanFormat.estimate(plan)).toBe('≈ 57–97 min')
-  })
-})
-
 describe('edits keep the marks under the exit’s time', () => {
   const plan = PlanParser.parse(text)
   const exit = plan.exits[3]
@@ -125,18 +113,20 @@ describe('edits keep the marks under the exit’s time', () => {
 })
 
 describe('the trainer’s text', () => {
-  const durations = (line: string) =>
-    highlightLine(classifyLines(`Тренировка\n${line}`)[1])
-      .filter((run) => run.role === 'duration')
+  const durations = (line: string) => {
+    const link = planTextLink(PlanParser.parse(`Тренировка\n${line}`))
+    return lineWords(link, link.lines[1])
+      .filter((run) => run.role === 'exitTime')
       .map((run) => run.text)
+  }
 
-  it('highlights each time of a range whole, one-letter units too', () => {
-    expect(durations('4 выход - 50мин - 1ч 10мин - 1ч 30мин + рюкзак')).toEqual(['50мин', '1ч 10мин', '1ч 30мин'])
-    expect(durations('5 выход - 1 час 15 минут - 1 час 30 минут')).toEqual(['1 час 15 минут', '1 час 30 минут'])
+  it('marks each time of a range, one-letter units too', () => {
+    expect(durations('4 выход - 50мин - 1ч 10мин - 1ч 30мин + рюкзак')).toEqual(['50мин', '1ч', '10мин', '1ч', '30мин'])
+    expect(durations('5 выход - 1 час 15 минут - 1 час 30 минут')).toEqual(['1 час', '15 минут', '1 час', '30 минут'])
     expect(durations('3 выход - 45-60 секунд')).toEqual(['45', '60 секунд'])
     expect(durations('4 выход - 25-30-45-60 минут + обувь')).toEqual(['25', '30', '45', '60 минут'])
     expect(durations('3 выход - 30 с')).toEqual(['30 с'])
     expect(durations('Exit 3 - 5 seconds')).toEqual(['5 seconds'])
-    expect(durations('3 выход - 1 мин 30 сек ИЛИ до вставания')).toEqual(['1 мин 30 сек'])
+    expect(durations('3 выход - 1 мин 30 сек ИЛИ до вставания')).toEqual(['1 мин', '30 сек'])
   })
 })

@@ -3,7 +3,7 @@ import { Popover, Tooltip as RTooltip } from 'radix-ui'
 import { t } from '@shared/i18n'
 import { DurationText } from '@core/durationText'
 import { AddIcon, SubtractIcon } from '../ui/icons'
-import { Button, Checkbox } from '../ui/kit'
+import { Button, Checkbox, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../ui/kit'
 import { PlanFormat, stepDuration, withMinutes, withSeconds } from './planEdit'
 
 export interface DurationEditorProps {
@@ -36,25 +36,86 @@ export function DurationPopover({
     setOpenState(value)
     onOpenChange?.(value)
   }
-  const trigger = <Popover.Trigger asChild>{children}</Popover.Trigger>
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      {tooltip ? (
-        // The kit's Tooltip cannot wrap another trigger; the same look, composed by hand.
-        <RTooltip.Root open={open ? false : undefined}>
-          <RTooltip.Trigger asChild>{trigger}</RTooltip.Trigger>
-          <RTooltip.Portal>
-            <RTooltip.Content className="tooltip" side="bottom" sideOffset={6} collisionPadding={8}>
-              {tooltip}
-            </RTooltip.Content>
-          </RTooltip.Portal>
-        </RTooltip.Root>
-      ) : (
-        trigger
-      )}
+      <FlyoutTooltip content={tooltip} open={open}>
+        <Popover.Trigger asChild>{children}</Popover.Trigger>
+      </FlyoutTooltip>
       <Popover.Portal>
         <Popover.Content className="popover duration-editor" side={side} align="start" sideOffset={4} collisionPadding={12}>
           <DurationEditor {...editor} onClose={() => setOpen(false)} />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  )
+}
+
+/// The tooltip of a button that opens a flyout, in the kit's look. Not under the open flyout, nor when that closes and
+/// gives the focus back to its button (a tooltip opens on focus, and stayed there over the next row).
+export function FlyoutTooltip({ content, open, children }: { content?: ReactNode; open: boolean; children: ReactNode }) {
+  const [quiet, setQuiet] = useState(false)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (!open) setQuiet(true)
+  }
+  useEffect(() => {
+    if (!quiet || open) return
+    const timer = window.setTimeout(() => setQuiet(false), 400)
+    return () => window.clearTimeout(timer)
+  }, [quiet, open])
+  if (!content) return <>{children}</>
+  return (
+    <RTooltip.Root open={open || quiet ? false : undefined}>
+      <RTooltip.Trigger asChild>{children}</RTooltip.Trigger>
+      <RTooltip.Portal>
+        <RTooltip.Content className="tooltip" side="bottom" sideOffset={6} collisionPadding={8}>
+          {content}
+        </RTooltip.Content>
+      </RTooltip.Portal>
+    </RTooltip.Root>
+  )
+}
+
+/// A duration picked from a menu, «Другой…» in it opening the editor at the same place (the Mac's break menus): `items`,
+/// «Другой…», then `more`.
+export function DurationMenu({
+  children,
+  tooltip,
+  items,
+  more,
+  editor,
+}: {
+  /// The button.
+  children: ReactNode
+  tooltip?: ReactNode
+  items: ReactNode
+  more?: ReactNode
+  editor: DurationEditorProps
+}) {
+  const [menu, setMenu] = useState(false)
+  const [custom, setCustom] = useState(false)
+  return (
+    <Popover.Root open={custom} onOpenChange={setCustom}>
+      <Popover.Anchor asChild>
+        <span className="duration-menu">
+          <Menu open={menu} onOpenChange={setMenu}>
+            <FlyoutTooltip content={tooltip} open={menu || custom}>
+              <MenuTrigger asChild>{children}</MenuTrigger>
+            </FlyoutTooltip>
+            <MenuContent>
+              {items}
+              <MenuSeparator />
+              {/* Once the menu is gone: closing, it gives the focus back to its button, which would close the editor. */}
+              <MenuItem onSelect={() => window.setTimeout(() => setCustom(true), 60)}>{t('Custom…')}</MenuItem>
+              {more}
+            </MenuContent>
+          </Menu>
+        </span>
+      </Popover.Anchor>
+      <Popover.Portal>
+        <Popover.Content className="popover duration-editor" align="start" sideOffset={4} collisionPadding={12}>
+          <DurationEditor {...editor} onClose={() => setCustom(false)} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

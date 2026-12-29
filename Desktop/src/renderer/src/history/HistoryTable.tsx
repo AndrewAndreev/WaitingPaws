@@ -1,38 +1,23 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
 import { t } from '@shared/i18n'
 import { DurationText } from '@core/durationText'
 import { coreLocale } from '@core/localization'
-import { formatTime } from '../model'
-import { formatBytes } from '../format'
 import {
   ClipIcon,
   CopyFileIcon,
   CopyIcon,
   DeleteIcon,
+  DeleteLogIcon,
   FalseStartIcon,
   FolderIcon,
-  PawFilledIcon,
   PlayIcon,
   SortAscendingIcon,
   SortDescendingIcon,
 } from '../ui/icons'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, ProgressRing, Spinner, Tooltip } from '../ui/kit'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, ProgressRing, Spinner } from '../ui/kit'
 import type { PartsRecovery } from '@shared/api'
-import {
-  completedExits,
-  falseStarts,
-  fitColumns,
-  gridTemplate,
-  keyOf,
-  longestPlanned,
-  longestStay,
-  rowDuration,
-  type ColumnSpec,
-  type HistoryRow,
-  type Sort,
-  type SortKey,
-} from './logic'
-import { dayText } from './format'
+import { columnWidths, completedExits, falseStarts, keyOf, longestFellShort, longestStay, planOfLongest, type ColumnSpec, type HistoryRow, type Sort, type SortKey } from './logic'
+import { dateText, falseStartsText } from './format'
 import { useThumbnail } from './media'
 import { recoveryTitle, useRecoveries } from './recovery'
 import { useDelayed } from './useDelayed'
@@ -40,27 +25,23 @@ import { useSize } from './useSize'
 
 interface Column extends ColumnSpec<SortKey> {
   label: string
-  end?: boolean
 }
 
-/// Table columns (MacHistoryTable), least important hidden first when the page is narrow.
+/// The table's few columns (MacHistoryTable): when, what, the exits with their false starts, the longest stay. The
+/// trainers, the length and the file are in the inspector.
 const COLUMNS: Column[] = [
-  { key: 'date', label: 'Date', width: 148, priority: 0 },
-  { key: 'start', label: 'Start|column', width: 62, priority: 6 },
-  { key: 'title', label: 'Training', min: 170, flex: 2, priority: 0 },
-  { key: 'trainers', label: 'Trainers', min: 96, flex: 1, priority: 5 },
-  { key: 'exits', label: 'Exits', width: 66, priority: 1 },
-  { key: 'falseStarts', label: 'False Starts', width: 94, priority: 2 },
-  { key: 'longest', label: 'Longest', width: 122, priority: 0 },
-  { key: 'plan', label: 'Plan', width: 56, priority: 3 },
-  { key: 'duration', label: 'Duration', width: 98, priority: 2, end: true },
-  { key: 'video', label: 'Video', width: 72, priority: 3, end: true },
+  { key: 'date', label: 'Date', min: 204, ideal: 210 },
+  { key: 'title', label: 'Training', min: 118, ideal: 196 },
+  { key: 'exits', label: 'Exits', min: 90, ideal: 104 },
+  { key: 'longest', label: 'Longest', min: 104, ideal: 114 },
 ]
 
-/// "6:36 PM" needs a wider start column than "18:36".
-function columnsForClock(): Column[] {
+/// "6:36 PM" and the year of an older entry need a wider date than "Пт, 2 окт., 18:36".
+function columnsFor(rows: readonly HistoryRow[]): Column[] {
   const h12 = new Intl.DateTimeFormat(coreLocale(), { hour: 'numeric' }).resolvedOptions().hourCycle === 'h12'
-  return h12 ? COLUMNS.map((column) => (column.key === 'start' ? { ...column, width: 82 } : column)) : COLUMNS
+  const year = new Date().getFullYear()
+  const extra = (h12 ? 22 : 0) + (rows.some((row) => new Date(row.date).getFullYear() !== year) ? 56 : 0)
+  return extra ? COLUMNS.map((column) => (column.key === 'date' ? { ...column, min: column.min + extra, ideal: column.ideal + extra } : column)) : COLUMNS
 }
 
 /// Horizontal padding of the table (both sides) and of the rows' highlight.
@@ -83,7 +64,6 @@ export function HistoryTable({
   selectedKey,
   sort,
   onSort,
-  longestEver,
   finalizing,
   scrollRequest,
   actions,
@@ -93,7 +73,6 @@ export function HistoryTable({
   selectedKey: string | null
   sort: Sort
   onSort: (key: SortKey) => void
-  longestEver: number
   finalizing: ReadonlySet<string>
   scrollRequest: number
   actions: RowActions
@@ -101,9 +80,8 @@ export function HistoryTable({
 }) {
   const [size, sizeRef] = useSize<HTMLDivElement>()
   const scroller = useRef<HTMLDivElement | null>(null)
-  const all = useMemo(() => columnsForClock(), [])
-  const columns = size.width > 0 ? fitColumns(all, size.width - INSET * 2 - 2) : all
-  const template = gridTemplate(columns)
+  const columns = useMemo(() => columnsFor(rows), [rows])
+  const template = columnWidths(columns, Math.max(0, size.width - INSET * 2)).map((width) => `${width}px`).join(' ')
   const selectedIndex = rows.findIndex((row) => keyOf(row) === selectedKey)
   const recoveries = useRecoveries()
 
@@ -197,7 +175,7 @@ export function HistoryTable({
               role="columnheader"
               tabIndex={-1}
               aria-sort={active ? (sort.descending ? 'descending' : 'ascending') : 'none'}
-              className={'hcell hcell--header' + (column.end ? ' hcell--end' : '') + (active ? ' hcell--sorted' : '')}
+              className={'hcell hcell--header' + (active ? ' hcell--sorted' : '')}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onSort(column.key)}
             >
@@ -213,11 +191,9 @@ export function HistoryTable({
             <Row
               key={keyOf(row)}
               row={row}
-              columns={columns}
               selected={keyOf(row) === selectedKey}
               preparing={row.video ? finalizing.has(row.video.fileName) : false}
               recovery={row.video ? recoveries.get(row.video.fileName) ?? null : null}
-              longestEver={longestEver}
               actions={actions}
             />
           ))}
@@ -225,7 +201,7 @@ export function HistoryTable({
   )
 }
 
-function Row({ row, columns, selected, preparing, recovery, longestEver, actions }: { row: HistoryRow; columns: Column[]; selected: boolean; preparing: boolean; recovery: PartsRecovery | null; longestEver: number; actions: RowActions }) {
+function Row({ row, selected, preparing, recovery, actions }: { row: HistoryRow; selected: boolean; preparing: boolean; recovery: PartsRecovery | null; actions: RowActions }) {
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -239,9 +215,9 @@ function Row({ row, columns, selected, preparing, recovery, longestEver, actions
           }}
           onDoubleClick={() => actions.activate(row)}
         >
-          {columns.map((column) => (
-            <div key={column.key} role="gridcell" className={'hcell' + (column.end ? ' hcell--end' : '')}>
-              <Cell row={row} column={column.key} preparing={preparing} recovery={recovery} longestEver={longestEver} />
+          {COLUMNS.map((column) => (
+            <div key={column.key} role="gridcell" className="hcell">
+              <Cell row={row} column={column.key} preparing={preparing} recovery={recovery} />
             </div>
           ))}
         </div>
@@ -277,46 +253,50 @@ function RowMenu({ row, preparing, actions }: { row: HistoryRow; preparing: bool
         </>
       )}
       <ContextMenuSeparator />
-      {row.kind === 'clip' ? (
-        <ContextMenuItem icon={<DeleteIcon />} danger onSelect={() => actions.confirmDelete(row, false)}>
-          {t('Delete Recording…')}
-        </ContextMenuItem>
-      ) : row.video ? (
-        <>
-          <ContextMenuItem icon={<DeleteIcon />} danger onSelect={() => actions.confirmDelete(row, false)}>
-            {t('Delete Training and Video…')}
-          </ContextMenuItem>
-          <ContextMenuItem onSelect={() => actions.confirmDelete(row, true)}>{t('Delete Log Only, Keep Video…')}</ContextMenuItem>
-        </>
-      ) : (
-        <ContextMenuItem icon={<DeleteIcon />} danger onSelect={() => actions.confirmDelete(row, false)}>
-          {t('Delete Training…')}
-        </ContextMenuItem>
+      <DeleteItems row={row} actions={actions} Item={ContextMenuItem} />
+    </>
+  )
+}
+
+/// Delete commands for one row (MacHistoryDeleteItems), in its menu and the toolbar's; each asks for confirmation.
+export function DeleteItems({ row, actions, Item }: { row: HistoryRow; actions: RowActions; Item: ComponentType<{ icon?: ReactNode; danger?: boolean; onSelect?: () => void; children: ReactNode }> }) {
+  if (row.kind === 'clip') {
+    return (
+      <Item icon={<DeleteIcon />} danger onSelect={() => actions.confirmDelete(row, false)}>
+        {t('Delete Recording…')}
+      </Item>
+    )
+  }
+  return (
+    <>
+      <Item icon={<DeleteIcon />} danger onSelect={() => actions.confirmDelete(row, false)}>
+        {row.video ? t('Delete Training and Video…') : t('Delete Training…')}
+      </Item>
+      {row.video && (
+        <Item icon={<DeleteLogIcon />} onSelect={() => actions.confirmDelete(row, true)}>
+          {t('Delete Log Only, Keep Video…')}
+        </Item>
       )}
     </>
   )
 }
 
-function Dash({ title }: { title?: string }) {
-  return (
-    <span className="hdash" title={title}>
-      —
-    </span>
-  )
+function Dash() {
+  return <span className="hdash">—</span>
 }
 
-function Cell({ row, column, preparing, recovery, longestEver }: { row: HistoryRow; column: SortKey; preparing: boolean; recovery: PartsRecovery | null; longestEver: number }) {
+function Cell({ row, column, preparing, recovery }: { row: HistoryRow; column: SortKey; preparing: boolean; recovery: PartsRecovery | null }) {
   const record = row.record
   switch (column) {
     case 'date':
       return (
         <>
           <Thumbnail row={row} preparing={preparing} recovery={recovery} />
-          <span className="ellipsis">{dayText(row.date)}</span>
+          <span className="ellipsis tabular" title={dateText(row.date)}>
+            {dateText(row.date)}
+          </span>
         </>
       )
-    case 'start':
-      return <span className="tabular">{formatTime(row.date)}</span>
     case 'title':
       // «Восстанавливаем видео · 42 %» while a crash's parts go back into it (as the Mac's and the iPhone's rows: the
       // title with the percent was cut off in the column).
@@ -329,89 +309,58 @@ function Cell({ row, column, preparing, recovery, longestEver }: { row: HistoryR
           {row.title}
         </span>
       )
-    case 'trainers':
-      return row.trainers ? (
-        <span className="ellipsis" title={row.trainers}>
-          {row.trainers}
+    case 'exits': {
+      // «7 · ↶ 1»: the exits done — «5 из 7» only where not all were — and the false starts with them, only where
+      // there were any.
+      if (!record) return <Dash />
+      const done = completedExits(record)
+      const planned = record.plan.exits.length
+      const count = falseStarts(record)
+      return (
+        <span className="hexits tabular">
+          <span>{done < planned ? t('%lld of %lld', done, planned) : done}</span>
+          {count > 0 && (
+            <>
+              <span className="hdash">·</span>
+              <span className="hfalse" title={falseStartsText(count)}>
+                <FalseStartIcon />
+                {count}
+              </span>
+            </>
+          )}
         </span>
-      ) : (
-        <Dash />
-      )
-    case 'exits':
-      return record ? <span className="tabular">{t('%lld of %lld', completedExits(record), record.plan.exits.length)}</span> : <Dash />
-    case 'falseStarts': {
-      const count = record ? falseStarts(record) : 0
-      return count > 0 ? (
-        <span className="hfalse tabular">
-          <FalseStartIcon />
-          {count}
-        </span>
-      ) : (
-        <Dash />
       )
     }
     case 'longest': {
+      // «2:32»; its plan quieter beside it only where the stay fell short of it, «0:50  1:00».
       if (!record) return <Dash />
-      const value = longestStay(record)
+      const plan = DurationText.clock(planOfLongest(record))
       return (
-        <span className="hlongest">
-          <span className="hlongest__value tabular">{DurationText.clock(value)}</span>
-          <span className="hlongest__track">
-            <span className="hlongest__bar" style={{ width: `${longestEver > 0 ? Math.min(100, (value / longestEver) * 100) : 0}%` }} />
-          </span>
+        <span className="hlongest tabular" title={t('plan %@', plan)}>
+          <span className="hlongest__value">{DurationText.clock(longestStay(record))}</span>
+          {longestFellShort(record) && <span className="hdash ellipsis">{plan}</span>}
         </span>
       )
     }
-    case 'plan':
-      return record ? <span className="tabular muted">{DurationText.clock(longestPlanned(record))}</span> : <Dash />
-    case 'duration': {
-      const duration = rowDuration(row)
-      return duration >= 0 ? <span className="tabular">{DurationText.clock(duration)}</span> : <Dash />
-    }
-    case 'video':
-      // Recovering: its size is still to come (the ring and the percent are on the row already).
-      return recovery ? null : <VideoCell row={row} preparing={preparing} />
   }
 }
 
-function VideoCell({ row, preparing }: { row: HistoryRow; preparing: boolean }) {
-  const delayed = useDelayed(preparing)
-  const video = row.video
-  if (!video) return <Dash title={t('No video')} />
-  if (preparing) {
-    return delayed ? (
-      <Tooltip content={t('preparing…')}>
-        <span className="hvideo-preparing">
-          <Spinner />
-        </span>
-      </Tooltip>
-    ) : null
-  }
-  if (video.bytes !== null && video.bytes > 0) return <span className="tabular">{formatBytes(video.bytes)}</span>
-  // The size is not known (the media scheme does not answer HEAD requests to the page): there is a video.
-  return (
-    <span className="hvideo-glyph" title={video.duration !== null ? `${t('Video')} · ${DurationText.clock(video.duration)}` : t('Video')}>
-      <ClipIcon />
-    </span>
-  )
-}
-
-/// Small 16:9 frame at the start of the row (MacHistoryThumbnail): a frame of the video once it has been read,
-/// or a quiet tile (the paw for a training kept only as a log) so the column stays aligned.
+/// Small 16:9 frame at the start of the row (MacHistoryThumbnail): a frame of the video. A training without one gets no
+/// tile, only its room, so the column stays aligned and a tile always means a video.
 function Thumbnail({ row, preparing, recovery }: { row: HistoryRow; preparing: boolean; recovery: PartsRecovery | null }) {
   const [onScreen, ref] = useOnScreen<HTMLSpanElement>()
-  const fileName = row.video?.exists === false ? null : row.video?.fileName ?? null
-  const thumbnail = useThumbnail(fileName, onScreen && !preparing)
-  const help = recovery ? recoveryTitle(recovery) : row.kind === 'clip' ? t('Recording without training') : row.video ? t('Training') : t('Training without video')
+  const thumbnail = useThumbnail(row.video?.fileName ?? null, onScreen && !preparing)
+  const waiting = useDelayed(preparing)
+  if (!row.video) return <span className="hthumb hthumb--none" aria-hidden />
   let content: ReactNode = null
   // A crash's parts going back into the video: a ring where its frame will be.
   if (recovery) content = <ProgressRing fraction={recovery.fraction} size={15} />
-  else if (!row.video) content = row.kind === 'clip' ? <ClipIcon /> : <PawFilledIcon className="hthumb__paw" />
+  else if (preparing) content = waiting ? <Spinner /> : null
   else if (thumbnail?.kind === 'image') content = <img src={thumbnail.url} alt="" draggable={false} />
   else if (thumbnail?.kind === 'video') content = <VideoHost element={thumbnail.element} />
   else if (thumbnail?.kind === 'failed') content = <ClipIcon />
   return (
-    <span className="hthumb" ref={ref} title={help} aria-hidden>
+    <span className="hthumb" ref={ref} title={recovery ? recoveryTitle(recovery) : row.kind === 'clip' ? t('Recording without training') : t('Training')} aria-hidden>
       {content}
     </span>
   )

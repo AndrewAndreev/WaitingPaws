@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import type { AppState, MethodArgs, MethodName, MethodResult } from '@shared/api'
+import type { PlanPointer } from './plan/trainerText'
 
 /// The backend's state as last pushed, plus window-level UI state that menus, the title bar and panels share
 /// (the Mac app's `MacUIState`).
@@ -28,6 +29,14 @@ interface UIStore {
   confirmFinish: boolean
   /// «Остановить запись?»: a stop by mistake (Ctrl+R, REC in the title bar) cut many recordings short.
   confirmStopRecording: boolean
+  /// «Только камера» (Ctrl+Shift+F, the panel's «Без тренировки ▾», the panel's edge dragged away): before a training,
+  /// the picture on the whole page, nothing recorded. A training brings the panels back.
+  cameraOnly: boolean
+  /// Before the start: what the pointer is over, a block on the plan's timeline or a line of the trainer's text on the
+  /// panel; the other one lights.
+  planPointer: PlanPointer | null
+  /// Checks and screenshots without a camera: a still picture in its place (`--demo-camera=<file>`).
+  demoCamera: string | null
   /// The popover of «Обновление» in the title bar (`--eval="__wpUI.set({showUpdatePopover:true})"` for checks).
   showUpdatePopover: boolean
   /// History: the record or clip selected in the table (opened from the summary dialog, "jump to exit"…).
@@ -59,6 +68,9 @@ export const useStore = create<UIStore>((set) => ({
   showServerSetup: false,
   confirmFinish: false,
   confirmStopRecording: false,
+  cameraOnly: false,
+  planPointer: null,
+  demoCamera: null,
   showUpdatePopover: false,
   historySelection: null,
   historySeek: null,

@@ -170,7 +170,7 @@ export const PlanParser = {
 
       const exit = PlanParser.parseExit(line)
       if (exit) {
-        exits.push(exit)
+        exits.push({ ...exit, sourceIndex: exits.length })
         attachedExit = exits.length - 1
         inConditions = false
         continue

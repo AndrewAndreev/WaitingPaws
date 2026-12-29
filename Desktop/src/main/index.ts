@@ -264,6 +264,12 @@ function createWindow(): void {
 function runDebugArguments(window: BrowserWindow): void {
   const script = argValue('eval')
   const capture = argValue('capture')
+  // `--demo-camera=<file.jpg>`: a still picture in the camera's place.
+  const picture = argValue('demo-camera')
+  if (picture) {
+    const data = `data:image/jpeg;base64,${readFileSync(picture).toString('base64')}`
+    void window.webContents.executeJavaScript(`__wpUI.set({ demoCamera: ${JSON.stringify(data)} })`).catch((error) => log(`[debug] demo camera: ${error}`))
+  }
   const size = argValue('window-size')
   if (size) {
     const [width, height] = size.split('x').map(Number)
@@ -297,7 +303,7 @@ function restoreMainWindow(): void {
 function showMiniPanel(): void {
   if (miniWindow && !miniWindow.isDestroyed()) return
   const area = screen.getDisplayMatching(mainWindow?.getBounds() ?? screen.getPrimaryDisplay().bounds).workArea
-  const width = 700
+  const width = 780
   const height = 72
   const window = new BrowserWindow({
     x: Math.round(area.x + (area.width - width) / 2),
@@ -324,6 +330,9 @@ function showMiniPanel(): void {
     if (miniWindow === window) miniWindow = null
   })
   void load(window, 'index', 'mini')
+  // `--capture-mini=<file.png>`: the strip's picture (checks).
+  const capture = argValue('capture-mini')
+  if (capture) setTimeout(() => void window.webContents.capturePage().then((image) => writeFileSync(capture, image.toPNG())), 2500)
 }
 
 function hideMiniPanel(): void {

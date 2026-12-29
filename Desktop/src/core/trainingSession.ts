@@ -304,6 +304,14 @@ export class TrainingSession {
     if (!deepEqual(next, this.state)) this.update(next)
   }
 
+  /**
+   * «Отменить» right after a press on this computer: the session goes back to `snapshot`, taken just before it (the
+   * Mac's `revert(to:)`).
+   */
+  revert(snapshot: TrainingSessionSnapshot): void {
+    this.restore(snapshot)
+  }
+
   // MARK: - State
 
   get plan(): TrainingPlan {

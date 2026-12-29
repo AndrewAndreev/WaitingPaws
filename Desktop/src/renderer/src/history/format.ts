@@ -1,8 +1,9 @@
 // Texts of the History page (MacHistoryFormat): days, time ranges, counts.
 import { plural } from '@shared/i18n'
+import { DurationText } from '@core/durationText'
 import { formatDate } from '@core/localization'
 import { formatTime } from '../model'
-import { rowEnd, type HistoryRow } from './logic'
+import { recordDuration, rowEnd, type HistoryRow } from './logic'
 
 function capitalized(text: string): string {
   return text.charAt(0).toLocaleUpperCase() + text.slice(1)
@@ -12,6 +13,11 @@ function capitalized(text: string): string {
 export function dayText(ms: number, now = Date.now()): string {
   const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear()
   return capitalized(formatDate(ms, sameYear ? 'EEdMMM' : 'EEdMMMyyyy'))
+}
+
+/// "Пт, 2 окт., 18:36" / "Fri, Oct 2, 6:36 PM": the table's date.
+export function dateText(ms: number): string {
+  return `${dayText(ms)}, ${formatTime(ms)}`
 }
 
 /// "2 окт." / "Oct 2".
@@ -26,9 +32,16 @@ export function timeRange(row: HistoryRow): string {
   return end === null ? start : `${start}–${formatTime(end)}`
 }
 
-/// "Пятница, 2 октября, 18:36–19:02".
-export function longDay(row: HistoryRow): string {
-  return `${capitalized(formatDate(row.date, 'EEEEdMMMM'))}, ${timeRange(row)}`
+/// "Пт, 2 окт. · 18:36–19:04 · 28 мин": the line under the inspector's title (a recording's length is in its «Видео»).
+export function whenText(row: HistoryRow): string {
+  const parts = [dayText(row.date), timeRange(row)]
+  if (row.record) parts.push(DurationText.short(Math.max(60, Math.round(recordDuration(row.record) / 60) * 60)))
+  return parts.join(' · ')
+}
+
+/// "1 фальстарт", "3 фальстарта" / "1 false start", "3 false starts".
+export function falseStartsText(n: number): string {
+  return plural(n, ['%d false start', '%d false starts'], ['%d фальстарт', '%d фальстарта', '%d фальстартов'])
 }
 
 /// "1 тренировка", "11 тренировок" / "1 training", "11 trainings".

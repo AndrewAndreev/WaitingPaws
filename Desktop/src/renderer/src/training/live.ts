@@ -8,6 +8,19 @@ import { SessionEventKind, type ExitResult } from '@core/sessionLog'
 /// `LiveSessionModel`). Recomputed twice a second.
 export type Tint = 'outside' | 'break' | 'over' | 'break-over' | 'done' | 'neutral'
 
+export interface ReadoutStatus {
+  value: string
+  /// The line's colour.
+  tint: Tint
+  /// The number's: the text colour, quiet before the first exit, the extension's pink, orange past the plan.
+  tone: 'plain' | 'quiet' | 'extension' | 'over'
+  /// 0…1; null: nothing is counted down, no line.
+  progress: number | null
+  /// An exit of several times: its earlier times, ticks on the line, and how long the exit has run (null before it).
+  marks: number[] | null
+  elapsed: number | null
+}
+
 export class LiveSession {
   constructor(
     readonly session: TrainingSessionSnapshot,
@@ -145,6 +158,48 @@ export class LiveSession {
       case 'finished':
         return t('total')
     }
+  }
+
+  /// The panel's big number and its line, the Mac's and the iPhone's (`ReadoutContent.phoneStatus`): the plan's own
+  /// count, white; «+0:05» in orange past the plan; before the first exit its time, quiet; in the last break the time
+  /// counting up, without a line.
+  get status(): ReadoutStatus {
+    const phase = this.phase
+    const line = (tint: Tint, value: string, progress: number | null): ReadoutStatus => ({ value, tint, tone: 'plain', progress, marks: null, elapsed: null })
+    switch (phase.kind) {
+      case 'ready':
+        return { ...line('outside', DurationText.clock(this.currentExit?.duration ?? 0), null), tone: 'quiet', marks: this.currentMarks }
+      case 'leaving':
+        return line('outside', DurationText.clock(this.elapsed), null)
+      case 'away': {
+        if (this.isOpenExit) return line('outside', DurationText.clock(this.elapsed), null)
+        const stage = this.rangeStage
+        if (stage) {
+          return {
+            ...line(stage === 'over' ? 'over' : 'outside', DurationText.clock(this.elapsed), this.progress),
+            tone: stage === 'over' ? 'over' : stage === 'extension' ? 'extension' : 'plain',
+            marks: this.currentMarks,
+            elapsed: this.elapsed,
+          }
+        }
+        const left = this.remaining ?? 0
+        return left < 0 ? { ...line('over', '+' + DurationText.clock(-left), 1), tone: 'over' } : line('outside', DurationText.clock(left), this.progress)
+      }
+      case 'breakTime': {
+        if (phase.nextExitIndex === null) return line('break', DurationText.clock(this.elapsed), null)
+        const left = this.remaining ?? 0
+        return left < 0 ? { ...line('over', '+' + DurationText.clock(-left), 1), tone: 'over' } : line('break', DurationText.clock(left), this.progress)
+      }
+      case 'finished':
+        return line('done', '✓', null)
+    }
+  }
+
+  /// «Выход 3», «Перерыв» (the last one too: its buttons say it is the last), «Ещё выход».
+  get readoutTitle(): string {
+    if (this.isBreak) return t('Break')
+    if (this.isFinished) return t('Done')
+    return this.currentExit?.isOpen ? t('Another Exit') : t('Exit %lld', this.currentExit?.number ?? 0)
   }
 
   get title(): string {

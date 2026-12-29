@@ -532,6 +532,16 @@ export class Go2RTCClient {
     XiaomiCameraError.check(result.code)
   }
 
+  /**
+   * One step of the pan/tilt camera behind the running stream `stream` (`POST /api/xiaomi/motor`, a Waiting Paws
+   * addition; another go2rtc answers 404): 1 left, 2 right, 3 up, 4 down. It rides on the stream's camera session, so
+   * the stream must be playing (409 otherwise); the picture follows about a second later.
+   */
+  async turnCamera(stream: string, operation: 1 | 2 | 3 | 4): Promise<void> {
+    const { status, body } = await this.send('POST', this.url('api/xiaomi/motor', { src: stream, operation: String(operation) }))
+    if (status < 200 || status >= 300) throw Go2RTCError.http(status, utf8Decode(body))
+  }
+
   private async miot(source: string, method: string, params: unknown[]): Promise<MiotResult[]> {
     const form = { src: source, method, params: JSON.stringify(params) }
     const { status, body } = await this.send('POST', this.url('api/xiaomi/miot'), form)

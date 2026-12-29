@@ -76,6 +76,8 @@ export interface PairedDeviceInfo {
   connected?: boolean
 }
 
+export type PanTiltDirection = 'left' | 'right' | 'up' | 'down'
+
 export interface CameraModeOptionJSON {
   [key: string]: Json
 }
@@ -91,6 +93,9 @@ export interface AppState {
   /// go2rtc the player talks to (null: no camera configured).
   server: ServerInfo | null
   session: SessionSnapshotJSON | null
+  /// «Фальстарт» just pressed on this computer: until the break it led to is over it can be undone
+  /// (`session.undoFalseStart`). `pressedAt`: epoch ms.
+  falseStartUndo: { exitNumber: number; pressedAt: number } | null
   pendingPlan: TrainingPlanJSON | null
   pendingOriginal: TrainingPlanJSON | null
   recording: {
@@ -120,6 +125,10 @@ export interface AppState {
   sync: {
     enabled: boolean
     connectedDevices: string[]
+    /// The same iPhones with their ids; `viewOnly`: another one runs the training.
+    linked: { id: string; name: string; model: string | null; viewOnly: boolean }[]
+    /// The main iPhone's name while its link is down and the others wait for it.
+    awayMain: string | null
     pairedDevices: PairedDeviceInfo[]
     pairingRequests: PairingRequest[]
     error: string | null
@@ -161,6 +170,8 @@ export interface BackendMethods {
   'session.start'(plan: TrainingPlanJSON): void
   /** A button press; `startOpenExit` is «Ещё выход» after the last exit (on the iPhone a plan edit and «Вышли»). */
   'session.command'(command: 'startExit' | 'markBehindDoor' | 'endExit' | 'resetExit' | 'startOpenExit' | 'finish'): void
+  /** «Отменить фальстарт»: right after the press back outside, later the exit ended normally at the press. */
+  'session.undoFalseStart'(): void
   'session.abandon'(): void
   /** The running session's schedule, edited (false: it drops exits already done or the current one). */
   'session.updatePlan'(plan: TrainingPlanJSON, options?: { quiet?: boolean; changesSince?: TrainingPlanJSON | null }): boolean
@@ -183,6 +194,8 @@ export interface BackendMethods {
   'camera.reconnect'(): void
   'camera.refresh'(): void
   'camera.setMode'(key: string, value: boolean | number): void
+  /** One step of the main camera's motor; a failure's words for the pad, null when it was sent. */
+  'camera.turn'(direction: PanTiltDirection): string | null
   'camera.continueWithout'(): void
   'go2rtc.restart'(): void
   /// A go2rtc API request made by the backend (the UI's Go2RTCClient uses it as its `fetch`).
@@ -193,6 +206,8 @@ export interface BackendMethods {
   'sync.setEnabled'(enabled: boolean): void
   'sync.respond'(requestId: string, allow: boolean): void
   'sync.forget'(deviceId: string): void
+  /** «Сделать основным»: this linked iPhone runs the training, the others only watch. */
+  'sync.makeMain'(deviceId: string): void
   /** `parts`: the parts a recovery could not take (`name`: the recording), selected in `Recordings\.parts`. */
   'shell.showItem'(kind: 'recordings' | 'sessions' | 'logs' | 'documents' | 'recording' | 'log' | 'go2rtcConfig' | 'parts', name?: string): void
   'shell.openExternal'(url: string): void

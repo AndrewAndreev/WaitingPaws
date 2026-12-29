@@ -15,6 +15,8 @@ export class CameraModesController {
   private options: CameraModeOption[] = []
   private values: Record<string, MiotValue> = {}
   private pending = new Set<string>()
+  /// The camera turns (from its spec); steps go over the running stream (`AppBackend` `camera.turn`).
+  panTilt = false
   private client: Go2RTCClient | null = null
   private source: string | null = null
   private generation = 0
@@ -38,6 +40,7 @@ export class CameraModesController {
     if (this.source !== source) {
       this.options = []
       this.values = {}
+      this.panTilt = false
     }
     this.client = client
     this.source = source
@@ -46,7 +49,9 @@ export class CameraModesController {
 
     let found: CameraModeOption[]
     try {
-      found = await this.specs.cameraModes(model)
+      const spec = await this.specs.cameraSpec(model)
+      found = spec.modes
+      if (current === this.generation) this.panTilt = spec.panTilt
     } catch (error) {
       if (current !== this.generation) return
       log(`[camera-modes] spec for ${model}: ${(error as Error).message}`)
@@ -56,7 +61,9 @@ export class CameraModesController {
     if (current !== this.generation) return
     if (!found.length) {
       log(`[camera-modes] ${model}: no settings in its spec`)
-      this.reset()
+      this.state = { kind: 'none' }
+      this.options = []
+      this.changed()
       return
     }
     this.options = found
@@ -109,6 +116,7 @@ export class CameraModesController {
     const ready = this.state.kind === 'ready'
     return {
       state: this.state.kind,
+      panTilt: this.panTilt,
       reason: this.state.kind === 'unavailable' ? this.state.reason : null,
       error: null,
       options: this.options.map((option) => {
@@ -132,6 +140,7 @@ export class CameraModesController {
   }
 
   private reset(): void {
+    this.panTilt = false
     this.state = { kind: 'none' }
     this.options = []
     this.values = {}

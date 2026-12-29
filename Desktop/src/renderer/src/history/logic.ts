@@ -1,8 +1,9 @@
 // Pure logic of the History page (port of MacHistoryModel / MacHistoryProgress / MacHistoryExitStrip numbers):
 // one row type for trainings and recordings, filtering, sorting, the progress figures and the chart's scales.
 // No React, no window: unit-tested in test/history.test.ts.
-import { ExitResult, type TrainingRecord } from '@core/sessionLog'
 import { formatDate } from '@core/localization'
+import { TrainingPlan } from '@core/models'
+import { ExitResult, SessionLogFormatter, type SessionEvent, type TrainingRecord } from '@core/sessionLog'
 
 const DAY = 86_400_000
 const HOUR = 3_600_000
@@ -60,6 +61,26 @@ export function longestStay(record: TrainingRecord): number {
   return best
 }
 
+/// The successful exit that lasted longest behind the door: next to its time goes its own plan («0:50  1:00»), not the
+/// longest one of the schedule.
+export function longestResult(record: TrainingRecord): ExitResult | null {
+  let best: ExitResult | null = null
+  for (const result of record.results) {
+    if (!result.falseStart && (!best || ExitResult.awayDuration(result) > ExitResult.awayDuration(best))) best = result
+  }
+  return best
+}
+
+/// The plan the longest stay is held against, seconds.
+export function planOfLongest(record: TrainingRecord): number {
+  return longestResult(record)?.plannedDuration ?? longestPlanned(record)
+}
+
+/// The longest stay fell short of its plan (whole seconds): only then the table shows the plan beside it.
+export function longestFellShort(record: TrainingRecord): boolean {
+  return Math.floor(longestStay(record)) < Math.floor(planOfLongest(record))
+}
+
 /// Longest exit in the trainer's plan, seconds.
 export function longestPlanned(record: TrainingRecord): number {
   return record.plan.exits.reduce((best, exit) => Math.max(best, exit.duration), 0)
@@ -89,6 +110,49 @@ export function recordingStart(record: TrainingRecord): number {
 /// Seconds into the recording where an exit begins (never negative).
 export function exitOffset(record: TrainingRecord, result: ExitResult): number {
   return Math.max(0, (result.startedAt - recordingStart(record)) / 1000)
+}
+
+// MARK: - Marks from behind the door
+
+export interface ExitMark {
+  id: string
+  /// Epoch ms.
+  time: number
+  /// «легла», as it was marked.
+  words: string
+  /// «легла на 0:11»: the moment from behind the door.
+  text: string
+}
+
+/// What the owner marked from behind the door during this attempt, worded as the log words it
+/// (`SessionLogFormatter.observations`, in that order).
+export function exitMarks(record: TrainingRecord, result: ExitResult): ExitMark[] {
+  const texts = SessionLogFormatter.observations(result, record)
+  return record.events
+    .filter((event) => event.kind === 'note' && event.observed && event.exitNumber === result.number && event.attempt === result.attempt && event.detail)
+    .map((event, index) => ({ id: event.id, time: event.time, words: event.detail!, text: texts[index] ?? event.detail! }))
+}
+
+/// The free notes: the marks from behind the door stand under their exits.
+export function freeNotes(record: TrainingRecord): SessionEvent[] {
+  return record.events.filter((event) => event.kind === 'note' && !event.observed && event.detail)
+}
+
+export type MarkTone = 'bark' | 'yellow' | 'green' | 'plain'
+
+const barkWords = ['barked', 'залаяла', 'went quiet', 'замолчала']
+
+/// The colour of a mark (`SessionTimelineView.color`): barking and the quiet after it red, a condition its trainer's
+/// 🟡 / 🟢 (found by its words, on its exit first), else the plain condition's blue.
+export function markTone(words: string, exitNumber: number, plan: TrainingPlan): MarkTone {
+  const wanted = words.toLowerCase()
+  if (barkWords.includes(wanted)) return 'bark'
+  const exits = [...plan.exits.filter((exit) => exit.number === exitNumber), ...plan.exits.filter((exit) => exit.number !== exitNumber)]
+  for (const exit of exits) {
+    const entry = TrainingPlan.earlyEntries(plan, exit).find((item) => item.event.toLowerCase() === wanted)
+    if (entry) return entry.tone
+  }
+  return 'plain'
 }
 
 // MARK: - Building rows
@@ -125,12 +189,6 @@ export function buildRows(records: readonly TrainingRecord[], clips: readonly Cl
     })
   }
   return rows
-}
-
-/// Seconds: the training's, else the video's length; −1 when unknown (sorts after everything).
-export function rowDuration(row: HistoryRow): number {
-  if (row.record) return recordDuration(row.record)
-  return row.video?.duration ?? -1
 }
 
 /// End of the training or of the recording (for "19:12–19:30"); null while a recording's length is unknown.
@@ -171,7 +229,7 @@ export function filterRows(rows: readonly HistoryRow[], scope: Scope, query: str
 
 // MARK: - Sorting
 
-export type SortKey = 'date' | 'start' | 'title' | 'trainers' | 'exits' | 'falseStarts' | 'longest' | 'plan' | 'duration' | 'video'
+export type SortKey = 'date' | 'title' | 'exits' | 'longest'
 
 export interface Sort {
   key: SortKey
@@ -180,16 +238,11 @@ export interface Sort {
 
 export const defaultSort: Sort = { key: 'date', descending: true }
 
-/// Text columns start A→Z, numbers and dates start with the biggest (the longest stay, the newest training).
+/// Text columns start A→Z, numbers and dates start with the biggest (the longest stay, the newest training), as in
+/// Explorer.
 export function nextSort(current: Sort, key: SortKey): Sort {
   if (current.key === key) return { key, descending: !current.descending }
-  return { key, descending: key !== 'title' && key !== 'trainers' }
-}
-
-/// Minutes since midnight (sorting by the start time of day).
-function startMinute(ms: number): number {
-  const date = new Date(ms)
-  return date.getHours() * 60 + date.getMinutes()
+  return { key, descending: key !== 'title' }
 }
 
 /// Sort value of a row; −1 puts recordings without a log after the trainings (as on the Mac).
@@ -198,24 +251,12 @@ export function sortValue(row: HistoryRow, key: SortKey): number | string {
   switch (key) {
     case 'date':
       return row.date
-    case 'start':
-      return startMinute(row.date)
     case 'title':
       return row.title
-    case 'trainers':
-      return row.trainers
     case 'exits':
       return record ? completedExits(record) : -1
-    case 'falseStarts':
-      return record ? falseStarts(record) : -1
     case 'longest':
       return record ? longestStay(record) : -1
-    case 'plan':
-      return record ? longestPlanned(record) : -1
-    case 'duration':
-      return rowDuration(row)
-    case 'video':
-      return row.video ? row.video.bytes ?? 0 : -1
   }
 }
 
@@ -243,32 +284,28 @@ export function neighbourAfterRemoval(visible: readonly HistoryRow[], removedKey
 
 export interface ColumnSpec<K extends string = string> {
   key: K
-  /// Fixed width, px.
-  width?: number
-  /// Minimum width of a flexible column, px.
-  min?: number
-  /// Share of the remaining width.
-  flex?: number
-  /// 0 always stays; higher numbers are hidden first when the table is narrow.
-  priority: number
+  /// Below it the column gives nothing away while the others still can, px.
+  min: number
+  ideal: number
 }
 
-/// The columns that fit `width` (dropping the least important ones first), in their order.
-export function fitColumns<C extends ColumnSpec>(columns: readonly C[], width: number): C[] {
-  let visible = [...columns]
-  const need = (list: readonly C[]) => list.reduce((sum, column) => sum + (column.width ?? column.min ?? 0), 0)
-  while (need(visible) > width) {
-    const candidates = visible.filter((column) => column.priority > 0)
-    if (!candidates.length) break
-    const drop = candidates.reduce((a, b) => (b.priority >= a.priority ? b : a))
-    visible = visible.filter((column) => column !== drop)
-  }
-  return visible
-}
-
-/// CSS `grid-template-columns` for the visible columns.
-export function gridTemplate(columns: readonly ColumnSpec[]): string {
-  return columns.map((column) => (column.width ? `${column.width}px` : `minmax(${column.min ?? 0}px, ${column.flex ?? 1}fr)`)).join(' ')
+/// Widths of the table's columns, px (whole, filling `width`): their ideal ones with the rest shared out equally, as
+/// SwiftUI's `Table`; in a narrow window each gives way in proportion to what it has above its minimum.
+export function columnWidths(columns: readonly ColumnSpec[], width: number): number[] {
+  const ideal = columns.reduce((sum, column) => sum + column.ideal, 0)
+  const min = columns.reduce((sum, column) => sum + column.min, 0)
+  const exact = columns.map((column) => {
+    if (width >= ideal) return column.ideal + (width - ideal) / columns.length
+    if (width >= min) return column.min + ((column.ideal - column.min) * (width - min)) / Math.max(1, ideal - min)
+    return (column.min * width) / min
+  })
+  // Rounded by their edges, so that they add up.
+  let edge = 0
+  return exact.map((value) => {
+    const start = Math.round(edge)
+    edge += value
+    return Math.round(edge) - start
+  })
 }
 
 // MARK: - Progress (figures and chart)
@@ -296,43 +333,41 @@ function addMonths(ms: number, months: number): number {
 export interface Progress {
   /// Trainings of the period, oldest first.
   sessions: TrainingRecord[]
-  /// The all-time best stay behind the door (null before the first exit).
-  best: TrainingRecord | null
+  /// The training with the longest exit ever, whatever the period (null until the dog has stayed out at all).
+  longestEver: TrainingRecord | null
   domain: [number, number]
   includesFirstTraining: boolean
   first: TrainingRecord | null
-  /// Best of the period.
-  periodBest: TrainingRecord | null
-  cleanCount: number
-  falseStartTotal: number
   /// How much longer the dog stays behind the door now than at the start of the period (whole seconds).
   gain: number | null
 }
 
 export function progress(records: readonly TrainingRecord[], period: Period): Progress {
   const all = [...records].sort((a, b) => a.startedAt - b.startedAt)
-  let best: TrainingRecord | null = null
-  for (const record of all) if (longestStay(record) > 0 && (!best || longestStay(record) > longestStay(best))) best = record
+  let longestEver: TrainingRecord | null = null
+  for (const record of all) if (longestStay(record) > (longestEver ? longestStay(longestEver) : 0)) longestEver = record
   const newest = all.length ? all[all.length - 1].startedAt : Date.now()
   const end = Math.max(startOfDay(newest) + 12 * HOUR, newest)
   const days = PERIOD_DAYS[period]
   const start = days !== null ? addDays(startOfDay(newest), -days) : startOfDay(all[0]?.startedAt ?? newest) - 12 * HOUR
   const sessions = all.filter((record) => record.startedAt >= start)
   const first = sessions[0] ?? null
-  let periodBest: TrainingRecord | null = null
-  for (const record of sessions) if (!periodBest || longestStay(record) > longestStay(periodBest)) periodBest = record
-  const gain = sessions.length > 1 && first && periodBest ? Math.floor(longestStay(periodBest)) - Math.floor(longestStay(first)) : null
+  const best = sessions.reduce((value, record) => Math.max(value, longestStay(record)), 0)
   return {
     sessions,
-    best,
+    longestEver,
     domain: [start, end + 12 * HOUR],
     includesFirstTraining: first !== null && first.id === all[0]?.id,
     first,
-    periodBest,
-    cleanCount: sessions.filter((record) => falseStarts(record) === 0).length,
-    falseStartTotal: sessions.reduce((sum, record) => sum + falseStarts(record), 0),
-    gain,
+    gain: sessions.length > 1 && first ? Math.floor(best) - Math.floor(longestStay(first)) : null,
   }
+}
+
+/// Until a period is picked (`HistoryPeriod.compact`): the whole history while it fits in four weeks (a new dog's few
+/// trainings fill the chart instead of huddling at its right edge), the last four weeks once they hold a trend.
+export function compactPeriod(records: readonly TrainingRecord[]): Period {
+  const recent = progress(records, 'fourWeeks')
+  return recent.includesFirstTraining || recent.sessions.length < 3 ? 'all' : 'fourWeeks'
 }
 
 /// Top of the y axis and the step of its labels: round clock values, at most six of them.
@@ -343,16 +378,16 @@ export function yAxis(sessions: readonly TrainingRecord[]): { max: number; step:
   return { max: Math.max(step * 2, Math.ceil((top * 1.08) / step) * step), step }
 }
 
-/// Date labels (left-aligned to their day): every few days for a month, every two weeks for a quarter, monthly
+/// Date labels (left-aligned to their day), about `labels` of them for a month, every two weeks for a quarter, monthly
 /// beyond; none so close to the right edge that it would be cut off.
-export function xAxisValues(domain: [number, number]): number[] {
+export function xAxisValues(domain: [number, number], labels = 7): number[] {
   const [lower, upper] = domain
   const days = (upper - lower) / DAY
   const first = startOfDay(lower + DAY - 1)
   const next =
-    days <= 40 ? (ms: number) => addDays(ms, Math.max(1, Math.round(days / 7)))
-    : days <= 120 ? (ms: number) => addDays(ms, 14)
-    : (ms: number) => addMonths(ms, Math.max(1, Math.ceil(days / 30 / 7)))
+    days <= 40 ? (ms: number) => addDays(ms, Math.max(1, Math.round(days / labels)))
+    : days <= 120 ? (ms: number) => addDays(ms, days / 14 <= labels + 1 ? 14 : 28)
+    : (ms: number) => addMonths(ms, Math.max(1, Math.ceil(days / 30 / labels)))
   const lastAllowed = upper - days * DAY * 0.06
   const values: number[] = []
   for (let date = first; date <= lastAllowed && values.length < 100; date = next(date)) values.push(date)
@@ -367,49 +402,9 @@ export function scale(domain: [number, number], range: [number, number]): (value
   return (value) => r0 + ((value - d0) / span) * (r1 - r0)
 }
 
-/// SVG path through points with monotone cubic interpolation in x (d3's `curveMonotoneX`): no overshoot above
-/// the highest or below the lowest neighbour, as SwiftUI Charts' `.monotone`.
-export function monotonePath(points: readonly [number, number][]): string {
-  const n = points.length
-  if (n === 0) return ''
-  if (n === 1) return `M${points[0][0]},${points[0][1]}`
-  if (n === 2) return `M${points[0][0]},${points[0][1]}L${points[1][0]},${points[1][1]}`
-  const slopes: number[] = []
-  for (let i = 0; i < n - 1; i++) {
-    const dx = points[i + 1][0] - points[i][0]
-    slopes.push(dx === 0 ? 0 : (points[i + 1][1] - points[i][1]) / dx)
-  }
-  const tangents: number[] = new Array(n)
-  tangents[0] = slopes[0]
-  tangents[n - 1] = slopes[n - 2]
-  for (let i = 1; i < n - 1; i++) {
-    const s0 = slopes[i - 1]
-    const s1 = slopes[i]
-    if (s0 * s1 <= 0) {
-      tangents[i] = 0
-    } else {
-      const h0 = points[i][0] - points[i - 1][0]
-      const h1 = points[i + 1][0] - points[i][0]
-      const p = (s0 * h1 + s1 * h0) / (h0 + h1)
-      tangents[i] = (Math.sign(s0) + Math.sign(s1)) * Math.min(Math.abs(s0), Math.abs(s1), 0.5 * Math.abs(p))
-    }
-  }
-  let path = `M${round(points[0][0])},${round(points[0][1])}`
-  for (let i = 0; i < n - 1; i++) {
-    const [x0, y0] = points[i]
-    const [x1, y1] = points[i + 1]
-    const dx = (x1 - x0) / 3
-    path += `C${round(x0 + dx)},${round(y0 + dx * tangents[i])},${round(x1 - dx)},${round(y1 - dx * tangents[i + 1])},${round(x1)},${round(y1)}`
-  }
-  return path
-}
-
-/// Step line that holds each value until the next point (`.stepEnd`).
-export function stepPath(points: readonly [number, number][]): string {
-  if (!points.length) return ''
-  let path = `M${round(points[0][0])},${round(points[0][1])}`
-  for (let i = 1; i < points.length; i++) path += `H${round(points[i][0])}V${round(points[i][1])}`
-  return path
+/// Straight lines between the points: a curve drew values between the trainings that none of them had.
+export function linePath(points: readonly [number, number][]): string {
+  return points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${round(x)},${round(y)}`).join('')
 }
 
 function round(value: number): number {
@@ -441,9 +436,6 @@ export interface StripSegment {
   end: number
   kind: StripKind
   exit: number
-  attempt: number
-  /// Where "jump to this exit" seeks: the exit's start.
-  jump: number
 }
 
 /// The training laid along its recording (or along itself without one): walks to the door, time behind it,
@@ -454,7 +446,7 @@ export function stripSegments(record: TrainingRecord, base: number, total: numbe
     const start = (result.startedAt - base) / 1000
     const left = ((result.leftAt ?? result.endedAt) - base) / 1000
     const end = (result.endedAt - base) / 1000
-    const common = { exit: result.number, attempt: result.attempt, jump: Math.max(0, start) }
+    const common = { exit: result.number }
     segments.push({ id: result.id + 'w', start, end: left, kind: 'walk', ...common })
     if (result.leftAt !== null || result.falseStart) {
       segments.push({ id: result.id + 'a', start: left, end, kind: result.falseStart ? 'falseStart' : 'away', ...common })
@@ -462,6 +454,33 @@ export function stripSegments(record: TrainingRecord, base: number, total: numbe
     if (result.actualBreak !== null) segments.push({ id: result.id + 'r', start: end, end: end + result.actualBreak, kind: 'rest', ...common })
   }
   return segments.filter((segment) => segment.end > 0 && segment.start < total)
+}
+
+export interface StripMark {
+  id: string
+  /// Seconds from the strip's start.
+  offset: number
+  tone: MarkTone
+  exit: number
+  attempt: number
+  /// «легла на 0:43».
+  text: string
+}
+
+/// What the owner marked from behind the door, as dots on the strip.
+export function stripMarks(record: TrainingRecord, base: number, total: number): StripMark[] {
+  return record.results
+    .flatMap((result) =>
+      exitMarks(record, result).map((mark) => ({
+        id: mark.id,
+        offset: (mark.time - base) / 1000,
+        tone: markTone(mark.words, result.number, record.plan),
+        exit: result.number,
+        attempt: result.attempt,
+        text: mark.text,
+      })),
+    )
+    .filter((mark) => mark.offset >= 0 && mark.offset <= total)
 }
 
 /// Clock labels on round minutes, at least `minGap` px apart: offsets in seconds from `base`.
@@ -476,11 +495,6 @@ export function stripTicks(base: number, total: number, width: number, minGap = 
     if (offset > step * 0.3 && total - offset > step * 0.3) ticks.push(offset)
   }
   return ticks
-}
-
-/// "0:31" behind the door, or null for an exit that never got past the door.
-export function awayText(result: ExitResult, clock: (seconds: number) => string): string | null {
-  return result.leftAt === null ? null : clock(ExitResult.awayDuration(result))
 }
 
 /// A break worth highlighting: more than 15 s off the plan (as the log text does).

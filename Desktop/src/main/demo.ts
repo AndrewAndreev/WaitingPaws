@@ -1,8 +1,9 @@
 import { coreLanguage } from '@core/localization'
 import { PlannedExit, TrainingPlan } from '@core/models'
 import { PlanParser } from '@core/planParser'
+import { ExitResult, SessionEvent, type TrainingRecord } from '@core/sessionLog'
 import { TrainingSession } from '@core/trainingSession'
-import type { TrainingRecord } from '@core/sessionLog'
+import { argValue } from './paths'
 
 /// Sample data for UI checks and screenshots without a camera or a real history (launch arguments only, the same
 /// samples as the Mac app's DEBUG `DemoData`).
@@ -71,10 +72,17 @@ const days: [string, string, number[], number | null][] = [
 const weekdays = ['на воскресенье', 'на понедельник', 'на вторник', 'на среду', 'на четверг', 'на пятницу', 'на субботу']
 const weekdaysEN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-/// Eleven finished trainings over four weeks, newest first; time behind the door grows from 0:05 to 2:30.
+/// The trainer's own break after one exit: 5 minutes after exit 6 on 2 Oct.
+function ownBreak(start: string, index: number): number | null {
+  return start === '2026-10-02 18:36' && index === 5 ? 300 : null
+}
+
+/// Eleven finished trainings over four weeks, newest first; time behind the door grows from 0:05 to 2:30. With
+/// `--demo-history-video=<file>` the newest one was recorded into that file (put it into Recordings).
 export function demoHistory(): TrainingRecord[] {
   const english = coreLanguage() === 'en'
-  return [...days].reverse().map(([start, trainers, exits, falseStartAt]) => {
+  const video = argValue('demo-history-video')
+  return [...days].reverse().map(([start, trainers, exits, falseStartAt], position) => {
     const [day, time] = start.split(' ')
     const [y, m, d] = day.split('-').map(Number)
     const [hh, mm] = time.split(':').map(Number)
@@ -84,10 +92,12 @@ export function demoHistory(): TrainingRecord[] {
       title: english ? `${weekdaysEN[weekday]} training` : `Тренировка ${weekdays[weekday]}`,
       trainers: english ? trainers.replace('Аня', 'Anna').replace('Марк', 'Mark') : trainers,
       date,
-      exits: exits.map((duration, index) => PlannedExit.make({ number: index + 1, duration })),
+      exits: exits.map((duration, index) => PlannedExit.make({ number: index + 1, duration, breakAfter: ownBreak(start, index) })),
     })
     let now = date
     const session = new TrainingSession(plan, { clock: () => now })
+    const recording = position === 0 ? video : null
+    if (recording) session.noteRecording(true, recording)
     exits.forEach((planned, index) => {
       const jitter = (index * 7 + planned) % 5
       if (falseStartAt === index) {
@@ -99,11 +109,39 @@ export function demoHistory(): TrainingRecord[] {
       session.markBehindDoor()
       now += (planned + 1 + jitter / 2) * 1000
       session.endExit()
-      now += (index === exits.length - 1 ? 30 : 120 + jitter) * 1000
+      now += (index === exits.length - 1 ? 30 : (ownBreak(start, index) ?? 120) + jitter) * 1000
     })
+    if (recording) session.noteRecording(false)
     session.finish()
-    return session.makeRecord(null)
+    return withDemoMarks(session.makeRecord(recording))
   })
+}
+
+/// A few marks from behind the door where an owner would have tapped them (the Mac's `HistoryDemoMarks`), so that the
+/// inspector shows them.
+function withDemoMarks(record: TrainingRecord): TrainingRecord {
+  const english = coreLanguage() === 'en'
+  const lay = english ? 'lay down' : 'легла'
+  const bark = english ? 'barked' : 'залаяла'
+  const quiet = english ? 'went quiet' : 'замолчала'
+  const done = record.results.filter((result) => !result.falseStart)
+  const longest = done.reduce((best, result) => (ExitResult.awayDuration(result) > ExitResult.awayDuration(best) ? result : best), done[0])
+  const events = [...record.events]
+  for (const result of record.results) {
+    if (result.leftAt === null) continue
+    const away = ExitResult.awayDuration(result)
+    const barked = Math.round(away * 0.7)
+    let marks: [string, number][] = []
+    // What sent the owner back early.
+    if (result.falseStart && away >= 10) marks = [[bark, barked]]
+    // Lay down, barked late on, then the quiet the rule waits for before coming in.
+    else if (result === longest && away >= 60) marks = [[lay, 15], [bark, barked], [quiet, barked + 8]]
+    else if (!result.falseStart && away >= 85) marks = [[lay, 10 + ((result.number * 7) % 9)]]
+    for (const [detail, offset] of marks) {
+      events.push(SessionEvent.make({ time: result.leftAt + offset * 1000, kind: 'note', exitNumber: result.number, attempt: result.attempt, detail, observed: true }))
+    }
+  }
+  return { ...record, events: events.sort((a, b) => a.time - b.time) }
 }
 
 /// A session of `plan` whose first `done` exits happened in the past at a realistic pace; it is now in the break

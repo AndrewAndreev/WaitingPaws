@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { ui } from '../store'
-import { falseStart, pasteSchedule, primaryStep, startPending, toggleRecording } from '../actions'
+import { falseStart, pasteSchedule, primaryStep, startPending, toggleCameraOnly, toggleRecording, undoFalseStart } from '../actions'
 import { hasSecondCamera, isConfigured, isRecording } from '../model'
 
 /// Keyboard shortcuts of the window: the Mac app's (`MacCommands`) with Ctrl for ⌘ — Ctrl+E edits the running
@@ -51,6 +51,10 @@ export function useGlobalShortcuts(): void {
             if (!app.session || dialogOpen) return
             event.preventDefault()
             return ui.set({ confirmFinish: true })
+          case 'z':
+            if (!app.falseStartUndo || dialogOpen || typing) return
+            event.preventDefault()
+            return undoFalseStart()
         }
       }
       if (ctrl && event.shiftKey && !event.altKey) {
@@ -58,6 +62,14 @@ export function useGlobalShortcuts(): void {
           event.preventDefault()
           return void pasteSchedule()
         }
+        if (key === 'f' && !dialogOpen) {
+          event.preventDefault()
+          return toggleCameraOnly(app)
+        }
+      }
+      if (event.key === 'Escape' && store.cameraOnly && !dialogOpen && !app.session && !isRecording(app)) {
+        event.preventDefault()
+        return ui.set({ cameraOnly: false })
       }
       if (ctrl || event.altKey || typing || dialogOpen || store.route !== 'training') return
       if (event.key === ' ' && (app.session || app.pendingPlan)) {

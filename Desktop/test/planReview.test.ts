@@ -1,5 +1,5 @@
-// The schedule review dialog's pure logic: the trainer's text line by line, highlighting, the exit ↔ line link,
-// the plan wording and the table edits (port of MacPlanSupport / MacPlanReviewSheet behaviour).
+// The schedule review dialog's pure logic: the trainer's text line by line, its coloured and struck-through words, the
+// exit ↔ line link, the plan wording and the table edits (port of MacPlanSupport / MacPlanReviewSheet behaviour).
 import { beforeEach, describe, expect, it } from 'vitest'
 import { PlanParser, PlannedExit, TrainingPlan, setCoreLanguage } from '@core/index'
 import { setLanguage } from '@shared/i18n'
@@ -13,17 +13,21 @@ import {
   deleteExits,
   duplicateExits,
   moveExits,
+  makeBreaksCommon,
   moveOffsets,
   ownBreaks,
-  resetOwnBreaks,
+  quietTime,
+  restorableBreaks,
+  restoreOwnBreaks,
   setBreakAfter,
   setDefaultBreak,
   shiftExits,
   stepDuration,
+  updateExit,
   withMinutes,
   withSeconds,
 } from '../src/renderer/src/plan/planEdit'
-import { classifyLines, exitForLine, exitLines, highlightLine, linkedLines } from '../src/renderer/src/plan/planText'
+import { exitOfLine, linePointer, linesOfExits, linesOfPointer, lineWords, planTextLink, trainerBreak, trainerExit, trainerLines, type PlanTextLink, type WordRole } from '../src/renderer/src/plan/trainerText'
 import { DraftSync } from '../src/renderer/src/plan/draftSync'
 
 const demo = `🐹 Тренировка на воскресенье - Аня/Марк - 04.10.2026
@@ -57,122 +61,182 @@ beforeEach(() => {
   setLanguage('ru')
 })
 
+/// The words of a role on the line that contains `part`.
+function words(link: PlanTextLink, part: string, role: WordRole): string[] {
+  return lineWords(link, lineWith(link, part)).filter((run) => run.role === role).map((run) => run.text)
+}
+function lineWith(link: PlanTextLink, part: string) {
+  const line = link.lines.find((item) => item.text.includes(part))
+  if (!line) throw new Error(`no line with «${part}»`)
+  return line
+}
+const stale = (link: PlanTextLink, part: string) => lineWords(link, lineWith(link, part)).filter((run) => run.stale).map((run) => run.text)
+const texts = (link: PlanTextLink, ids: Set<number>) => link.lines.filter((line) => ids.has(line.id)).map((line) => line.text)
+
+const conditions = `Тренировка - Таня - 25.12.2026
+1 выход - 5 секунд
+2 выход - 4 минуты + обувь + ключ ИЛИ до вставания
+🟡 Если встала и пошла - входим через 1 минуту
+Перерыв 5 минут
+3 выход - 2 минуты
+
+➡️ Все перерывы 2 минуты
+🟢 Если легла - входим через 20 секунд
+🚩 Если залаяла - ни в коем случае не входить, входим когда молчала 30 секунд
+🔖 Фальстарт: если пошла к двери - сразу возвращаемся
+Делаем вечером`
+
 describe('the trainer’s text', () => {
-  it('classifies every line as the parser read it', () => {
-    const lines = classifyLines(demo)
+  it('knows what every line set in the plan', () => {
+    const lines = trainerLines(demo)
     expect(lines).toHaveLength(19)
-    const kinds = lines.map((line) => line.kind.kind)
-    expect(kinds).toEqual([
-      'header', 'blank', 'note', 'note', 'note', 'defaultBreak', 'blank',
-      'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'ownBreak', 'exit', 'exit', 'exit', 'blank', 'rule',
+    expect(lines.map((line) => line.target.kind)).toEqual([
+      'header', 'none', 'none', 'none', 'none', 'commonBreak', 'none',
+      'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'underExit', 'exit', 'exit', 'exit', 'none', 'falseStartRule',
     ])
-    expect(lines[7].kind).toEqual({ kind: 'exit', number: 1, ordinal: 0 })
-    expect(lines[13].kind).toEqual({ kind: 'ownBreak', afterLine: 13 })
-    expect(lines[16].kind).toEqual({ kind: 'exit', number: 9, ordinal: 8 })
+    expect(lines[7]).toMatchObject({ target: { kind: 'exit', ordinal: 0 }, writtenNumber: 1 })
+    expect(lines[13].target).toEqual({ kind: 'underExit', ordinal: 5 })
+    expect(lines[16]).toMatchObject({ target: { kind: 'exit', ordinal: 8 }, writtenNumber: 9 })
+    expect(trainerLines(conditions).map((line) => line.target.kind)).toEqual([
+      'header', 'exit', 'exit', 'underExit', 'underExit', 'exit', 'none', 'commonBreak', 'commonCondition', 'quietRule', 'falseStartRule', 'none',
+    ])
   })
 
   it('counts a Windows line break (CRLF) as one', () => {
-    const lines = classifyLines(demo.replace(/\n/g, '\r\n'))
+    const lines = trainerLines(demo.replace(/\n/g, '\r\n'))
     expect(lines).toHaveLength(19)
-    expect(lines[13]).toMatchObject({ id: 14, kind: { kind: 'ownBreak', afterLine: 13 } })
+    expect(lines[13].target).toEqual({ kind: 'underExit', ordinal: 5 })
   })
 
-  it('highlights labels, durations and «до вставания» on exit lines', () => {
-    const lines = classifyLines(demo)
-    const runs = highlightLine(lines[12])
-    expect(runs.map((run) => run.text).join('')).toBe('6 выход - 2 минуты ИЛИ до вставания')
-    expect(runs.find((run) => run.role === 'label')?.text).toBe('6 выход')
-    expect(runs.find((run) => run.role === 'duration')?.text).toBe('2 минуты')
-    expect(runs.find((run) => run.role === 'flag')?.text).toBe('ИЛИ до вставания')
-    expect(highlightLine(lines[13]).every((run) => run.role === 'pause')).toBe(true)
-    expect(highlightLine(lines[0])[0]).toEqual({ text: '🐹 Тренировка на воскресенье', role: 'title' })
-    expect(highlightLine(lines[18])[0]).toEqual({ text: '🔖 Фальстарт:', role: 'rule' })
-    expect(highlightLine(lines[1])).toEqual([])
+  it('colours what the plan read from the words', () => {
+    const link = planTextLink(PlanParser.parse(conditions))
+    expect(lineWords(link, link.lines[2]).map((run) => run.text).join('')).toBe('2 выход - 4 минуты + обувь + ключ ИЛИ до вставания')
+    expect(words(link, '2 выход', 'strong')).toEqual(['2 выход'])
+    expect(words(link, '2 выход', 'exitTime')).toEqual(['4 минуты'])
+    expect(words(link, '2 выход', 'trigger')).toEqual(['обувь', 'ключ'])
+    // Its own line about standing up says what standing up means there: «ИЛИ до вставания» is no condition of its own.
+    expect(words(link, '2 выход', 'info')).toEqual([])
+    expect(words(link, 'встала и пошла', 'plain')).toEqual(['встала и пошла'])
+    expect(words(link, 'встала и пошла', 'infoTime')).toEqual(['1 минуту'])
+    expect(words(link, 'Перерыв', 'infoTime')).toEqual(['5 минут'])
+    expect(words(link, 'Все перерывы', 'infoTime')).toEqual(['2 минуты'])
+    expect(words(link, 'залаяла', 'danger')).toEqual(['30 секунд'])
+    expect(words(link, 'Фальстарт', 'rule')).toEqual(['🔖 Фальстарт:'])
+    expect(words(link, 'Делаем', 'faint')).toEqual(['Делаем вечером'])
+    expect(words(link, 'Тренировка', 'title')).toEqual(['Тренировка'])
+    expect(words(link, 'Тренировка', 'strong')).toEqual(['Таня', '25.12.2026'])
+    expect(link.lines.flatMap((line) => lineWords(link, line)).some((run) => run.stale)).toBe(false)
+
+    const standing = planTextLink(PlanParser.parse(demo))
+    expect(words(standing, '6 выход', 'info')).toEqual(['ИЛИ до вставания'])
+    const english = planTextLink(PlanParser.parse('Training\nExit 6 - 2 minutes OR until the dog stands up'))
+    expect(words(english, 'Exit 6', 'strong')).toEqual(['Exit 6'])
+    expect(words(english, 'Exit 6', 'exitTime')).toEqual(['2 minutes'])
+    expect(words(english, 'Exit 6', 'info')).toEqual(['OR until the dog stands up'])
   })
 
-  it('highlights English schedules too', () => {
-    const [line] = classifyLines('Training\nExit 6 - 2 minutes OR until the dog stands up').slice(1)
-    const runs = highlightLine(line)
-    expect(runs.find((run) => run.role === 'label')?.text).toBe('Exit 6')
-    expect(runs.find((run) => run.role === 'duration')?.text).toBe('2 minutes')
-    expect(runs.find((run) => run.role === 'flag')?.text).toBe('OR until the dog stands up')
+  it('leaves the wait for quiet without its colours away from the exit under way', () => {
+    const link = planTextLink(PlanParser.parse(conditions))
+    expect(lineWords(link, lineWith(link, 'залаяла'), true).every((run) => run.role === 'quiet')).toBe(true)
+  })
+
+  it('strikes through the words the owner has changed since', () => {
+    const parsed = PlanParser.parse(conditions)
+    const [first, second] = parsed.exits
+    let edited = updateExit(parsed, second.id, { duration: 180, triggers: ['ключ'], earlyEntries: [{ ...second.earlyEntries[0], delay: 90 }] })
+    edited = setBreakAfter({ ...edited, defaultBreak: 180, trainers: 'Аня', commonEarlyEntries: [] }, second.id, 240)
+    const link = planTextLink(edited)
+    expect(stale(link, 'Тренировка')).toEqual(['Таня'])
+    expect(stale(link, '1 выход')).toEqual([])
+    expect(stale(link, '2 выход')).toEqual(['4 минуты', 'обувь'])
+    expect(stale(link, 'встала и пошла')).toEqual(['1 минуту'])
+    expect(stale(link, 'Перерыв')).toEqual(['5 минут'])
+    expect(stale(link, 'Все перерывы')).toEqual(['2 минуты'])
+    expect(stale(link, 'легла')).toEqual(['легла', '20 секунд'])
+    // What the table shows in white, and quotes in its tips.
+    expect(trainerExit(link, edited.exits[1])?.duration).toBe(240)
+    expect(trainerBreak(link, edited.exits[1])).toBe(300)
+    expect(trainerBreak(link, first)).toBe(120)
+    expect(trainerBreak(link, edited.exits[2])).toBeNull()
+
+    // An exit taken out: its lines whole.
+    const removed = planTextLink(deleteExits(parsed, [second.id])!.plan)
+    expect(exitOfLine(removed, lineWith(removed, '2 выход'))).toBeNull()
+    expect(stale(removed, '2 выход').join('')).toBe('2 выход - 4 минуты + обувь + ключ ИЛИ до вставания')
+    expect(stale(removed, 'Перерыв').join('')).toBe('Перерыв 5 минут')
+    expect(stale(removed, '1 выход')).toEqual([])
   })
 
   it('links exits to their lines and keeps the link after edits', () => {
     const parsed = PlanParser.parse(demo)
-    const lines = classifyLines(parsed.rawText)
-    const map = exitLines(parsed, lines)
-    expect(parsed.exits.map((exit) => map.get(exit.id))).toEqual([8, 9, 10, 11, 12, 13, 15, 16, 17])
-    // Reordered and one added by hand: the cached link follows the ids.
-    const edited = addExit(moveExits(parsed, [parsed.exits[8].id], 0), []).plan
-    const again = exitLines(edited, lines)
-    expect(edited.exits.map((exit) => again.get(exit.id) ?? null)).toEqual([17, 8, 9, 10, 11, 12, 13, 15, 16, null])
-    // The own break line follows the selected exit; clicking it selects that exit.
-    const sixth = parsed.exits[5].id
-    expect([...linkedLines(lines, map, [sixth])].sort()).toEqual([13, 14])
-    expect(exitForLine(lines[13], parsed, map)).toBe(sixth)
-    expect(exitForLine(lines[2], parsed, map)).toBeNull()
+    const link = planTextLink(parsed)
+    expect(parsed.exits.map((exit) => texts(link, linesOfExits(link, [exit.id]))[0].split(' ')[0])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9'])
+    // The own break is under its exit.
+    expect(texts(link, linesOfExits(link, [parsed.exits[5].id]))).toEqual(['6 выход - 2 минуты ИЛИ до вставания', 'Перерыв 5 минут'])
+
+    // The last moved to the top, one added by hand, one duplicated: the lines follow their exits, the owner's have none.
+    const moved = moveExits(parsed, [parsed.exits[8].id], 0)
+    const added = addExit(moved, []).plan
+    const edited = duplicateExits(added, [added.exits[1].id])!.plan
+    const again = planTextLink(JSON.parse(JSON.stringify(edited)) as TrainingPlan)
+    expect(edited.exits.map((exit) => again.ordinals.get(exit.id) ?? null)).toEqual([8, 0, null, 1, 2, 3, 4, 5, 6, 7, null])
+    expect(exitOfLine(again, lineWith(again, '9 выход'))?.number).toBe(1)
   })
 
-  it('marks conditions under exits, common ones and the «не входить» rule', () => {
-    const text = `1 выход - 5 секунд
-2 выход - 4 минуты + обувь
-🟡 Если встала - входим через 1 минуту
+  it('points both ways: from a line to the plan, from the plan to its lines', () => {
+    const parsed = PlanParser.parse(conditions)
+    const link = planTextLink(parsed)
+    const [first, second] = parsed.exits
+    expect(linePointer(link, lineWith(link, '2 выход'))).toEqual({ kind: 'exit', id: second.id })
+    expect(linePointer(link, lineWith(link, 'встала и пошла'))).toEqual({ kind: 'exit', id: second.id })
+    expect(linePointer(link, lineWith(link, 'Перерыв'))).toEqual({ kind: 'breakAfter', id: second.id })
+    expect(linePointer(link, lineWith(link, 'Все перерывы'))).toEqual({ kind: 'commonBreak' })
+    expect(linePointer(link, lineWith(link, 'легла'))).toEqual({ kind: 'commonConditions' })
+    expect(linePointer(link, lineWith(link, 'залаяла'))).toEqual({ kind: 'quietRule' })
+    expect([lineWith(link, 'Тренировка'), lineWith(link, 'Фальстарт'), lineWith(link, 'Делаем')].map((line) => linePointer(link, line))).toEqual([null, null, null])
 
-🟢 Если легла - входим через 20 секунд
-🚩 Если залаяла - ни в коем случае не входить`
-    const lines = classifyLines(text)
-    expect(lines[2].kind).toEqual({ kind: 'earlyEntry', tone: 'yellow', afterLine: 2 })
-    expect(lines[4].kind).toEqual({ kind: 'earlyEntry', tone: 'green', afterLine: null })
-    expect(lines[5].kind).toEqual({ kind: 'doNotEnter' })
-    const parsed = PlanParser.parse(text)
-    const map = exitLines(parsed, lines)
-    expect([...linkedLines(lines, map, [parsed.exits[1].id])].sort()).toEqual([2, 3])
-    expect(exitForLine(lines[2], parsed, map)).toBe(parsed.exits[1].id)
-    expect(exitForLine(lines[4], parsed, map)).toBeNull()
-    expect(highlightLine(lines[1]).find((run) => run.role === 'trigger')?.text).toBe('обувь')
-    expect(highlightLine(lines[2]).find((run) => run.role === 'delay')?.text).toBe('1 минуту')
+    expect(texts(link, linesOfPointer(link, { kind: 'exit', id: second.id }))).toEqual([conditions.split('\n')[2], conditions.split('\n')[3]])
+    expect(texts(link, linesOfPointer(link, { kind: 'breakAfter', id: second.id }))).toEqual(['Перерыв 5 минут'])
+    // No break of its own: the common one's line.
+    expect(texts(link, linesOfPointer(link, { kind: 'breakAfter', id: first.id }))).toEqual(['➡️ Все перерывы 2 минуты'])
+    expect(linesOfPointer(link, null).size).toBe(0)
   })
 
-  it('follows the parser’s lines through blank rows at the top, CRLF and a bullet in the middle of a row', () => {
-    const text = '\r\nТренировка\r\nДелаем вечером➡️ За 30 минут включить музыку\r\n3 выход - 5 секунд\r\n🟢 Если легла - входим через 20 секунд'
-    const lines = classifyLines(text)
-    expect(lines.map((line) => line.kind.kind)).toEqual(['blank', 'header', 'note', 'exit', 'earlyEntry'])
-    expect(lines[4].kind).toEqual({ kind: 'earlyEntry', tone: 'green', afterLine: 4 })
-  })
-
-  it('matches by the written number when the plan was edited before the first look', () => {
+  it('matches a plan from before `sourceIndex` by order, or by the written number once it was edited', () => {
     const parsed = PlanParser.parse('Тренировка\n1 выход - 5 секунд\n2 выход - 10 секунд\n3 выход - 15 секунд')
-    const edited = { ...parsed, id: 'EDITED', exits: parsed.exits.slice(1) }
-    const map = exitLines(edited, classifyLines(parsed.rawText))
-    expect(edited.exits.map((exit) => map.get(exit.id))).toEqual([3, 4])
+    const old = { ...parsed, id: 'OLD', exits: parsed.exits.map((exit) => ({ ...exit, sourceIndex: null })) }
+    expect(old.exits.map((exit) => planTextLink(old).ordinals.get(exit.id))).toEqual([0, 1, 2])
+    const edited = { ...old, id: 'EDITED', exits: old.exits.slice(1) }
+    expect(edited.exits.map((exit) => planTextLink(edited).ordinals.get(exit.id))).toEqual([1, 2])
   })
 })
 
 describe('plan wording', () => {
-  it('formats cells, summaries and deltas', () => {
-    expect(PlanFormat.cell(90)).toBe('1:30')
+  it('writes a length in one form everywhere', () => {
+    expect(PlanFormat.cell(90)).toBe('1 мин 30 с')
     expect(PlanFormat.cell(120)).toBe('2 мин')
     expect(PlanFormat.cell(45)).toBe('45 с')
     expect(PlanFormat.approx(1690)).toBe('≈ 28 мин')
     expect(PlanFormat.approx(130)).toBe('≈ 2 мин 10 с')
-    expect(PlanFormat.signed(30)).toBe('+0:30')
-    expect(PlanFormat.signed(-60)).toBe('−1:00')
-    expect(PlanFormat.exits(5)).toBe('5 выходов')
-    expect(PlanFormat.breaks(2)).toBe('2 перерыва')
-    expect(PlanFormat.notes(1)).toBe('1 заметка')
-    expect(PlanFormat.capitalizedFirst(PlanFormat.list(['9 выходов', '2 перерыва', 'правило фальстарта']))).toBe('9 выходов, 2 перерыва и правило фальстарта')
-    expect(PlanFormat.ruleBody('Фальстарт: если пошла к двери')).toBe('Если пошла к двери')
-    expect(PlanFormat.ruleBody('Фальстарт — без двоеточия')).toBe('Фальстарт — без двоеточия')
+    expect(PlanFormat.signed(30)).toBe('+30 с')
+    expect(PlanFormat.signed(-60)).toBe('−1 мин')
   })
 
-  it('computes start times and totals', () => {
-    const parsed = PlanParser.parse(demo)
-    expect(PlanFormat.start(0, parsed)).toBe(0)
-    expect(PlanFormat.start(1, parsed)).toBe(130)
-    expect(PlanFormat.start(6, parsed)).toBe(19 * 60 + 40)
-    expect(PlanFormat.exitsTotal(parsed)).toBe(550)
-    expect(PlanFormat.breaksTotal(parsed)).toBe(19 * 60)
+  it('writes conditions, rules and breaks in the card’s words', () => {
+    const parsed = PlanParser.parse(conditions)
+    expect(parsed.exits[1].earlyEntries.map(PlanFormat.entryWords)).toEqual(['встала и пошла 1:00'])
+    expect(PlanParser.parse(demo).exits[5].earlyEntries.map(PlanFormat.entryWords)).toEqual(['встала сразу'])
+    const quiet = '🚩 Если залаяла - ни в коем случае не входить, входим когда молчала 30 секунд'
+    expect(quietTime(quiet)).toBe(30)
+    expect(PlanFormat.quietRuleTitle(quiet)).toBe('Ждать тишины 30 с')
+    expect(PlanFormat.quietRuleTitle('🚩 Если залаяла - ни в коем случае не входить')).toBe('Ждать тишины')
+    expect(PlanFormat.breaksList([{ number: 3, value: 300 }, { number: 5, value: 60 }])).toBe('после 3-го — 5 мин, после 5-го — 1 мин')
+  })
+
+  it('writes the date as the history does, the year only when it is another', () => {
+    const now = new Date(2026, 11, 29).getTime()
+    expect(PlanFormat.day(new Date(2026, 11, 25, 12).getTime(), now)).toBe('Пт, 25 дек.')
+    expect(PlanFormat.day(new Date(2025, 11, 25, 12).getTime(), now)).toContain('2025')
   })
 })
 
@@ -233,6 +297,22 @@ describe('table edits', () => {
     expect(shiftExits(base, [base.exits[2].id], 1)).toBeNull()
   })
 
+  it('keeps the exits done or running in their places during a training', () => {
+    const base = plan([10, 20, 30, 40])
+    const [first, second, third, fourth] = base.exits.map((exit) => exit.id)
+    // Added or duplicated from a done exit: after all of them.
+    expect(addExit(base, [first], 2).plan.exits.map((exit) => exit.duration)).toEqual([10, 20, 20, 30, 40])
+    expect(duplicateExits(base, [first], 2)!.plan.exits.map((exit) => exit.duration)).toEqual([10, 20, 10, 30, 40])
+    // Only the later ones go.
+    expect(deleteExits(base, [first, third], 2)!.plan.exits.map((exit) => exit.duration)).toEqual([10, 20, 40])
+    expect(deleteExits(base, [first, second], 2)).toBeNull()
+    expect([canDelete(base, [second], 2), canDelete(base, [third], 2)]).toEqual([false, true])
+    // Nothing moves out of their part or into it.
+    expect([canShift(base, [second], 1, 2), canShift(base, [third], -1, 2), canShift(base, [fourth], -1, 2)]).toEqual([false, false, true])
+    expect(moveExits(base, [second], 4, 2)).toBe(base)
+    expect(moveExits(base, [fourth], 0, 2).exits.map((exit) => exit.duration)).toEqual([10, 20, 40, 30])
+  })
+
   it('keeps own breaks only where they differ from the common break', () => {
     const base = plan([10, 20, 30, 40])
     const own = { ...base, exits: base.exits.map((exit, index) => (index === 0 ? { ...exit, breakAfter: 300 } : index === 1 ? { ...exit, breakAfter: 60 } : exit)) }
@@ -240,7 +320,13 @@ describe('table edits', () => {
     const common = setDefaultBreak(own, 300)
     expect(common.defaultBreak).toBe(300)
     expect(common.exits.map((exit) => exit.breakAfter)).toEqual([null, 60, null, null])
-    expect(resetOwnBreaks(own).exits.every((exit) => exit.breakAfter === null)).toBe(true)
+    // «Сделать все по 2 мин» and «Вернуть»: not on an exit that has got another break since, nor one now common.
+    const { plan: flat, taken } = makeBreaksCommon(own)
+    expect(flat.exits.every((exit) => exit.breakAfter === null)).toBe(true)
+    expect(restorableBreaks(flat, taken).map(({ number, value }) => [number, value])).toEqual([[1, 300], [2, 60]])
+    expect(restoreOwnBreaks(flat, taken)).toEqual(own)
+    expect(restoreOwnBreaks(setBreakAfter(flat, flat.exits[0].id, 90), taken).exits.map((exit) => exit.breakAfter)).toEqual([90, 60, null, null])
+    expect(restorableBreaks(setDefaultBreak(flat, 60), taken).map((item) => item.number)).toEqual([1])
     expect(setBreakAfter(own, own.exits[1].id, 120).exits[1].breakAfter).toBeNull()
     expect(setBreakAfter(own, own.exits[2].id, 90).exits[2].breakAfter).toBe(90)
     // The last exit's break never plays: not an own break.

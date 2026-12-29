@@ -190,6 +190,11 @@ export interface PlannedExit {
    * know the key and see an exit of `duration`.
    */
   marks: number[]
+  /**
+   * Which exit of the trainer's text this is (0-based, the parser's order), kept through a reorder; null for an exit
+   * added by hand and in plans from builds before it.
+   */
+  sourceIndex: number | null
 }
 
 export const PlannedExit = {
@@ -206,6 +211,7 @@ export const PlannedExit = {
       usesCommonEarlyEntries: fields.usesCommonEarlyEntries ?? true,
       isOpen: fields.isOpen ?? false,
       marks: PlannedExit.marksUnder(fields.marks ?? [], fields.duration),
+      sourceIndex: fields.sourceIndex ?? null,
     }
   },
 
@@ -334,6 +340,7 @@ export const PlannedExit = {
       isOpen: exit.isOpen,
       // An exit of one time leaves the key out: its plan reads as before in every build.
       marks: exit.marks.length > 0 ? exit.marks : undefined,
+      sourceIndex: exit.sourceIndex ?? undefined,
     })
   },
 
@@ -353,6 +360,7 @@ export const PlannedExit = {
       usesCommonEarlyEntries: json.optionalBool('usesCommonEarlyEntries') ?? true,
       isOpen: json.optionalBool('isOpen') ?? false,
       marks: PlannedExit.marksUnder(json.has('marks') ? json.array('marks', expectNumber) : [], duration),
+      sourceIndex: json.has('sourceIndex') ? json.optionalNumber('sourceIndex') : null,
     }
   },
 }
@@ -379,6 +387,19 @@ export interface PlanRule {
   /** «ни в коем случае не входить, ждём когда станет чуть спокойнее…». */
   detail: string
   text: string
+  /** «…входим когда молчала 30 секунд»: how long the dog must be quiet before coming in, seconds; null if it doesn't say. */
+  quietTime: number | null
+}
+
+/** «30 секунд», «1 минуту», "30 seconds", "1.5 min". */
+const quietTimeRegex = /\d+(?:[.,]\d+)?\s*\p{L}+/gu
+
+function quietTime(source: string): number | null {
+  for (const match of source.matchAll(quietTimeRegex)) {
+    const seconds = DurationText.sumOfUnits(match[0])
+    if (seconds !== null && seconds > 0) return seconds
+  }
+  return null
 }
 
 /** A parsed (and possibly hand-corrected) training schedule. */
@@ -590,7 +611,7 @@ export const TrainingPlan = {
       plan.notes.find((text) => PlanParser.isDoNotEnterRule(text))
     if (note === undefined) return null
     const { title, detail } = PlanParser.splitCondition(note)
-    return { title: title ?? tr('Do not come in', 'Не входить'), detail, text: note }
+    return { title: title ?? tr('Do not come in', 'Не входить'), detail, text: note, quietTime: quietTime(detail || note) }
   },
 
   /**

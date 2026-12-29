@@ -152,6 +152,8 @@ export interface SyncHello {
   platform: string | null
   /** "iPhone 16 Pro": iOS gives apps only "iPhone" as the device name, so the model is what tells two apart. */
   model: string | null
+  /** What this build understands beyond protocol v2 (`SyncFeature`); null from builds before it. */
+  features: string[] | null
 }
 
 export const SyncHello = {
@@ -165,6 +167,7 @@ export const SyncHello = {
       protocolVersion: fields.protocolVersion ?? SyncProtocol.version,
       platform: fields.platform ?? null,
       model: fields.model ?? null,
+      features: fields.features ?? null,
     }
   },
 
@@ -191,6 +194,8 @@ export interface SyncWelcome {
   hostID: string | null
   platform: string | null
   model: string | null
+  /** What the host understands beyond protocol v2: the iPhone sends only those extra messages. */
+  features: string[] | null
 }
 
 export const SyncWelcome = {
@@ -206,6 +211,7 @@ export const SyncWelcome = {
       hostID: fields.hostID ?? null,
       platform: fields.platform ?? null,
       model: fields.model ?? null,
+      features: fields.features ?? null,
     }
   },
 }
@@ -245,6 +251,11 @@ export interface SyncState {
    * the moment of each button press in the host's time. Set by the sender, not compared.
    */
   sentAt: number | null
+  /**
+   * With several iPhones linked: the one that runs the training (its device id); the others only watch
+   * (`SyncRoles`). Null with one iPhone, or when one of them is from a build before roles.
+   */
+  controllerID: string | null
 }
 
 export const SyncState = {
@@ -266,6 +277,7 @@ export const SyncState = {
       cameraSource: fields.cameraSource ?? null,
       streamRevision: fields.streamRevision ?? null,
       sentAt: fields.sentAt ?? null,
+      controllerID: fields.controllerID ?? null,
     }
   },
 }
@@ -300,6 +312,8 @@ export type SyncMessage =
   | { kind: 'welcome'; welcome: SyncWelcome }
   | { kind: 'state'; state: SyncState }
   | { kind: 'command'; command: SyncCommand }
+  /** iPhone → host: «Отключиться» was pressed there, so it is not a drop (`SyncRoles.leave`). */
+  | { kind: 'leaving' }
 
 // MARK: - JSON
 
@@ -315,6 +329,7 @@ function encodeHello(hello: SyncHello): JSONObject {
     protocolVersion: hello.protocolVersion,
     platform: hello.platform ?? null,
     model: hello.model ?? null,
+    features: hello.features ?? null,
   })
 }
 
@@ -327,6 +342,7 @@ function decodeHello(value: unknown, path: string): SyncHello {
     protocolVersion: json.int('protocolVersion'),
     platform: json.optionalString('platform'),
     model: json.optionalString('model'),
+    features: json.has('features') ? json.array('features', expectString) : null,
   }
 }
 
@@ -340,6 +356,7 @@ function encodeWelcome(welcome: SyncWelcome): JSONObject {
     hostID: welcome.hostID ?? null,
     platform: welcome.platform ?? null,
     model: welcome.model ?? null,
+    features: welcome.features ?? null,
   })
 }
 
@@ -354,6 +371,7 @@ function decodeWelcome(value: unknown, path: string): SyncWelcome {
     hostID: json.optionalString('hostID'),
     platform: json.optionalString('platform'),
     model: json.optionalString('model'),
+    features: json.has('features') ? json.array('features', expectString) : null,
   }
 }
 
@@ -372,6 +390,7 @@ function encodeState(state: SyncState): JSONObject {
     cameraSource: state.cameraSource,
     streamRevision: state.streamRevision,
     sentAt: state.sentAt === null ? null : encodeDate(state.sentAt, dates),
+    controllerID: state.controllerID,
   })
 }
 
@@ -391,6 +410,7 @@ function decodeState(value: unknown, path: string): SyncState {
     cameraSource: json.optionalString('cameraSource'),
     streamRevision: json.optionalInt('streamRevision'),
     sentAt: json.optionalDate('sentAt', dates),
+    controllerID: json.optionalString('controllerID'),
   }
 }
 
@@ -445,7 +465,7 @@ function decodeCommand(value: unknown, path: string): SyncCommand {
 export const SyncMessage = {
   /** Messages that only ever travel sealed. */
   needsSealing(message: SyncMessage): boolean {
-    return message.kind === 'welcome' || message.kind === 'state' || message.kind === 'command'
+    return message.kind === 'welcome' || message.kind === 'state' || message.kind === 'command' || message.kind === 'leaving'
   },
 
   /** The JSON value Swift's `JSONEncoder` produces for the message. */
@@ -469,6 +489,8 @@ export const SyncMessage = {
         return { state: { _0: encodeState(message.state) } }
       case 'command':
         return { command: { _0: encodeCommand(message.command) } }
+      case 'leaving':
+        return { leaving: {} }
     }
   },
 
@@ -493,6 +515,8 @@ export const SyncMessage = {
         return { kind: 'state', state: json.required('_0', decodeState) }
       case 'command':
         return { kind: 'command', command: json.required('_0', decodeCommand) }
+      case 'leaving':
+        return { kind: 'leaving' }
       default:
         throw new DecodingError(path, `unknown message ${name}`)
     }

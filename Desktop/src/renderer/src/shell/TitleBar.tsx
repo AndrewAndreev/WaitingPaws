@@ -1,12 +1,16 @@
 import { t } from '@shared/i18n'
 import { DurationText } from '@core/durationText'
 import logo from '../assets/logo.svg'
-import { call, ui, useNow, useStore } from '../store'
-import { cameraName, cameraOnline, formatTime, isConfigured, isRecording } from '../model'
-import { FinishIcon, PhoneIcon, RecordIcon, SoundOffIcon, SoundOnIcon } from '../ui/icons'
+import type { AppState } from '@shared/api'
+import { secondCameraDisplayName } from '@shared/settings'
+import { call, ui, useNow, useStore, type CameraSlot, type Route } from '../store'
+import { cameraName, cameraOnline, formatTime, isConfigured, isRecording, visibleCamera } from '../model'
+import { FinishIcon, RecordIcon, SoundOffIcon, SoundOnIcon } from '../ui/icons'
 import { Tooltip } from '../ui/kit'
-import { CameraMenu } from '../training/CameraMenu'
-import { finishTitle, toggleRecording } from '../actions'
+import { CameraMenu, qualityTitle } from '../training/CameraMenu'
+import { TurnButton } from '../training/PanTilt'
+import { toggleRecording } from '../actions'
+import { LinkedPhonesButton } from './LinkedPhones'
 import { UpdateButton } from './UpdateButton'
 
 /// The window's title bar: identity on the left, the camera's status and the training's global commands on the
@@ -15,7 +19,8 @@ export function TitleBar() {
   const app = useStore((store) => store.app)!
   const route = useStore((store) => store.route)
   const setUp = isConfigured(app.settings) || app.settings.withoutCamera
-  const { title, subtitle } = titles(app, route)
+  const camera = useStore((store) => store.camera)
+  const { title, subtitle } = titles(app, route, camera)
   return (
     <header className="titlebar">
       <div className="titlebar__brand">
@@ -30,7 +35,7 @@ export function TitleBar() {
   )
 }
 
-function titles(app: NonNullable<ReturnType<typeof useStore.getState>['app']>, route: string): { title: string; subtitle: string } {
+function titles(app: AppState, route: Route, camera: CameraSlot): { title: string; subtitle: string } {
   if (route === 'history') return { title: t('History'), subtitle: 'Waiting Paws' }
   if (route === 'settings') return { title: t('Settings'), subtitle: 'Waiting Paws' }
   if (!isConfigured(app.settings) && !app.settings.withoutCamera) return { title: 'Waiting Paws', subtitle: '' }
@@ -41,15 +46,20 @@ function titles(app: NonNullable<ReturnType<typeof useStore.getState>['app']>, r
   }
   if (app.pendingPlan) {
     const trainers = app.pendingPlan.trainers ? `${app.pendingPlan.trainers} · ` : ''
-    return { title: app.pendingPlan.title, subtitle: trainers + t('before the start') }
+    return { title: app.pendingPlan.title, subtitle: trainers + t('not started') }
   }
-  const recordingClip = isRecording(app) && !app.session
-  return {
-    title: cameraName(app) || 'Waiting Paws',
-    subtitle: recordingClip ? t('recording without training') : t('new training'),
-  }
+  if (!isConfigured(app.settings)) return { title: 'Waiting Paws', subtitle: t('new training') }
+  // The camera on screen: whether it is there, and its quality.
+  const shown = visibleCamera(app.settings, camera)
+  const name = (shown === 'second' ? secondCameraDisplayName(app.settings) : cameraName(app)) || 'Waiting Paws'
+  if (isRecording(app)) return { title: name, subtitle: t('recording') }
+  const online = cameraOnline(app)
+  const quality = shown === 'main' ? app.camera.xiaomiQuality : null
+  return { title: name, subtitle: online ? t('online') + (quality && quality !== 'auto' ? ` · ${qualityTitle(quality)}` : '') : t('offline') }
 }
 
+/// As the Mac's header: the camera, a new version, recording (only once something records, or during a training: before
+/// it «Без тренировки ▾» is the way to record) and sound, the linked iPhones, «Завершить».
 function TrainingCommands() {
   const app = useStore((store) => store.app)!
   const configured = isConfigured(app.settings)
@@ -57,9 +67,10 @@ function TrainingCommands() {
   return (
     <div className="titlebar__commands">
       {configured && <CameraMenu />}
+      {configured && <TurnButton />}
       {/* A new version waits: outside a training or a recording only, as on the Mac. */}
       {!app.session && !isRecording(app) && <UpdateButton />}
-      {configured && <RecordButton />}
+      {(app.session || isRecording(app)) && configured && <RecordButton />}
       {configured && (
         <Tooltip content={audio ? t('Turn off camera sound in the app (recordings always include sound)') : t('Turn on camera sound in the app (recordings always include sound)')}>
           <button className="tb-btn" onClick={() => void call('settings.update', { audioEnabled: !audio })} aria-pressed={audio}>
@@ -68,20 +79,13 @@ function TrainingCommands() {
           </button>
         </Tooltip>
       )}
-      {app.sync.connectedDevices.length > 0 && (
-        <Tooltip content={t('An iPhone sees the camera and is running this training')}>
-          <button className="tb-btn tb-btn--link" onClick={() => ui.set({ route: 'settings', settingsPane: 'iphone' })}>
-            <PhoneIcon />
-            <span className="ellipsis">{app.sync.connectedDevices.join(', ')}</span>
-          </button>
-        </Tooltip>
-      )}
+      <LinkedPhonesButton />
       {!cameraOnline(app) && configured && <span className="badge badge--warning">{t('go2rtc is not running')}</span>}
       {app.session && (
         <Tooltip content={t('Finish Training') + ' (Ctrl+.)'}>
           <button className="tb-btn" onClick={() => ui.set({ confirmFinish: true })}>
             <FinishIcon />
-            {finishTitle(app)}
+            {t('Finish')}
           </button>
         </Tooltip>
       )}
@@ -89,7 +93,7 @@ function TrainingCommands() {
   )
 }
 
-/// REC with the running time, or «Запись» to start one (Ctrl+R).
+/// «● REC» alone (the time recorded is in the tip, so the group doesn't grow every minute), or «Запись» (Ctrl+R).
 function RecordButton() {
   const app = useStore((store) => store.app)!
   const now = useNow(1000)
@@ -97,10 +101,10 @@ function RecordButton() {
   if (recording) {
     const since = app.recording.since
     return (
-      <Tooltip content={t('Stop Recording') + ' (Ctrl+R)'}>
-        <button className="tb-btn tb-btn--rec" onClick={() => toggleRecording(app)}>
+      <Tooltip content={`REC ${since ? DurationText.clock((now - since) / 1000) : '…'} — ${t('Stop Recording')} (Ctrl+R)`}>
+        <button className="tb-btn tb-btn--rec" onClick={() => toggleRecording(app)} aria-label={t('Stop Recording')}>
           <span className="dot dot--rec" />
-          REC {since ? DurationText.clock((now - since) / 1000) : '…'}
+          REC
         </button>
       </Tooltip>
     )

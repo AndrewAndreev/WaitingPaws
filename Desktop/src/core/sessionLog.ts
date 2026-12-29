@@ -89,6 +89,11 @@ export interface SessionEvent {
   exitNumber: number | null
   attempt: number | null
   detail: string | null
+  /**
+   * A note marked from behind the door («легла», «залаяла», «замолчала»): the log puts it on its exit's line. False in
+   * records of builds without it.
+   */
+  observed: boolean
 }
 
 export const SessionEvent = {
@@ -100,6 +105,7 @@ export const SessionEvent = {
       exitNumber: fields.exitNumber ?? null,
       attempt: fields.attempt ?? null,
       detail: fields.detail ?? null,
+      observed: fields.observed ?? false,
     }
   },
 
@@ -111,6 +117,7 @@ export const SessionEvent = {
       exitNumber: event.exitNumber,
       attempt: event.attempt,
       detail: event.detail,
+      observed: event.observed ? true : undefined,
     })
   },
 
@@ -123,6 +130,7 @@ export const SessionEvent = {
       exitNumber: json.optionalInt('exitNumber'),
       attempt: json.optionalInt('attempt'),
       detail: json.optionalString('detail'),
+      observed: json.optionalBool('observed') ?? false,
     }
   },
 }
@@ -297,11 +305,11 @@ export const TrainingRecord = {
  *     Тренировка на пятницу · Марк
  *     25.09.2026, 18:00–18:41 (41 мин) · выходов 9 из 9 · фальстартов 1
  *
- *     1 выход — 2 с: за дверью 0:03 ✅ · перерыв 2:10
- *     2 выход — 5 с: фальстарт, за дверью 0:01 ❌ · перерыв 1:00 (план 5 мин)
- *     2 выход — 5 с, попытка 2: за дверью 0:06 ✅ · перерыв 5:05
+ *     1 выход — 2 с: за дверью 0:03 ✅ · перерыв после 2:10
+ *     2 выход — 5 с: фальстарт, за дверью 0:01 ❌ · перерыв после 1:00 (план 5 мин)
+ *     2 выход — 5 с, попытка 2: за дверью 0:06 ✅ · перерыв после 5:05 (план 5 мин)
  *
- *     Exit 2 — 5 s, attempt 2: outside 0:06 ✅ · break 5:05
+ *     Exit 2 — 5 s, attempt 2: outside 0:06 ✅ · break after: 5:05 (plan 5 min)
  *
  * Every press is still kept in `TrainingRecord.events` (JSON); the text leaves out what the exit lines already say.
  */
@@ -329,15 +337,17 @@ export const SessionLogFormatter = {
       if (result.untilStanding) line += ' ' + PlannedExit.untilStandingText()
       if (result.attempt > 1) line += tr(`, attempt ${result.attempt}`, `, попытка ${result.attempt}`)
       line += `: ${SessionLogFormatter.outcome(result)} ${result.falseStart ? '❌' : '✅'}`
+      const seen = SessionLogFormatter.observations(result, record)
+      if (seen.length > 0) line += ` · ${seen.join(', ')}`
       // The break after the last exit only ends the session.
       if (index < record.results.length - 1) {
-        const text = SessionLogFormatter.breakText(result)
+        const text = SessionLogFormatter.breakText(result, record)
         if (text !== null) line += ` · ${text}`
       }
       lines.push(line)
     })
 
-    const notes = record.events.filter((event) => event.kind === 'note' && (event.detail ?? '') !== '')
+    const notes = record.events.filter((event) => event.kind === 'note' && !event.observed && (event.detail ?? '') !== '')
     if (notes.length > 0) {
       lines.push('')
       for (const note of notes) {
@@ -347,6 +357,20 @@ export const SessionLogFormatter = {
     }
 
     return lines.join('\n')
+  },
+
+  /**
+   * What was marked during this attempt, as moments from behind the door: «легла на 0:20», «замолчала на 0:41» /
+   * "lay down at 0:20".
+   */
+  observations(result: ExitResult, record: TrainingRecord): string[] {
+    const start = result.leftAt ?? result.startedAt
+    return record.events
+      .filter((event) => event.kind === 'note' && event.observed && event.exitNumber === result.number && event.attempt === result.attempt && event.detail)
+      .map((event) => {
+        const moment = DurationText.clock(Math.max(0, (event.time - start) / 1000))
+        return tr(`${event.detail} at ${moment}`, `${event.detail} на ${moment}`)
+      })
   },
 
   /** "3 выход" / "Exit 3": how the trainer's schedule names an exit. */
@@ -366,12 +390,16 @@ export const SessionLogFormatter = {
     return away ?? tr("didn't go outside", 'не выходили за дверь')
   },
 
-  /** "перерыв 2:10", with the plan only when the break was noticeably different from it. */
-  breakText(result: ExitResult): string | null {
+  /**
+   * "перерыв после 2:10" / "break after: 2:10": the break that followed the exit. Its plan next to it when the break was
+   * noticeably different from it — and, given the `record`, when it was the exit's own break, not the common one.
+   */
+  breakText(result: ExitResult, record: TrainingRecord | null = null): string | null {
     const actual = result.actualBreak
     if (actual === null) return null
-    let text = tr(`break ${DurationText.clock(actual)}`, `перерыв ${DurationText.clock(actual)}`)
-    if (Math.abs(actual - result.plannedBreak) > 15) {
+    let text = tr(`break after: ${DurationText.clock(actual)}`, `перерыв после ${DurationText.clock(actual)}`)
+    const ownBreak = record !== null && Math.abs(result.plannedBreak - record.plan.defaultBreak) >= 1
+    if (Math.abs(actual - result.plannedBreak) > 15 || ownBreak) {
       const plan = DurationText.short(result.plannedBreak)
       text += tr(` (plan ${plan})`, ` (план ${plan})`)
     }

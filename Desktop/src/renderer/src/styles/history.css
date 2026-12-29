@@ -11,41 +11,42 @@
   container: history / inline-size;
 }
 .history--inspector {
-  grid-template-columns: minmax(0, 1fr) var(--inspector-width, 360px);
+  /* The chart and the table keep 560 px (`MAIN_MIN`) in a small window. */
+  grid-template-columns: minmax(0, 1fr) min(var(--inspector-width, 320px), 100% - 560px);
   grid-template-areas:
     'bar bar'
     'main inspector';
 }
 
-/* Command bar (Explorer-like): filter, search, what is there, actions. */
+/* Command bar, the Mac's toolbar in its order: what is there, the filter in the middle, actions, search. */
 .hbar {
   grid-area: bar;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   height: 52px;
-  padding: 0 var(--space-3) 0 var(--space-4);
+  padding: 0 var(--space-3) 0 var(--space-6);
   border-bottom: 1px solid var(--border-subtle);
   min-width: 0;
 }
 .hbar__summary {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 0;
-  margin-left: var(--space-2);
   font-size: var(--text-small);
   color: var(--text-secondary);
 }
-.hbar__chevron {
-  width: 14px;
-  height: 14px;
-  margin-left: -2px;
-  color: var(--text-secondary);
+.hbar__actions {
+  flex: 1 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
 }
 .hbar__sep {
   width: 1px;
   height: 20px;
   background: var(--border-default);
-  margin: 0 var(--space-1);
+  margin: 0 6px;
   flex: none;
 }
 .hbar .btn {
@@ -57,26 +58,44 @@
 .hbar .segmented button {
   white-space: nowrap;
 }
-@container history (max-width: 1180px) {
-  .hbar__summary {
-    display: none;
+/* The smallest window: the count keeps its room. */
+@container history (max-width: 1000px) {
+  .hbar .segmented button {
+    padding: 0 var(--space-2);
+  }
+  .hbar__sep {
+    margin: 0 2px;
   }
 }
-@container history (max-width: 1040px) {
-  .hbar .btn:has(.hbar__label) {
-    width: var(--control-height);
-    padding: 0;
-    gap: 0;
-  }
-  .hbar__label {
-    display: none;
-  }
+/* A split button: the action, and a narrow arrow with the rest of it. */
+.hsplit {
+  display: flex;
+  align-items: center;
+}
+.hsplit .btn--icon {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.hsplit__more {
+  width: 20px;
+  padding: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.hsplit__more svg {
+  width: 12px;
+  height: 12px;
+  color: var(--text-secondary);
 }
 
 .hsearch {
   position: relative;
-  flex: 0 1 240px;
-  min-width: 150px;
+  flex: none;
+  width: 200px;
+}
+/* As wide as the inspector it sits on, so the buttons end right before the inspector's edge. */
+.history--inspector .hsearch {
+  width: calc(min(var(--inspector-width, 320px), 100cqw - 560px) - 2 * var(--space-3));
 }
 .hsearch .input {
   width: 100%;
@@ -130,49 +149,29 @@
 .history__empty {
   height: 100%;
 }
-.history__empty-text {
-  max-width: 480px;
-}
-.history__noprogress {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: 18px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-/* ---------- Progress: figures + «Дольше всего за дверью» ---------- */
+/* ---------- Progress: two figures + «Дольше всего за дверью» ---------- */
 
 .hprogress {
   flex: none;
   display: flex;
   gap: 28px;
-  height: 260px;
-  padding: var(--space-4) var(--space-5) var(--space-3) var(--space-6);
+  height: 280px;
+  padding: 14px var(--space-5) var(--space-2) var(--space-6);
   border-bottom: 1px solid var(--border-subtle);
   min-width: 0;
 }
+/* Small laptop screens: more rows of the table under it. */
 @media (max-height: 760px) {
   .hprogress {
-    height: 224px;
-    padding-top: var(--space-3);
-    gap: var(--space-6);
-  }
-  .hprogress__figures {
-    gap: var(--space-2);
-  }
-  .hfigure__title {
-    line-height: 18px;
+    height: 236px;
   }
 }
 .hprogress__figures {
   flex: none;
-  width: 164px;
+  width: 176px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 18px;
 }
 .hfigure__title {
   font-size: var(--text-small);
@@ -185,27 +184,12 @@
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-.hfigure__note {
-  font-size: var(--text-caption);
-  line-height: 16px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@media (max-height: 760px) {
-  .hfigure__value {
-    font-size: 22px;
-    line-height: 26px;
-  }
-}
 .hprogress__chart {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  container: hchart / inline-size;
+  gap: var(--space-2);
 }
 .hprogress__header {
   display: flex;
@@ -213,16 +197,6 @@
   gap: var(--space-4);
   height: 28px;
   min-width: 0;
-}
-.hprogress__legend {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-@container hchart (max-width: 600px) {
-  .hprogress__legend {
-    display: none;
-  }
 }
 .hprogress__period {
   gap: 4px;
@@ -232,24 +206,6 @@
   height: 14px;
   color: var(--text-secondary);
 }
-.hlegend-line {
-  width: 14px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--phase-outside);
-}
-.hlegend-dash {
-  width: 14px;
-  height: 0;
-  border-top: 1.5px dashed var(--text-tertiary);
-}
-.hlegend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--warning);
-}
-
 .hchart {
   position: relative;
   flex: 1 1 auto;
@@ -266,42 +222,30 @@
   stroke-width: 1;
   shape-rendering: crispEdges;
 }
+/* Days are dashed, down past the axis to their labels. */
+.hchart__grid--day {
+  stroke-dasharray: 3 3;
+}
 .hchart__axis {
   fill: var(--text-tertiary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.hchart__plan {
-  fill: none;
-  stroke: var(--text-tertiary);
-  stroke-width: 1.25;
-  stroke-dasharray: 3 3;
-}
 .hchart__line {
   fill: none;
   stroke: var(--phase-outside);
-  stroke-width: 2;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .hchart__rule {
   stroke: var(--phase-outside);
-  stroke-opacity: 0.4;
-  stroke-width: 1;
-}
-.hchart__crosshair {
-  stroke: var(--text-tertiary);
-  stroke-opacity: 0.6;
+  stroke-opacity: 0.35;
   stroke-width: 1;
 }
 .hchart__point {
   fill: var(--phase-outside);
-  stroke: var(--bg-app);
-  stroke-width: 2;
   transition: r var(--duration-fast) var(--ease);
-}
-.hchart__point--false {
-  fill: var(--warning);
 }
 .hchart__label {
   position: absolute;
@@ -339,21 +283,21 @@
   height: 36px;
   border-radius: var(--radius-sm);
 }
-/* Hairlines between rows, none around the hovered or selected one. */
-:where(.hrow:not(.hrow--header) + .hrow) {
-  box-shadow: inset 0 1px 0 var(--border-subtle);
+/* Every other row on a quiet stripe; the header is the first child. */
+.hrow:not(.hrow--header):nth-child(odd) {
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
 }
-.hrow:not(.hrow--header):hover,
-.hrow:not(.hrow--header):hover + .hrow,
-.hrow.hrow--selected,
+.hrow:not(.hrow--header):hover {
+  background: var(--bg-hover);
+}
+.hrow--selected,
 .hrow.hrow--selected + .hrow {
   box-shadow: none;
 }
 .hrow:not(.hrow--header):hover {
   background: var(--bg-hover);
 }
-.hrow--selected,
-.hrow--selected:not(.hrow--header):hover {
+.hrow.hrow--selected:not(.hrow--header) {
   background: var(--bg-selected);
 }
 .htable:focus-visible .hrow.hrow--selected {
@@ -379,10 +323,6 @@
   overflow: hidden;
   white-space: nowrap;
 }
-.hcell--end {
-  justify-content: flex-end;
-  text-align: right;
-}
 .hcell--header {
   border: none;
   background: transparent;
@@ -392,6 +332,7 @@
   cursor: pointer;
   text-align: left;
   gap: 4px;
+  border-radius: var(--radius-sm);
 }
 .hcell--header:hover {
   color: var(--text-primary);
@@ -406,8 +347,11 @@
   flex: none;
   color: var(--text-secondary);
 }
-.hrow--clip .hcell {
-  color: var(--text-secondary);
+.hexits,
+.hlongest {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .hdash {
   color: var(--text-tertiary);
@@ -423,45 +367,14 @@
   height: 16px;
 }
 .hlongest {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
-  width: 100%;
+  min-width: 0;
 }
+/* The numbers of the column end on one line. */
 .hlongest__value {
-  min-width: 38px;
-  text-align: right;
   flex: none;
-}
-.hlongest__track {
-  flex: 1 1 auto;
-  max-width: 56px;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--bg-surface-3);
-  overflow: hidden;
-}
-.hlongest__bar {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--phase-outside);
-}
-.hvideo-glyph {
-  display: inline-flex;
-  color: var(--text-secondary);
-}
-.hvideo-glyph svg {
-  width: 16px;
-  height: 16px;
-}
-.hvideo-preparing {
-  display: inline-flex;
-  color: var(--text-secondary);
-}
-.hvideo-preparing .spinner {
-  width: 12px;
-  height: 12px;
+  min-width: 34px;
+  text-align: right;
 }
 .htable__empty {
   min-height: calc(100% - 48px);
@@ -482,15 +395,21 @@
   color: var(--text-tertiary);
   overflow: hidden;
 }
+/* A training without a video: only the room, so the column stays aligned. */
+.hthumb--none {
+  background: none;
+  box-shadow: none;
+}
+.hthumb .spinner {
+  width: 12px;
+  height: 12px;
+}
 .hthumb .pring {
   color: var(--text-primary);
 }
 .hthumb svg {
   width: 14px;
   height: 14px;
-}
-.hthumb .hthumb__paw {
-  color: color-mix(in srgb, var(--accent-text) 85%, transparent);
 }
 .hthumb img,
 .hthumb__host,
@@ -541,24 +460,39 @@
 .hinspector__top {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  gap: 10px;
+  padding: 14px;
 }
 .hinspector__heading {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
+/* One line: the trainers give way first. */
+.hinspector__line {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: pre;
+}
+.hinspector__trainers {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hinspector__when {
+  font-size: var(--text-small);
+}
 .hinspector__title {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 15px;
   line-height: 20px;
   font-weight: 600;
 }
-.hinspector__footer {
-  padding: var(--space-4);
-  border-top: 1px solid var(--border-subtle);
-}
-
 .hplayer {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -603,22 +537,6 @@
   color: rgba(255, 255, 255, 0.55);
   font-size: var(--text-caption);
 }
-.hnovideo {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) 14px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface-2);
-  border: 1px solid var(--border-subtle);
-}
-.hnovideo svg {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  color: var(--text-secondary);
-}
-
 /* The exits along the recording. */
 .hstrip {
   position: relative;
@@ -632,33 +550,16 @@
   position: absolute;
   top: 0;
   transform: translateX(-50%);
-  min-width: 14px;
-  height: 16px;
-  padding: 0 2px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 600;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.hstrip__marker:disabled {
-  cursor: default;
-  opacity: 1;
-}
-.hstrip__marker:not(:disabled):hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
 }
 .hstrip__marker--false {
   top: 1px;
   width: 14px;
-  min-width: 14px;
   height: 14px;
-  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -666,13 +567,9 @@
   background: var(--warning);
   color: var(--bg-surface);
 }
-.hstrip__marker--false:not(:disabled):hover {
-  background: var(--warning);
-  filter: brightness(1.1);
-}
 .hstrip__marker--false svg {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
 }
 .hstrip__track {
   position: relative;
@@ -709,6 +606,39 @@
 .hstrip__seg--rest {
   background: color-mix(in srgb, var(--info) 35%, transparent);
 }
+/* What the owner marked from behind the door; a dark ring keeps the dot apart from the pink under it. */
+.hstrip__mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  margin-left: -7px;
+}
+.hstrip__mark::after {
+  content: '';
+  position: absolute;
+  left: 2.5px;
+  top: 4.5px;
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0, 0, 0, 0.6);
+  background: var(--mark);
+  background-clip: padding-box;
+}
+.hstrip__mark--bark {
+  --mark: var(--danger);
+}
+.hstrip__mark--yellow {
+  --mark: var(--warning);
+}
+.hstrip__mark--green {
+  --mark: var(--success);
+}
+.hstrip__mark--plain {
+  --mark: var(--info);
+}
 .hstrip__playhead {
   position: absolute;
   top: 1px;
@@ -742,8 +672,8 @@
   display: flex;
   align-items: center;
   width: 100%;
-  height: 36px;
-  padding: 0 var(--space-4);
+  height: 34px;
+  padding: 0 14px;
   border: none;
   background: transparent;
   color: inherit;
@@ -751,6 +681,11 @@
 }
 .hsection__header:hover {
   background: var(--bg-hover);
+}
+.hsection__title {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 .hsection__chevron {
   width: 14px;
@@ -763,14 +698,15 @@
   transform: rotate(-90deg);
 }
 .hsection__body {
-  padding: 2px var(--space-4) var(--space-4);
+  padding: 0 14px 14px;
 }
 
 .hfacts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px var(--space-3);
+  gap: 5px var(--space-3);
   margin: 0;
+  font-size: var(--text-small);
 }
 .hfacts dt {
   color: var(--text-secondary);
@@ -779,6 +715,25 @@
   margin: 0;
   min-width: 0;
   white-space: pre-wrap;
+}
+/* Both buttons on one line of the narrowest inspector. */
+.hvideo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hvideo-actions .btn {
+  gap: 6px;
+  padding: 0 6px;
+  font-size: var(--text-caption);
+}
+.hvideo-actions .btn svg {
+  width: 16px;
+  height: 16px;
+}
+.hfacts__link {
+  display: block;
+  font-size: inherit;
 }
 .hfacts__file {
   display: block;
@@ -789,51 +744,58 @@
 
 /* Planned vs actual per attempt. */
 .hlog {
+  --hlog-cols: 34px 40px 46px 58px minmax(10px, 1fr);
   display: flex;
   flex-direction: column;
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
+.hlog--ranges {
+  --hlog-cols: 34px 90px 46px 58px minmax(0, 1fr);
+}
+.hlog__header,
 .hlog__row {
   display: grid;
-  grid-template-columns: 30px 42px 46px 16px 50px 42px minmax(10px, 1fr);
-  gap: 6px;
+  grid-template-columns: var(--hlog-cols);
+  gap: var(--space-2);
   align-items: center;
-  height: 24px;
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
 }
-.hlog--ranges .hlog__row {
-  grid-template-columns: 30px 86px 46px 16px 50px 42px minmax(10px, 1fr);
-}
-.hlog__row--header {
-  height: 24px;
+.hlog__header {
+  padding: 0 4px 4px;
   margin-bottom: 2px;
-  border-radius: 0;
   font-size: 11px;
   color: var(--text-secondary);
-  box-shadow: inset 0 -1px 0 var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.hlog__line {
+  padding: 3px 4px;
+  line-height: 16px;
+  border-radius: var(--radius-sm);
 }
 .hlog__num {
   text-align: right;
+  white-space: nowrap;
+}
+.hlog__number {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.hlog__number svg {
+  width: 13px;
+  height: 13px;
 }
 .hlog__actual {
   font-weight: 600;
 }
-.hlog__actual--false,
-.hlog__off {
+.hlog__orange {
   color: var(--warning);
 }
-.hlog__status {
-  display: inline-flex;
-  color: var(--success);
-}
-.hlog__status--false {
-  color: var(--warning);
-}
-.hlog__status svg {
-  width: 14px;
-  height: 14px;
+.hlog__marks {
+  padding-left: 42px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--text-secondary);
 }
 .hlog__jump {
   justify-self: end;
@@ -845,13 +807,13 @@
   width: 10px;
   height: 10px;
 }
-.hlog__row--jump {
+.hlog__line--jump {
   cursor: pointer;
 }
-.hlog__row--jump:hover {
+.hlog__line--jump:hover {
   background: var(--bg-hover);
 }
-.hlog__row--jump:hover .hlog__jump {
+.hlog__line--jump:hover .hlog__jump {
   opacity: 1;
 }
 .hnotes {

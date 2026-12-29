@@ -9,6 +9,8 @@ export interface CameraModesState {
   reason: string | null
   error: string | null
   options: CameraModeOptionView[]
+  /// The camera turns.
+  panTilt?: boolean
 }
 
 export interface CameraModeOptionView {

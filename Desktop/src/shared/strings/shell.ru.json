@@ -22,5 +22,9 @@
   "Main Camera…": "Основная камера…",
   "Quality — %@": "Качество — %@",
   "Recovering the video from %@ · %@": "Восстанавливаем видео от %@ · %@",
-  "Recovering the video from %@…": "Восстанавливаем видео от %@…"
+  "Recovering the video from %@…": "Восстанавливаем видео от %@…",
+  "Copy Video for the Trainer": "Скопировать видео для тренера",
+  "Copy Log for the Trainer": "Скопировать лог для тренера",
+  "Log copied — paste it into the chat with the trainer": "Лог скопирован — вставьте его в чат с тренером",
+  "A new iPhone joins view-only.": "Новый iPhone подключится только для просмотра."
 }

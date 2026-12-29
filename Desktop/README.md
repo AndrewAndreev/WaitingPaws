@@ -115,7 +115,7 @@ npx electron . --data-dir=%TEMP%\wp-check --capture=shot.png --quit-after-captur
 ```
 
 `--data-dir` keeps settings, history, go2rtc config and logs in that folder. Keyboard (the Mac's shortcuts with Ctrl
-for ⌘): Space next step, Backspace false start, Ctrl+Enter start, Ctrl+Shift+V paste schedule, Ctrl+R record, Ctrl+E
+for ⌘): Space next step, Backspace false start (Ctrl+Z takes it back), Ctrl+Enter start, Ctrl+Shift+V paste schedule, Ctrl+Shift+F camera only, Ctrl+R record, Ctrl+E
 edit the running schedule, Ctrl+. finish, Ctrl+1 / Ctrl+2 the training page with the main / second camera, Ctrl+H
 history (⌘Y on the Mac), Ctrl+, settings, Ctrl+= / Ctrl+− / Ctrl+0 zoom the schedule's timeline, F11 full screen, F12
 developer tools (development builds only).

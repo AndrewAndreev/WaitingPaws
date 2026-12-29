@@ -27,8 +27,8 @@ picker, Xiaomi sign-in) go through `new Go2RTCClient(server, { fetch: bridgeFetc
 - **Never**: traffic lights, toolbar pill clusters, sheets, ⌘/⌥/⇧ glyphs (write `Ctrl+Shift+V`), "Finder"
   (say «Показать в проводнике» / "Show in Explorer"), System-Settings sidebars with coloured squircle icons,
   frosted glass cards, radii above 8 px (dialogs 12 px), SF Symbols names in UI.
-- **Dialogs**: `Dialog` from `ui/kit.tsx`. Windows button order in the footer: the main action first
-  (`variant="primary"`, Enter), other actions, `<span className="spacer" />`, Cancel/Close last (Esc).
+- **Dialogs**: `Dialog` from `ui/kit.tsx`. Footer: a destructive action first, `<span className="spacer" />`,
+  Cancel/Close (Esc), other actions, the main action last, at the right edge (`variant="primary"`, Enter).
 - **Menus**: `Menu`/`MenuTrigger`/`MenuContent`/`MenuItem`/`MenuCheckItem`/`SubMenu` (Radix) from `ui/kit.tsx`;
   context menus via `ContextMenu*`.
 - **Controls**: `Button` (`variant`: default | primary | subtle | danger | danger-solid | link; `size`: sm | md | lg
@@ -60,7 +60,8 @@ picker, Xiaomi sign-in) go through `new Go2RTCClient(server, { fetch: bridgeFetc
 
 ## Keyboard
 
-Space next step (Outside / Back Inside), Backspace false start (outside or in a break), Ctrl+Enter start, Ctrl+Shift+V paste schedule,
+Space next step (Outside / Back Inside), Backspace false start (outside or in a break), Ctrl+Z undoes it
+(through the break it led to), Ctrl+Enter start, Ctrl+Shift+F camera only (Esc back), arrows turn the camera while «Повернуть» is on, Ctrl+Shift+V paste schedule,
 Ctrl+R record, Ctrl+E edit the running schedule, Ctrl+. finish, Ctrl+1 / Ctrl+2 the training page with the main / second
 camera, Ctrl+H history, Ctrl+, settings, F11 full screen (as on the Mac; Ctrl+letter also works in the Russian layout). Plan timeline: Ctrl+= / Ctrl+− / Ctrl+0
 zoom. Review dialog: Ctrl+N add, Ctrl+D duplicate, Del delete, Alt+↑/↓ move. History: Ctrl+F search, Ctrl+Shift+C
@@ -77,6 +78,8 @@ npx electron . --data-dir=<temp folder> --demo-history --demo-plan --capture=<fi
 ```
 
 `--data-dir` keeps everything (settings, history, go2rtc config) in a temporary folder. Demo flags:
-`--demo-history`, `--demo-plan`, `--demo-session --demo-exits-done=3 --demo-phase=away`. `--capture` saves a PNG of
+`--demo-history`, `--demo-plan`, `--demo-session --demo-exits-done=3 --demo-phase=away`, `--demo-schedule=<text file>`,
+`--demo-camera=<picture.jpg>`, `--demo-recording`, `--demo-iphones=2`, `--demo-turning`, `--demo-minimize
+--capture-mini=<file.png>`. `--capture` saves a PNG of
 the page (without the Mica backdrop and the system caption buttons). `__wpUI` is the UI store
 (`__wpUI.set({ reviewingPlan: true })`).

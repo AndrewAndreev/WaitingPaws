@@ -155,6 +155,43 @@ describe('AppBackend recording', () => {
   const files = () => readdirSync(recordings).filter((name) => name.endsWith('.mp4'))
   const recordingNow = () => backend.recorder.isRecording && backend.recorder.bytesWritten > 0
 
+  it('takes a false start back: outside right after the press, an ended exit later', async () => {
+    const call = (backend as unknown as { handlers: Record<string, (...args: unknown[]) => unknown> }).handlers
+    const two = TrainingPlan.make({ exits: [PlannedExit.make({ number: 1, duration: 60 }), PlannedExit.make({ number: 2, duration: 60 })] })
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_800_000_000_000 })
+    try {
+      backend.startSession(two)
+      call['session.command']('markBehindDoor')
+      vi.setSystemTime(Date.now() + 5000)
+      call['session.command']('resetExit')
+      expect(backend.state().session.phase.kind).toBe('breakTime')
+      expect(backend.state().falseStartUndo).toEqual({ exitNumber: 1, pressedAt: Date.now() })
+
+      // Three seconds later: back outside, the exit still running from its own start.
+      vi.setSystemTime(Date.now() + 3000)
+      call['session.undoFalseStart']()
+      expect(backend.state().session.phase).toMatchObject({ kind: 'away', exitIndex: 0 })
+      expect(backend.state().session.results).toHaveLength(0)
+      expect(backend.state().falseStartUndo).toBeNull()
+
+      // Pressed again and undone after a minute: the owner is inside, the exit ended normally at the press.
+      call['session.command']('resetExit')
+      const pressedAt = Date.now()
+      vi.setSystemTime(pressedAt + 60_000)
+      call['session.undoFalseStart']()
+      const { session } = backend.state()
+      expect(session.phase).toMatchObject({ kind: 'breakTime', afterExitIndex: 0, since: pressedAt, nextExitIndex: 1 })
+      expect(session.results).toMatchObject([{ number: 1, falseStart: false, endedAt: pressedAt }])
+
+      // The next exit has begun: nothing to undo.
+      call['session.command']('resetExit')
+      call['session.command']('markBehindDoor')
+      expect(backend.state().falseStartUndo).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps the recording when two stops overlap', async () => {
     await backend.startRecording()
     await until(recordingNow)

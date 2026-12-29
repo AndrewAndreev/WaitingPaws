@@ -3,7 +3,7 @@
 // Downloads device specs from miot-spec.org (public, no account) and keeps them on disk:
 // a model's settings never change, the 2 MB model index is refreshed monthly.
 
-import { type CameraModeOption, MiotSpec } from './cameraModes'
+import { type CameraModeOption, type CameraSpec, MiotSpec } from './cameraModes'
 import { Go2RTCError } from './go2rtcClient'
 import { type StorageBackend } from './sessionStore'
 
@@ -20,9 +20,9 @@ export interface MiotSpecProviderOptions {
 }
 
 export class MiotSpecProvider {
-  private readonly memory = new Map<string, CameraModeOption[]>()
+  private readonly memory = new Map<string, CameraSpec>()
   /** Swift's actor serialises calls; here concurrent requests for one model share the download. */
-  private readonly pending = new Map<string, Promise<CameraModeOption[]>>()
+  private readonly pending = new Map<string, Promise<CameraSpec>>()
   private readonly fetchImpl: typeof globalThis.fetch
   private readonly now: () => number
 
@@ -32,7 +32,12 @@ export class MiotSpecProvider {
   }
 
   /** Camera settings `model` (e.g. `xiaomi.camera.c302n`) declares; empty when the model has no published spec. */
-  cameraModes(model: string): Promise<CameraModeOption[]> {
+  async cameraModes(model: string): Promise<CameraModeOption[]> {
+    return (await this.cameraSpec(model)).modes
+  }
+
+  /** The settings and whether the camera turns. */
+  cameraSpec(model: string): Promise<CameraSpec> {
     const cached = this.memory.get(model)
     if (cached) return Promise.resolve(cached)
     let task = this.pending.get(model)
@@ -43,29 +48,30 @@ export class MiotSpecProvider {
     return task
   }
 
-  private async load(model: string): Promise<CameraModeOption[]> {
+  private async load(model: string): Promise<CameraSpec> {
     const { storage, cacheDirectory } = this.options
     const file = storage.join(cacheDirectory, MiotSpecProvider.fileName(model) + '.json')
     const cachedText = await this.readQuietly(file)
     if (cachedText !== null) {
       try {
-        const options = MiotSpec.cameraModes(cachedText)
-        this.memory.set(model, options)
-        return options
+        const spec = MiotSpec.cameraSpec(cachedText)
+        this.memory.set(model, spec)
+        return spec
       } catch {
         // Damaged cache: download again.
       }
     }
     const type = await this.specType(model)
     if (type === null) {
-      this.memory.set(model, [])
-      return []
+      const none: CameraSpec = { modes: [], panTilt: false }
+      this.memory.set(model, none)
+      return none
     }
     const text = await this.download(`${base}instance?type=${encodeURIComponent(type)}`)
-    const options = MiotSpec.cameraModes(text)
+    const spec = MiotSpec.cameraSpec(text)
     await this.writeQuietly(file, text)
-    this.memory.set(model, options)
-    return options
+    this.memory.set(model, spec)
+    return spec
   }
 
   private async specType(model: string): Promise<string | null> {

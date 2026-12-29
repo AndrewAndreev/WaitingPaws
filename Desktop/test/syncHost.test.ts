@@ -107,6 +107,7 @@ class TestPhone {
     readonly deviceID = 'PHONE-1',
     readonly deviceName = 'Test iPhone',
     secret: string | null = null,
+    readonly features: string[] | null = null,
   ) {
     this.secret = secret
     this.socket = new WebSocket(`ws://127.0.0.1:${port}/`)
@@ -127,7 +128,7 @@ class TestPhone {
     await this.opened
     this.send({
       kind: 'hello',
-      hello: SyncHello.make({ deviceID: this.deviceID, deviceName: this.deviceName, publicKey: this.privateKey.publicKey, platform: 'iphone', model: 'iPhone 16' }),
+      hello: SyncHello.make({ deviceID: this.deviceID, deviceName: this.deviceName, publicKey: this.privateKey.publicKey, platform: 'iphone', model: 'iPhone 16', features: this.features }),
     })
   }
 
@@ -190,8 +191,8 @@ class TestPhone {
 }
 
 /// Pairs a new phone with the host (approving the request) and waits for its first state.
-async function pair(harness: Harness, port: number, deviceID = 'PHONE-1', deviceName = 'Test iPhone'): Promise<TestPhone> {
-  const phone = new TestPhone(port, deviceID, deviceName)
+async function pair(harness: Harness, port: number, deviceID = 'PHONE-1', deviceName = 'Test iPhone', features: string[] | null = null): Promise<TestPhone> {
+  const phone = new TestPhone(port, deviceID, deviceName, null, features)
   await phone.join()
   await phone.next('pending')
   await until(() => harness.host.view().pairingRequests.some((request) => request.deviceName === deviceName))
@@ -233,7 +234,7 @@ describe('SyncHost', () => {
   it('pairs a new iPhone after approval, then sends welcome and state and takes commands', async () => {
     const h = harness()
     const port = await h.start()
-    expect(h.host.view()).toEqual({ enabled: true, connectedDevices: [], pairedDevices: [], pairingRequests: [], error: null })
+    expect(h.host.view()).toEqual({ enabled: true, connectedDevices: [], linked: [], awayMain: null, pairedDevices: [], pairingRequests: [], error: null })
 
     const phone = track(new TestPhone(port))
     await phone.join()
@@ -271,6 +272,8 @@ describe('SyncHost', () => {
     expect(view).toEqual({
       enabled: true,
       connectedDevices: ['Test iPhone'],
+      linked: [{ id: 'PHONE-1', name: 'Test iPhone', model: 'iPhone 16', viewOnly: false }],
+      awayMain: null,
       pairedDevices: [{ id: 'PHONE-1', name: 'Test iPhone', platform: 'iphone', model: 'iPhone 16', lastSeen: expect.any(Number), connected: true }],
       pairingRequests: [],
       error: null,
@@ -290,6 +293,68 @@ describe('SyncHost', () => {
     expect(h.commands[2]).toEqual({ kind: 'setPendingPlan', plan: null })
     expect(h.commands[3]).toEqual({ kind: 'startRecording' })
     expect(h.commands[4]).toEqual({ kind: 'session', command: 'markBehindDoor', at: 1_790_000_000_123 })
+  })
+
+  /// Two iPhones over real sockets: the first runs the training, the second only watches — also while the first is off
+  /// the link, and the first runs it again once it is back.
+  it('keeps the main iPhone through a drop and gives the role away when it leaves', async () => {
+    const h = harness()
+    const port = await h.start()
+    const session = new TrainingSession(plan)
+    h.state = { ...baseState(), session: session.snapshot }
+    const anna = track(await pair(h, port, 'ANNA', 'iPhone Ани', ['p2p', 'roles', 'leaving']))
+    const mark = track(await pair(h, port, 'MARK', 'iPhone Марка', ['p2p', 'roles', 'leaving']))
+    const roleOf = async (phone: TestPhone, controllerID: string | null) =>
+      until(() => {
+        const states = phone.inbox.filter((message) => message.kind === 'state')
+        const last = states[states.length - 1]
+        return last?.kind === 'state' && last.state.controllerID === controllerID
+      })
+    await roleOf(anna, 'ANNA')
+    h.host.broadcast()
+    expect(h.host.view().linked.map((device) => [device.id, device.viewOnly])).toEqual([['ANNA', false], ['MARK', true]])
+
+    // The watcher's press is ignored, the main one's goes through.
+    mark.send({ kind: 'command', command: { kind: 'session', command: 'markBehindDoor' } })
+    anna.send({ kind: 'command', command: { kind: 'startRecording' } })
+    await until(() => h.commands.length === 1)
+    await sleep(60)
+    expect(h.commands).toEqual([{ kind: 'startRecording' }])
+
+    // The main iPhone drops: the other one still only watches.
+    anna.close()
+    await until(() => h.host.view().awayMain === 'iPhone Ани')
+    mark.send({ kind: 'command', command: { kind: 'session', command: 'endExit' } })
+    await sleep(80)
+    expect(h.commands).toHaveLength(1)
+    expect(h.host.view().linked).toMatchObject([{ id: 'MARK', viewOnly: true }])
+
+    // Back (now the latest linked): it runs the training again.
+    const back = track(new TestPhone(port, 'ANNA', 'iPhone Ани', anna.secret, ['p2p', 'roles', 'leaving']))
+    await back.join()
+    await back.next('welcome')
+    await until(() => h.host.view().awayMain === null)
+    expect(h.host.view().linked.map((device) => [device.id, device.viewOnly])).toEqual([['ANNA', false], ['MARK', true]])
+    back.send({ kind: 'command', command: { kind: 'session', command: 'endExit' } })
+    await until(() => h.commands.length === 2)
+
+    // «Отключиться» on it: the role is free, and the other one runs the training.
+    mark.inbox.length = 0
+    back.send({ kind: 'leaving' })
+    await roleOf(mark, null)
+    mark.send({ kind: 'command', command: { kind: 'stopRecording' } })
+    await until(() => h.commands.length === 3)
+    expect(h.host.view()).toMatchObject({ awayMain: null, linked: [{ id: 'MARK', viewOnly: false }] })
+  })
+
+  it('names no main iPhone while one of them is from a build before roles', async () => {
+    const h = harness()
+    const port = await h.start()
+    track(await pair(h, port, 'OLD', 'Старый iPhone'))
+    const mark = track(await pair(h, port, 'MARK', 'iPhone Марка', ['roles']))
+    mark.send({ kind: 'command', command: { kind: 'startRecording' } })
+    await until(() => h.commands.length === 1)
+    expect(h.host.view().linked.every((device) => !device.viewOnly)).toBe(true)
   })
 
   it('sends the state only when it changed, at most every interval, the last change always', async () => {

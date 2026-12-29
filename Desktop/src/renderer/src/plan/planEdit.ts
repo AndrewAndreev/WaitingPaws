@@ -1,103 +1,74 @@
 // Plan wording and editing shared by the schedule review dialog and the plan timeline (port of `MacPlanFormat`
 // and the editing helpers of `MacPlanReviewSheet`). Pure functions over plain `TrainingPlan` objects: every
 // edit returns a new plan, numbers are rewritten 1…n after anything that changes the order.
-import { plural, t } from '@shared/i18n'
+import { t } from '@shared/i18n'
 import { DurationText } from '@core/durationText'
 import { coreLocale } from '@core/localization'
 import { EarlyEntry, PlannedExit, TrainingPlan } from '@core/models'
+import { PlanParser } from '@core/planParser'
 import { roundHalfAwayFromZero } from '@core/text'
 
 export const PlanFormat = {
-  /// "2 мин", "1:30" when minutes and seconds mix, "45 с".
+  /// A length in the plan, one form everywhere and as on the Mac and iPhone: "45 с", "2 мин", "2 мин 30 с" (never
+  /// "2:30", which reads as a moment).
   cell(seconds: number): string {
+    return DurationText.short(seconds)
+  },
+
+  /// "≈ 28 мин" for one length (seconds dropped from ten minutes up).
+  approx(seconds: number): string {
     const total = DurationText.wholeSeconds(seconds)
-    return total >= 60 && total % 60 !== 0 ? DurationText.clock(seconds) : DurationText.short(seconds)
+    return total >= 600 ? t('≈ %lld min', roundHalfAwayFromZero(total / 60)) : '≈ ' + DurationText.short(seconds)
   },
 
-  /// "≈ 28 мин" for summaries (seconds dropped from ten minutes up). With `shortest` below it (exits of several
-  /// times, «50мин - 1ч 30мин»): "≈ 57–97 мин", from the shortest the training may be to the longest.
-  approx(seconds: number, shortest: number = seconds): string {
-    const total = DurationText.wholeSeconds(seconds)
-    const least = DurationText.wholeSeconds(Math.min(shortest, seconds))
-    if (total >= 600) {
-      const [from, to] = [roundHalfAwayFromZero(least / 60), roundHalfAwayFromZero(total / 60)]
-      return from < to ? t('≈ %lld–%lld min', from, to) : t('≈ %lld min', to)
-    }
-    if (least < total) return '≈ ' + DurationText.short(least) + ' – ' + DurationText.short(total)
-    return '≈ ' + DurationText.short(seconds)
-  },
-
-  /// The training's estimate: "≈ 28 мин", "≈ 57–97 мин" with exits of several times.
-  estimate(plan: TrainingPlan): string {
-    return PlanFormat.approx(TrainingPlan.estimatedDuration(plan), TrainingPlan.estimatedShortestDuration(plan))
-  },
-
-  /// "+0:30", "−1:00".
+  /// "+30 с", "−1 мин".
   signed(delta: number): string {
-    return (delta < 0 ? '−' : '+') + DurationText.clock(Math.abs(delta))
+    return (delta < 0 ? '−' : '+') + DurationText.short(Math.abs(delta))
   },
 
-  exits: (n: number) => plural(n, ['%d exit', '%d exits'], ['%d выход', '%d выхода', '%d выходов']),
-  breaks: (n: number) => plural(n, ['%d break', '%d breaks'], ['%d перерыв', '%d перерыва', '%d перерывов']),
-  notes: (n: number) => plural(n, ['%d note', '%d notes'], ['%d заметка', '%d заметки', '%d заметок']),
-  lines: (n: number) => plural(n, ['%d line', '%d lines'], ['%d строка', '%d строки', '%d строк']),
-  triggers: (n: number) => plural(n, ['%d trigger', '%d triggers'], ['%d триггер', '%d триггера', '%d триггеров']),
-  conditions: (n: number) => plural(n, ['%d condition', '%d conditions'], ['%d условие', '%d условия', '%d условий']),
-
-  /// «через 2:00» / «сразу»: when to come back after the dog did it.
-  entryDelay(entry: EarlyEntry): string {
-    if (entry.delay !== null && entry.delay > 0) return t('in %@', DurationText.clock(entry.delay))
-    return EarlyEntry.unreadDelay(entry) ?? t('right away')
-  },
-
-  /// «встала и пошла → через 2:00» (the common conditions in the bar above the table).
-  entryLine(entry: EarlyEntry): string {
+  /// «встала и пошла 1:00», «легла сразу»: the trainer's words and the time, a condition's one form in a line.
+  entryWords(entry: EarlyEntry): string {
     const [first = '', ...rest] = Array.from(entry.event)
-    return `${first.toLowerCase()}${rest.join('')} → ${PlanFormat.entryDelay(entry)}`
+    const time = entry.delay !== null && entry.delay > 0 ? DurationText.clock(entry.delay) : EarlyEntry.unreadDelay(entry) ?? t('right away')
+    return `${first.toLowerCase()}${rest.join('')} ${time}`
   },
 
-  /// Delays offered for a condition: right away to five minutes.
-  entryPresets: [0, 10, 15, 20, 30, 40, 60, 90, 120, 180, 300] as readonly number[],
+  /// Delays offered for a condition: right away to ten minutes.
+  entryPresets: [0, 10, 15, 20, 30, 40, 60, 90, 120, 180, 300, 600] as readonly number[],
 
-  exitsTotal(plan: TrainingPlan): number {
-    return plan.exits.reduce((sum, exit) => sum + exit.duration, 0)
+  /// «Ждать тишины 30 с»: the trainer's rule against coming in (`note`), what it asks (it holds on every exit).
+  quietRuleTitle(note: string): string {
+    const time = quietTime(note)
+    return time === null ? t('Wait for quiet') : t('Wait for quiet %@', DurationText.short(time))
   },
 
-  breaksTotal(plan: TrainingPlan): number {
-    return TrainingPlan.estimatedDuration(plan) - PlanFormat.exitsTotal(plan)
+  /// The schedule's date as the history writes it: «Вс, 4 окт.», with the year when it is not this one.
+  day(ms: number, now = Date.now()): string {
+    const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear()
+    const text = new Intl.DateTimeFormat(coreLocale(), { weekday: 'short', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) }).format(ms)
+    return text.slice(0, 1).toUpperCase() + text.slice(1)
   },
 
-  /// Seconds from the start of the training to the start of the exit at `index`.
-  start(index: number, plan: TrainingPlan): number {
-    let time = 0
-    for (let i = 0; i < Math.min(index, plan.exits.length); i++) time += plan.exits[i].duration + TrainingPlan.breakAfter(plan, i)
-    return time
+  /// «после 3-го — 5 мин, после 5-го — 1 мин».
+  breaksList(breaks: readonly { number: number; value: number }[]): string {
+    return breaks.map((item) => t('after #%lld — %@', item.number, DurationText.short(item.value))).join(', ')
   },
 
   /// Exit durations offered in the editor (from «выйти и вернуться» to ten minutes).
   exitPresets: [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600] as readonly number[],
   /// Breaks between exits.
   breakPresets: [60, 90, 120, 180, 240, 300, 420, 600, 900] as readonly number[],
+}
 
-  /// "Фальстарт: если пошла…" → "Если пошла…".
-  ruleBody(text: string): string {
-    const body = text.split(':').slice(1).join(':').trim()
-    const value = body === '' ? text : body
-    return value.slice(0, 1).toUpperCase() + value.slice(1)
-  },
-
-  /// «a, b и c» / "a, b, and c" in the app's language.
-  list(parts: string[]): string {
-    try {
-      return new Intl.ListFormat(coreLocale(), { type: 'conjunction', style: 'long' }).format(parts)
-    } catch {
-      return parts.join(', ')
-    }
-  },
-
-  capitalizedFirst(text: string): string {
-    return text.slice(0, 1).toUpperCase() + text.slice(1)
-  },
+/// «…входим когда молчала 30 секунд»: how long the dog must be quiet before coming in, if the rule says (Swift's
+/// `TrainingPlan.Rule.quietTime`).
+export function quietTime(note: string): number | null {
+  const { detail } = PlanParser.splitCondition(note)
+  for (const match of (detail === '' ? note : detail).matchAll(/\d+(?:[.,]\d+)?\s*\p{L}+/gu)) {
+    const seconds = DurationText.sumOfUnits(match[0])
+    if (seconds !== null && seconds > 0) return seconds
+  }
+  return null
 }
 
 /// The result of an edit that also moves the table selection.
@@ -126,10 +97,13 @@ export function updateExit(plan: TrainingPlan, id: string, patch: Partial<Omit<P
   return { ...plan, exits: plan.exits.map((exit) => (exit.id === id ? PlannedExit.updated(exit, patch) : exit)) }
 }
 
+// `fixed` below: during a training, how many exits from the start are done or running. They are changed in place, but
+// never removed or moved, and nothing is put in between them.
+
 /// A new exit after the last selected one (or at the end) with the duration of the exit above it.
-export function addExit(plan: TrainingPlan, selection: Iterable<string>): PlanEdit {
+export function addExit(plan: TrainingPlan, selection: Iterable<string>, fixed = 0): PlanEdit {
   const indices = selectedIndices(plan, selection)
-  const index = indices.length ? indices[indices.length - 1] : plan.exits.length - 1
+  const index = Math.max(fixed - 1, indices.length ? indices[indices.length - 1] : plan.exits.length - 1)
   const template = index >= 0 ? plan.exits[index] : undefined
   const exit = PlannedExit.make({ number: 0, duration: template?.duration ?? 30 })
   const exits = [...plan.exits]
@@ -137,20 +111,21 @@ export function addExit(plan: TrainingPlan, selection: Iterable<string>): PlanEd
   return { plan: renumbered(plan, exits), selection: [exit.id] }
 }
 
-/// Copies of the selected exits (new ids) right after the last selected one.
-export function duplicateExits(plan: TrainingPlan, selection: Iterable<string>): PlanEdit | null {
+/// Copies of the selected exits right after the last selected one: the owner's, with new ids and no line of the
+/// trainer's text.
+export function duplicateExits(plan: TrainingPlan, selection: Iterable<string>, fixed = 0): PlanEdit | null {
   const indices = selectedIndices(plan, selection)
   if (!indices.length) return null
-  const copies = indices.map((index) => ({ ...plan.exits[index], id: PlannedExit.make({ number: 0, duration: 0 }).id }))
+  const copies = indices.map((index) => ({ ...plan.exits[index], id: PlannedExit.make({ number: 0, duration: 0 }).id, sourceIndex: null }))
   const exits = [...plan.exits]
-  exits.splice(indices[indices.length - 1] + 1, 0, ...copies)
+  exits.splice(Math.max(fixed - 1, indices[indices.length - 1]) + 1, 0, ...copies)
   return { plan: renumbered(plan, exits), selection: copies.map((exit) => exit.id) }
 }
 
 /// Removes the selected exits; at least one exit stays (a plan without exits cannot start). The row that takes the
 /// place of the first removed one becomes selected.
-export function deleteExits(plan: TrainingPlan, selection: Iterable<string>): PlanEdit | null {
-  const indices = selectedIndices(plan, selection)
+export function deleteExits(plan: TrainingPlan, selection: Iterable<string>, fixed = 0): PlanEdit | null {
+  const indices = selectedIndices(plan, selection).filter((index) => index >= fixed)
   if (!indices.length || plan.exits.length <= indices.length) return null
   const removed = new Set(indices)
   const exits = plan.exits.filter((_, index) => !removed.has(index))
@@ -158,8 +133,8 @@ export function deleteExits(plan: TrainingPlan, selection: Iterable<string>): Pl
   return { plan: renumbered(plan, exits), selection: next ? [next.id] : [] }
 }
 
-export function canDelete(plan: TrainingPlan, selection: Iterable<string>): boolean {
-  const count = selectedIndices(plan, selection).length
+export function canDelete(plan: TrainingPlan, selection: Iterable<string>, fixed = 0): boolean {
+  const count = selectedIndices(plan, selection).filter((index) => index >= fixed).length
   return count > 0 && plan.exits.length > count
 }
 
@@ -175,26 +150,26 @@ export function moveOffsets<T>(items: readonly T[], offsets: readonly number[], 
 }
 
 /// Drag and drop: the exits with `ids` before the row that was at `toOffset`.
-export function moveExits(plan: TrainingPlan, ids: Iterable<string>, toOffset: number): TrainingPlan {
+export function moveExits(plan: TrainingPlan, ids: Iterable<string>, toOffset: number, fixed = 0): TrainingPlan {
   const offsets = selectedIndices(plan, ids)
-  if (!offsets.length) return plan
-  const exits = moveOffsets(plan.exits, offsets, Math.min(Math.max(0, toOffset), plan.exits.length))
+  if (!offsets.length || offsets[0] < fixed) return plan
+  const exits = moveOffsets(plan.exits, offsets, Math.min(Math.max(fixed, toOffset), plan.exits.length))
   if (exits.every((exit, index) => exit === plan.exits[index])) return plan
   return renumbered(plan, exits)
 }
 
 /// «Выше» / «Ниже»: the selected block one row up or down.
-export function shiftExits(plan: TrainingPlan, selection: Iterable<string>, delta: -1 | 1): TrainingPlan | null {
-  if (!canShift(plan, selection, delta)) return null
+export function shiftExits(plan: TrainingPlan, selection: Iterable<string>, delta: -1 | 1, fixed = 0): TrainingPlan | null {
+  if (!canShift(plan, selection, delta, fixed)) return null
   const indices = selectedIndices(plan, selection)
   const destination = delta < 0 ? indices[0] - 1 : indices[indices.length - 1] + 2
   return renumbered(plan, moveOffsets(plan.exits, indices, destination))
 }
 
-export function canShift(plan: TrainingPlan, selection: Iterable<string>, delta: -1 | 1): boolean {
+export function canShift(plan: TrainingPlan, selection: Iterable<string>, delta: -1 | 1, fixed = 0): boolean {
   const indices = selectedIndices(plan, selection)
-  if (!indices.length) return false
-  return delta < 0 ? indices[0] > 0 : indices[indices.length - 1] < plan.exits.length - 1
+  if (!indices.length || indices[0] < fixed) return false
+  return delta < 0 ? indices[0] > fixed : indices[indices.length - 1] < plan.exits.length - 1
 }
 
 // MARK: - Triggers and conditions of one exit
@@ -210,18 +185,6 @@ export function removeTrigger(plan: TrainingPlan, id: string, index: number): Tr
   const exit = plan.exits.find((item) => item.id === id)
   if (!exit) return plan
   return updateExit(plan, id, { triggers: exit.triggers.filter((_, other) => other !== index) })
-}
-
-/// Triggers of the other exits this one has not got: offered as one-click chips.
-export function suggestedTriggers(plan: TrainingPlan, id: string, limit = 4): string[] {
-  const own = new Set(plan.exits.find((exit) => exit.id === id)?.triggers ?? [])
-  const result: string[] = []
-  for (const exit of plan.exits) {
-    for (const trigger of exit.triggers) {
-      if (!own.has(trigger) && !result.includes(trigger)) result.push(trigger)
-    }
-  }
-  return result.slice(0, limit)
 }
 
 /// The conditions the editor lists for an exit: what `TrainingPlan.earlyEntries` gives, «Встала → сразу» of «ИЛИ до
@@ -244,11 +207,6 @@ export function setUsesCommonEntries(plan: TrainingPlan, id: string, value: bool
   return updateExit(plan, id, { earlyEntries: [], usesCommonEarlyEntries: value })
 }
 
-/// The dot of a condition cycles through the trainer's colours: 🟡 → 🟢 → none.
-export function nextTone(tone: EarlyEntry['tone']): EarlyEntry['tone'] {
-  return tone === 'yellow' ? 'green' : tone === 'green' ? 'plain' : 'yellow'
-}
-
 /// A new common break; own breaks that now equal it become common again (as `PlanParser` reads them).
 export function setDefaultBreak(plan: TrainingPlan, value: number): TrainingPlan {
   return {
@@ -258,9 +216,24 @@ export function setDefaultBreak(plan: TrainingPlan, value: number): TrainingPlan
   }
 }
 
-/// «Сделать везде 2 мин»: every exit follows the common break.
-export function resetOwnBreaks(plan: TrainingPlan): TrainingPlan {
-  return { ...plan, exits: plan.exits.map((exit) => (exit.breakAfter === null ? exit : { ...exit, breakAfter: null })) }
+/// «Сделать все по 2 мин»: every exit follows the common break. `taken`: the own breaks it took away, by exit.
+export function makeBreaksCommon(plan: TrainingPlan): { plan: TrainingPlan; taken: Map<string, number> } {
+  const taken = new Map(plan.exits.flatMap((exit) => (exit.breakAfter === null ? [] : [[exit.id, exit.breakAfter] as const])))
+  return { plan: { ...plan, exits: plan.exits.map((exit) => (exit.breakAfter === null ? exit : { ...exit, breakAfter: null })) }, taken }
+}
+
+/// The own breaks `makeBreaksCommon` took away that are still common now, for «Вернуть: …».
+export function restorableBreaks(plan: TrainingPlan, taken: ReadonlyMap<string, number>): { id: string; number: number; value: number }[] {
+  return plan.exits.flatMap((exit) => {
+    const value = taken.get(exit.id)
+    return exit.breakAfter !== null || value === undefined || value === plan.defaultBreak ? [] : [{ id: exit.id, number: exit.number, value }]
+  })
+}
+
+/// «Вернуть»: those breaks back on their exits.
+export function restoreOwnBreaks(plan: TrainingPlan, taken: ReadonlyMap<string, number>): TrainingPlan {
+  const values = new Map(restorableBreaks(plan, taken).map((item) => [item.id, item.value]))
+  return { ...plan, exits: plan.exits.map((exit) => (values.has(exit.id) ? { ...exit, breakAfter: values.get(exit.id)! } : exit)) }
 }
 
 /// The break after one exit set from the editor: the common value means «как у всех».

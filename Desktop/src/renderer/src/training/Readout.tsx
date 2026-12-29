@@ -1,224 +1,176 @@
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { t } from '@shared/i18n'
 import { DurationText } from '@core/durationText'
 import { EarlyEntry, PlannedExit, TrainingPlan, type PlanRule } from '@core/models'
 import { SessionPhase } from '@core/trainingSession'
-import { call } from '../store'
-import { ChevronDownIcon, DoNotEnterIcon, EarlyEntryIcon, ExitNoteIcon, FalseStartIcon, FinishIcon, StandIcon, TriggerIcon } from '../ui/icons'
-import { Kbd } from '../ui/kit'
+import { call, ui, useApp } from '../store'
+import { DoNotEnterIcon, EarlyEntryIcon, ExitNoteIcon, FalseStartIcon, FinishIcon, TriggerIcon } from '../ui/icons'
 import { ExitMarksLine } from '../ui/ExitMarksLine'
+import { TrainerTextView } from '../plan/TrainerTextView'
 import type { LiveSession } from './live'
-import { TrainerText } from './TrainerText'
+import { TrainerTextFold, useTrainerTextOpen } from './TrainerTextFold'
 
-/// Right panel during a session (the Mac's «Пульт»): under the exit strip, what this exit (or break) is; then the
-/// timer — big digits in the phase's colour over a progress line, the focus of the window — and the same two buttons
-/// as on the iPhone, with their keys. Under the buttons, what goes with the exit: outside, when to come back early
-/// and its note; in a break, what to prepare for the next one. Then the trainer's text with that exit marked. The
-/// numbers of the whole training live in the timeline's header, «Завершить» in the title bar.
+/// Right panel during a session, as little as reads at a glance (the Mac's `ConsoleReadout`). In the card: the exit
+/// strip, «Выход 3» or «Перерыв», the exit's conditions in one quiet line only to read (in a break the next exit's ⚡
+/// triggers instead), the big number over a thin line — «+0:05» in orange past the plan. Under the card the two steps,
+/// then the trainer's text, open unless it is folded. The numbers of the whole training live in the timeline's header,
+/// «Завершить» in the title bar.
 export function Readout({ live }: { live: LiveSession }) {
-  const neutral = live.isReady || live.isLeaving
-  const brief = exitBrief(live)
-  // An exit of several times («50мин - 1ч 10мин - 1ч 30мин»): its line with a tick at each time, from the exit's
-  // start on (filled once behind the door); the number counts up (`LiveSession.countsUp`).
-  const exit = live.currentExit
-  const marks = live.isReady || live.isLeaving || live.isAway ? live.currentMarks : null
-  const stage = live.rangeStage
+  const status = live.status
+  const shown = shownExit(live)
+  const marks = status.marks && live.currentExit ? { times: status.marks, duration: live.currentExit.duration } : null
+  const roomy = TrainingPlan.hasExitMarks(live.plan)
   return (
     <div className="readout">
-      <div className={`readout__card tint-${live.tint}`}>
+      <div className={`readout__card tint-${status.tint}`}>
         <ExitStrip live={live} />
-        <div className="readout__about">
-          <div className="readout__title">
-            <span>{live.title}</span>
-            {live.session.attempt > 1 && !live.isBreak && <span className="readout__attempt">{t('attempt %lld', live.session.attempt)}</span>}
-            {brief && <ExitCluster plan={live.plan} exit={brief.exit} />}
-          </div>
-          <Info live={live} />
+        <div className="readout__title">
+          <span className="ellipsis">{live.readoutTitle}</span>
+          {live.isBreak && <UndoFalseStart now={live.now} />}
         </div>
+        <InfoLine plan={live.plan} exit={shown?.exit ?? null} outside={live.isAway || live.isLeaving} />
         <div className="readout__timer">
-          <div className={'readout__digits tabular' + (neutral ? ' readout__digits--neutral' : '') + (stage ? ` readout__digits--${stage}` : '')}>{live.timerText}</div>
-          {marks && exit ? (
-            <ExitMarksLine className="readout__marks" marks={marks} duration={exit.duration} elapsed={live.isAway ? live.elapsed : null} />
+          <div className={`readout__digits tabular readout__digits--${status.tone}`}>{status.value}</div>
+          {marks ? (
+            <ExitMarksLine className="readout__marks" marks={marks.times} duration={marks.duration} elapsed={status.elapsed} />
           ) : (
-            // An extra exit has no plan to fill up to: no line (its place stays, the card keeps its height). Under a plan
-            // with an exit of several times, the room of that exit's times stays under every line too.
-            <div className={'readout__line' + (live.isOpenExit ? ' readout__line--none' : '') + (TrainingPlan.hasExitMarks(live.plan) ? ' readout__line--roomy' : '')}>
-              <div className="readout__line-bar" style={{ width: `${Math.min(100, Math.max(0, (live.isAway || live.isBreak ? live.progress : 0) * 100))}%` }} />
+            // Its room kept where nothing is counted down, so the card keeps its height.
+            <div className={'readout__line' + (status.progress === null ? ' readout__line--none' : '') + (roomy ? ' readout__line--roomy' : '')}>
+              <div className="readout__line-bar" style={{ width: `${Math.min(100, Math.max(0, (status.progress ?? 0) * 100))}%` }} />
             </div>
           )}
-          <div className={'readout__caption' + (live.overdue ? ' readout__caption--over' : '')}>{live.timerCaption}</div>
         </div>
       </div>
       <Transport live={live} />
-      {brief?.mode === 'outside' && <OutsideBrief key={brief.exit.id} plan={live.plan} exit={brief.exit} />}
-      {brief?.mode === 'prepare' && <PrepareBrief plan={live.plan} exit={brief.exit} />}
-      <TrainerText plan={live.plan} exitIndex={brief?.index ?? (live.isFinished ? live.plan.exits.length : null)} />
+      <SessionText live={live} exitIndex={shown?.index ?? null} />
     </div>
   )
 }
 
-/// The exit the panel is about: the current one outside, the next one in a break (and the first before it starts).
-function exitBrief(live: LiveSession): { exit: PlannedExit; index: number; mode: 'outside' | 'prepare' } | null {
+/// The exit the card is about: the one under way (or about to start), in a break the next one.
+function shownExit(live: LiveSession): { exit: PlannedExit; index: number } | null {
   const phase = live.phase
-  switch (phase.kind) {
-    case 'leaving':
-    case 'away':
-      return live.plan.exits[phase.exitIndex] ? { exit: live.plan.exits[phase.exitIndex], index: phase.exitIndex, mode: 'outside' } : null
-    case 'ready':
-      return live.plan.exits[phase.exitIndex] ? { exit: live.plan.exits[phase.exitIndex], index: phase.exitIndex, mode: 'prepare' } : null
-    case 'breakTime':
-      return phase.nextExitIndex !== null && live.plan.exits[phase.nextExitIndex]
-        ? { exit: live.plan.exits[phase.nextExitIndex], index: phase.nextExitIndex, mode: 'prepare' }
-        : null
-    case 'finished':
-      return null
-  }
+  const index = phase.kind === 'breakTime' ? phase.nextExitIndex : phase.kind === 'finished' ? null : phase.exitIndex
+  const exit = index === null ? undefined : live.plan.exits[index]
+  return exit && index !== null ? { exit, index } : null
 }
 
-/// ⚡2 🏃2 📝 next to «Выход 8»: what goes with the exit, at a glance. An exit with none of it shows nothing.
-function ExitCluster({ plan, exit }: { plan: TrainingPlan; exit: PlannedExit }) {
-  const triggers = exit.triggers.length
-  const entries = TrainingPlan.earlyEntries(plan, exit).length
-  const note = PlannedExit.noteText(exit) !== null
-  if (!triggers && !entries && !note) return null
+/// Right after «Фальстарт», for as long as an undo still puts the owner back outside, «Отменить» beside «Перерыв»;
+/// later, through the whole break, Ctrl+Z.
+const BACK_OUTSIDE_FOR = 10_000
+function UndoFalseStart({ now }: { now: number }) {
+  const undo = useApp().falseStartUndo
+  if (!undo || now - undo.pressedAt >= BACK_OUTSIDE_FOR) return null
   return (
-    <span className="readout__cluster" aria-label={t('Triggers: %lld, conditions for coming back early: %lld', triggers, entries)}>
-      <span className={'cluster-badge' + (triggers ? '' : ' is-empty')}>
-        <TriggerIcon />
-        {triggers > 0 && triggers}
-      </span>
-      <span className={'cluster-badge' + (entries ? '' : ' is-empty')}>
-        <EarlyEntryIcon />
-        {entries > 0 && entries}
-      </span>
-      <span className={'cluster-badge' + (note ? '' : ' is-empty')}>
-        <ExitNoteIcon />
-      </span>
-    </span>
-  )
-}
-
-/// Outside: «Ранний вход» — a plate per condition (the trainer's colour, what the dog does, «через 2:00» large), the
-/// «⛔ ждать тишины» rule in red, then the exit's note folded to one line.
-function OutsideBrief({ plan, exit }: { plan: TrainingPlan; exit: PlannedExit }) {
-  const entries = TrainingPlan.earlyEntries(plan, exit)
-  const stop = TrainingPlan.doNotEnterRule(plan)
-  const note = PlannedExit.noteText(exit)
-  return (
-    <>
-      {entries.length > 0 && (
-        <section className="brief">
-          <h4 className="brief__title">
-            <EarlyEntryIcon />
-            {t('Coming back early')}
-          </h4>
-          {entries.map((entry) => (
-            <EntryPlate key={entry.id} entry={entry} />
-          ))}
-          {stop && <StopPlate rule={stop} />}
-        </section>
-      )}
-      {note && <NotePlate note={note} />}
-    </>
-  )
-}
-
-function EntryPlate({ entry }: { entry: EarlyEntry }) {
-  const soon = entry.delay !== null && entry.delay > 0
-  const unread = soon ? null : EarlyEntry.unreadDelay(entry)
-  // The words on the right not again under the event.
-  const detail = EarlyEntry.detailBesideTime(entry)
-  const standing = EarlyEntry.isUntilStanding(entry)
-  return (
-    <div className="plate">
-      {standing ? <StandIcon className="plate__lead" /> : <span className={`tone-dot tone-dot--${entry.tone}`} />}
-      <span className="plate__what">
-        <span className="plate__event ellipsis">{entry.event}</span>
-        {detail && (
-          <span className="plate__detail ellipsis" title={detail}>
-            {detail}
-          </span>
-        )}
-      </span>
-      {soon ? (
-        <span className="plate__then tabular">
-          <small>{t('in')}</small>
-          {DurationText.clock(entry.delay ?? 0)}
-        </span>
-      ) : unread ? (
-        // «через пару минут»: the trainer's words, not digits.
-        <span className="plate__then plate__then--words ellipsis">{unread}</span>
-      ) : (
-        <span className="plate__then plate__then--now">{t('right away')}</span>
-      )}
-    </div>
-  )
-}
-
-function StopPlate({ rule }: { rule: PlanRule }) {
-  return (
-    <div className="plate plate--stop">
-      <DoNotEnterIcon className="plate__lead" />
-      <span className="plate__what">
-        <span className="plate__event ellipsis">{rule.title}</span>
-        {rule.detail && (
-          <span className="plate__detail ellipsis" title={rule.detail}>
-            {rule.detail}
-          </span>
-        )}
-      </span>
-      <span className="plate__then plate__then--stop">{t('wait for quiet')}</span>
-    </div>
-  )
-}
-
-/// «Заметка к выходу», one line until clicked.
-function NotePlate({ note }: { note: string }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <button type="button" className={'brief brief--note' + (open ? ' is-open' : '')} aria-expanded={open} onClick={() => setOpen(!open)}>
-      <span className="brief__title">
-        <ExitNoteIcon />
-        {t('Note for the exit')}
-        <span className="spacer" />
-        <ChevronDownIcon className="brief__chevron" />
-      </span>
-      <span className={'brief__note' + (open ? '' : ' ellipsis')}>{note}</span>
+    <button className="readout__undo" onClick={() => void call('session.undoFalseStart')} title={t('Undo the false start of exit %lld', undo.exitNumber) + ' (Ctrl+Z)'}>
+      {t('Cancel|verb')}
     </button>
   )
 }
 
-/// In a break (and before the first exit): «Подготовить к выходу 7» — the next exit's triggers, then its conditions in
-/// one dimmed line.
-function PrepareBrief({ plan, exit }: { plan: TrainingPlan; exit: PlannedExit }) {
-  const entries = TrainingPlan.earlyEntries(plan, exit)
-  if (!exit.triggers.length && !entries.length) return null
+// MARK: - The line about the exit
+
+type InfoItem =
+  | { kind: 'condition'; words: string; time: string }
+  | { kind: 'rule'; words: string; time: string | null }
+  | { kind: 'trigger'; words: string }
+  | { kind: 'note'; words: string }
+
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
+/// «встала и пошла 0:30»: the trainer's words, lower-cased, and the time; «сразу» without one.
+function condition(entry: EarlyEntry): InfoItem {
+  const time = entry.delay !== null && entry.delay > 0 ? DurationText.clock(entry.delay) : EarlyEntry.unreadDelay(entry) ?? t('right away')
+  return { kind: 'condition', words: lowerFirst(entry.event), time }
+}
+
+/// «⊖ тишина 0:30»; «⊖ ждать тишины» when the rule names no time.
+function quietRule(rule: PlanRule): InfoItem {
+  return rule.quietTime === null ? { kind: 'rule', words: t('wait for quiet'), time: null } : { kind: 'rule', words: t('quiet'), time: DurationText.clock(rule.quietTime) }
+}
+
+/// Outside the exit: its conditions and the rule against coming in; before it: what to take. Its note in both.
+export function infoItems(plan: TrainingPlan, exit: PlannedExit, outside: boolean): InfoItem[] {
+  const items: InfoItem[] = []
+  if (outside) {
+    items.push(...TrainingPlan.earlyEntries(plan, exit).map(condition))
+    const rule = TrainingPlan.doNotEnterRule(plan)
+    if (rule) items.push(quietRule(rule))
+  } else {
+    items.push(...exit.triggers.map((words): InfoItem => ({ kind: 'trigger', words })))
+  }
+  const note = PlannedExit.noteText(exit)
+  if (note) items.push({ kind: 'note', words: note })
+  return items
+}
+
+/// One quiet line about the exit, only to read. As tall as the plan's tallest such line: the card keeps one height
+/// from phase to phase (the unseen variants share its grid cell).
+function InfoLine({ plan, exit, outside }: { plan: TrainingPlan; exit: PlannedExit | null; outside: boolean }) {
+  const variants = useMemo(() => {
+    const seen = new Map<string, InfoItem[]>()
+    for (const planned of plan.exits) {
+      for (const out of [true, false]) {
+        const items = infoItems(plan, planned, out)
+        if (items.length) seen.set(JSON.stringify(items), items)
+      }
+    }
+    return [...seen.values()]
+  }, [plan])
+  if (!variants.length) return null
   return (
-    <section className="brief">
-      <h4 className="brief__title">
-        <TriggerIcon />
-        {t('Get ready for exit %lld', exit.number)}
-      </h4>
-      {exit.triggers.map((trigger, index) => (
-        <div key={index} className="plate plate--trigger">
-          <TriggerIcon className="plate__lead" />
-          <span className="plate__event">{capitalized(trigger)}</span>
-        </div>
+    <div className="info-line">
+      {variants.map((items, index) => (
+        <InfoItems key={index} items={items} hidden />
       ))}
-      {entries.length > 0 && (
-        <div className="brief__then">
-          <EarlyEntryIcon />
-          <span className="ellipsis">{t('On the exit: %@', entries.map(EarlyEntry.summary).join(' · '))}</span>
-        </div>
-      )}
+      <InfoItems items={exit ? infoItems(plan, exit, outside) : []} />
+    </div>
+  )
+}
+
+function InfoItems({ items, hidden = false }: { items: InfoItem[]; hidden?: boolean }) {
+  return (
+    <div className={'info-line__items' + (hidden ? ' is-sizer' : '')} aria-hidden={hidden || undefined}>
+      {items.map((item, index) => {
+        const timed = item.kind === 'condition' || item.kind === 'rule'
+        const before = items[index - 1]
+        const dot = timed && before && (before.kind === 'condition' || before.kind === 'rule')
+        return (
+          <span key={index} className={`info-item info-item--${item.kind}`}>
+            {dot && <span className="info-item__dot">·</span>}
+            {item.kind === 'rule' && <DoNotEnterIcon />}
+            {item.kind === 'trigger' && <TriggerIcon />}
+            {item.kind === 'note' && <ExitNoteIcon />}
+            <span>{item.words}</span>
+            {timed && item.time && <b className="tabular">{item.time}</b>}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+// MARK: - The trainer's text
+
+/// «Текст тренера ⌃» over the trainer's text: the exit of the moment (its line and the lines under it) one marked block
+/// kept in view, the exits done faded.
+function SessionText({ live, exitIndex }: { live: LiveSession; exitIndex: number | null }) {
+  const [open, setOpen] = useTrainerTextOpen()
+  const plan = live.plan
+  const done = exitIndex ?? (live.isFinished ? plan.exits.length : 0)
+  const current = exitIndex === null ? null : plan.exits[exitIndex]?.id ?? null
+  const lit = useMemo(() => new Set(current ? [current] : []), [current])
+  const dimmed = useMemo(() => new Set(plan.exits.slice(0, done).map((exit) => exit.id)), [plan.exits, done])
+  if (!plan.rawText.trim()) return null
+  return (
+    <section className={'trainer-panel' + (open ? '' : ' trainer-panel--folded')}>
+      <TrainerTextFold open={open} onChange={setOpen} />
+      {open && <TrainerTextView className="trainer-panel__text" plan={plan} lit={lit} dimmed={dimmed} colorsOnlyLit focusExit={current} />}
     </section>
   )
 }
 
-function capitalized(text: string): string {
-  const [first = '', ...rest] = Array.from(text)
-  return first.toUpperCase() + rest.join('')
-}
+// MARK: - The strip
 
 /// One chip per exit: done ones dimmed, the current one highlighted, breaks as thin gaps (the iPhone's strip). A badge
 /// on a chip's corner: ⚡ the exit has triggers, 🏃 it may end before its plan (`TrainingPlan.canEndEarly`). On the
@@ -277,49 +229,42 @@ function ExitStrip({ live }: { live: LiveSession }) {
   )
 }
 
-/// Only what matters now. Outside: the plan of this exit (its conditions and note are under the buttons). In a break:
-/// the next exit.
-function Info({ live }: { live: LiveSession }) {
-  const exit = live.currentExit
-  if (live.isBreak) return <div className="readout__info">{live.subtitle}</div>
-  if (!exit || live.isFinished) return null
-  return (
-    <div className="readout__info">
-      <span>{exit.isOpen ? t('Exit %lld · %@', exit.number, live.exitDescription) : t('Plan %@', live.exitDescription)}</span>
-    </div>
-  )
-}
+// MARK: - The two steps
 
-/// The next step (Space) and the false start (Backspace, ⌫ on the button). Outside, the false start counts down how
-/// long a return still counts as one (the schedule's «в первые 20 секунд», else 20 seconds) and then folds away,
-/// leaving the row to «Вернулись». In the break after the last exit: «Завершить» and «Ещё выход».
+/// The next step (Space) and the false start (Backspace): blue toward a break, pink toward an exit. Before the first
+/// exit «Вышли» alone. Outside, «Фальстарт» runs out with the trainer's window («в первые 20 секунд…», else 20
+/// seconds), its line shrinking, and folds away, leaving the row to «Вернулись»; in the last break «Завершить» leads
+/// (asked first, as everywhere the training ends) and «Ещё выход» after it starts an extra exit without a planned time.
+/// The keys are in the pointer's tips.
 function Transport({ live }: { live: LiveSession }) {
   const phase = live.phase
   const lastBreak = phase.kind === 'breakTime' && phase.nextExitIndex === null
   const left = live.falseStartLeft
-  const window = live.falseStartWindow
+  const exit = live.currentExit
+  const hint = !exit ? null : live.isBreak ? t('The break starts over, exit %lld after it', exit.number) : t('Exit %lld will be repeated after a break', exit.number)
   return (
     <div className="transport">
       {phase.kind === 'away' ? (
-        <Step icon={<DoorStepIcon entering />} title={t('Back Inside')} keys="Space" tone="rest" onClick={() => void call('session.command', 'endExit')} />
+        <Step icon={<DoorStepIcon entering />} title={t('Back Inside')} keys={t('Space')} tone="rest" onClick={() => void call('session.command', 'endExit')} />
       ) : SessionPhase.canGoOutside(phase) ? (
-        <Step icon={<DoorStepIcon />} title={t('Outside|step')} keys="Space" tone="primary" onClick={() => void call('session.command', 'markBehindDoor')} />
+        <Step icon={<DoorStepIcon />} title={t('Outside|step')} keys={t('Space')} tone="primary" onClick={() => void call('session.command', 'markBehindDoor')} />
       ) : phase.kind === 'breakTime' ? (
-        <Step icon={<FinishIcon />} title={t('Finish')} keys="Space" tone="primary" onClick={() => void call('session.command', 'finish')} />
+        <Step icon={<FinishIcon />} title={t('Finish')} keys={t('Space')} tone="primary" onClick={() => ui.set({ confirmFinish: true })} />
       ) : null}
       {lastBreak ? (
         <Step key="more" icon={<DoorStepIcon />} title={t('Another Exit')} tone="secondary" onClick={() => void call('session.command', 'startOpenExit')} />
       ) : (
-        SessionPhase.canFalseStart(phase) && (
+        SessionPhase.canFalseStart(phase) &&
+        !live.isReady && (
           <Step
             key="falseStart"
             icon={<FalseStartIcon />}
             title={t('False Start')}
-            keys="⌫"
-            hint="Backspace"
+            keys="Backspace"
+            hint={hint}
             tone="warn"
             gone={left === 0}
-            countdown={left !== null && left > 0 ? { left, window } : null}
+            window={left !== null && left > 0 ? left / live.falseStartWindow : null}
             onClick={() => void call('session.command', 'resetExit')}
           />
         )
@@ -328,44 +273,38 @@ function Transport({ live }: { live: LiveSession }) {
   )
 }
 
-/// Pink toward an exit, blue toward a break («Вернулись»), the false start quiet, «Ещё выход» plain. `countdown`: how
-/// long the button is still there (the time in its label, a line along its bottom); `gone`: folded away.
+/// `window`: how much of the false start's time is left, a line along the button's bottom; `gone`: folded away.
 function Step({
   icon,
   title,
   keys,
-  hint,
+  hint = null,
   tone,
   gone = false,
-  countdown = null,
+  window = null,
   onClick,
 }: {
   icon: ReactNode
   title: string
   keys?: string
-  hint?: string
+  hint?: string | null
   tone: 'primary' | 'rest' | 'warn' | 'secondary'
   gone?: boolean
-  countdown?: { left: number; window: number } | null
+  window?: number | null
   onClick: () => void
 }) {
-  const shortcut = hint ?? keys
   return (
     <button
-      className={`step step--${tone}` + (gone ? ' step--gone' : '') + (countdown ? ' step--counting' : '')}
+      className={`step step--${tone}` + (gone ? ' step--gone' : '')}
       onClick={onClick}
-      title={shortcut ? `${title} (${t(shortcut)})` : title}
+      title={[keys ? `${title} (${keys})` : title, hint].filter(Boolean).join(' — ')}
       disabled={gone}
       tabIndex={gone ? -1 : undefined}
       aria-hidden={gone || undefined}
     >
-      <span className="step__label">
-        {icon}
-        <span className="ellipsis">{title}</span>
-        {countdown && <span className="step__countdown tabular">{DurationText.clock(Math.ceil(countdown.left))}</span>}
-      </span>
-      {keys && <Kbd keys={keys} />}
-      {countdown && <span className="step__window" style={{ transform: `scaleX(${Math.min(1, countdown.left / countdown.window)})` }} />}
+      {icon}
+      <span className="ellipsis">{title}</span>
+      {window !== null && <span className="step__window" style={{ transform: `scaleX(${Math.min(1, window)})` }} />}
     </button>
   )
 }

@@ -30,17 +30,12 @@ export async function pasteSchedule(text?: string): Promise<void> {
     return
   }
   await call('pending.set', plan)
-  ui.set({ reviewingPlan: true, route: 'training' })
+  ui.set({ reviewingPlan: true, route: 'training', cameraOnly: false })
 }
 
 /// «Начать тренировку и запись» when the start starts the recording too (the setting is on and there is a camera).
 export function startTitle(app: AppState): string {
   return app.settings.autoRecord && isConfigured(app.settings) ? t('Start Training & Recording') : t('Start Training')
-}
-
-/// «Завершить тренировку и запись» while a recording runs: finishing stops it.
-export function finishTitle(app: AppState): string {
-  return isRecording(app) ? t('Finish Training & Recording') : t('Finish')
 }
 
 /// Ctrl+Enter
@@ -62,7 +57,8 @@ export async function primaryStep(): Promise<void> {
   const phase = session.phase
   if (phase.kind === 'away') return void call('session.command', 'endExit')
   if (SessionPhase.canGoOutside(phase)) return void call('session.command', 'markBehindDoor')
-  if (phase.kind === 'breakTime') return void call('session.command', 'finish')
+  // The training and its recording end only after «Завершить тренировку?», as on the Mac and the iPhone.
+  if (phase.kind === 'breakTime') ui.set({ confirmFinish: true })
 }
 
 /// Backspace: false start — outside (within the schedule's «в первые 20 секунд», when it says so), or in a break when
@@ -71,6 +67,17 @@ export function falseStart(): void {
   const session = ui.get().app?.session as TrainingSessionSnapshot | null | undefined
   if (!session || !canFalseStartNow(session, Date.now())) return
   void call('session.command', 'resetExit')
+}
+
+/// Ctrl+Z: the last «Фальстарт» taken back, all through the break it led to (the Mac's menu item).
+export function undoFalseStart(): void {
+  if (ui.get().app?.falseStartUndo) void call('session.undoFalseStart')
+}
+
+/// Ctrl+Shift+F, Esc: the picture on the whole page and back (only before a training).
+export function toggleCameraOnly(app: AppState): void {
+  if (app.session || isRecording(app) || !isConfigured(app.settings)) return
+  ui.set({ cameraOnly: !ui.get().cameraOnly, route: 'training' })
 }
 
 export function primaryStepTitle(session: TrainingSessionSnapshot | null): string {

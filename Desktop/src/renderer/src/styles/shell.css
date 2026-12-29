@@ -246,9 +246,9 @@ html.mica .app {
 .rail__item[aria-current='page']::before {
   content: '';
   position: absolute;
-  left: 3px;
-  top: 4px;
-  bottom: 4px;
+  left: 0;
+  top: 16px;
+  bottom: 16px;
   width: 3px;
   border-radius: 2px;
   background: var(--accent);
@@ -380,7 +380,8 @@ html.mini #root {
 .mini .tint-break {
   --tint: #8cbfff;
 }
-.mini .tint-over {
+.mini .tint-over,
+.mini .tint-break-over {
   --tint: #ffb84d;
 }
 .mini .tint-done {
@@ -426,6 +427,9 @@ html.mini #root {
 }
 .mini__btn:hover {
   background: rgba(255, 255, 255, 0.14);
+}
+.mini__btn--warn {
+  color: #ffb84d;
 }
 .mini__btn--primary {
   background: #ffb8cc;
@@ -568,4 +572,32 @@ html.mini #root {
   border-radius: 2px;
   background: var(--accent-text);
   transition: width var(--duration-normal) var(--ease);
+}
+
+/* The linked iPhones and who runs the training (LinkedPhones.tsx). */
+.linked {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.linked__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.linked__row > .grow {
+  min-width: 0;
+}
+.linked__row > svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+.linked__model,
+.linked__note {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+.linked p {
+  margin: 0;
 }

@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { t } from '@shared/i18n'
 import { DurationText } from '@core/durationText'
 import { PlannedExit, TrainingPlan } from '@core/models'
-import { isConfigured } from '../model'
-import { ui, useApp } from '../store'
-import { BreakFilledIcon, FinishLineIcon, ResizeIcon, RevertIcon, StandIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons'
+import { PlanParser } from '@core/planParser'
+import { ui } from '../store'
+import { BreakFilledIcon, FinishLineIcon, RevertIcon, StandIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons'
 import { Button, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger, Tooltip } from '../ui/kit'
 import { PlanFormat, updateExit } from '../plan/planEdit'
 import {
@@ -12,9 +12,11 @@ import {
   blockChanged,
   blockEnd,
   blockHelp,
+  blockPointer,
   blockValue,
   differs,
   edgeKey,
+  isPointed,
   planBlocks,
   revertedToOriginal,
   sameEdge,
@@ -23,15 +25,18 @@ import {
   type BlockEdge,
   type PlanBlock,
 } from '../plan/timelineGeometry'
+import { linesOfPointer, planTextLink, type PlanPointer } from '../plan/trainerText'
 import { usePendingPlan } from '../plan/usePendingPlan'
 import '../styles/plan.css'
 
-/// The waiting plan on the timeline under the camera (port of `MacPlanTimelineEditor`). Drawn like the live
-/// «план и факт» timeline: pink exits, blue breaks, a ruler with time from the start, «Факт» and «Запись» lanes under
-/// the plan. Edited with the mouse: drag the right edge of an exit or a break (5 s steps, everything after it moves,
-/// a changed break becomes the exit's own break); right click for «Как у тренера», «Как у всех».
-/// Zoom with Ctrl+wheel (or a touchpad pinch), Ctrl+−/Ctrl+=/Ctrl+0 or the buttons; scroll sideways with the wheel
-/// when zoomed in, or click/drag the overview strip.
+/// The waiting plan on the timeline under the camera before the start (port of `MacPlanTimelineEditor`): pink exits,
+/// blue breaks, a ruler with time from the start; only the plan's lane — «Факт» and «Запись» start with the training.
+/// Edited with the mouse: the resize pointer and a grip on an edge say it can be dragged — the right edge of an exit or
+/// a break (by the second, Shift — 5 s grid; everything after it moves, a changed break becomes the exit's own break);
+/// right click for «Как у тренера», «Как у всех». Zoom with Ctrl+wheel (or a touchpad pinch), Ctrl+−/Ctrl+=/Ctrl+0 or
+/// the buttons; scroll sideways with the wheel when zoomed in, or click/drag the overview strip. A block under the
+/// pointer lights its lines in the trainer's text on the panel (`onPoint`; its tip quotes them); a line under the
+/// pointer there (`pointer`) lights its block.
 
 interface EdgeDrag {
   edge: BlockEdge
@@ -43,20 +48,21 @@ interface EdgeDrag {
 
 const TITLE_WIDTH = 86
 
+const PLAN_TOP = 30
+
 function laneLayout(height: number) {
-  const compact = height < 150
-  const planTop = 30
-  const planHeight = compact ? 40 : 46
-  const laneGap = compact ? 8 : 10
-  const factHeight = compact ? 18 : 22
-  const recordHeight = compact ? 12 : 14
-  const factTop = planTop + planHeight + laneGap
-  const recordTop = factTop + factHeight + laneGap
-  return { planTop, planHeight, factTop, factHeight, recordTop, recordHeight }
+  const planHeight = height < 110 ? 40 : 46
+  return { planHeight, bottom: PLAN_TOP + planHeight }
 }
 
-export function PlanTimelineEditor() {
-  const app = useApp()
+export function PlanTimelineEditor({
+  pointer = null,
+  onPoint,
+}: {
+  /// What the pointer is over, here or in the trainer's text.
+  pointer?: PlanPointer | null
+  onPoint?: (pointer: PlanPointer | null) => void
+} = {}) {
   const { plan, original, setPlan } = usePendingPlan()
   const [zoom, setZoom] = useState(1)
   const [drag, setDrag] = useState<EdgeDrag | null>(null)
@@ -152,17 +158,19 @@ export function PlanTimelineEditor() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  if (!plan) return null
+  const link = useMemo(() => (plan ? planTextLink(plan) : null), [plan])
+  if (!plan || !link) return null
   const blocks = planBlocks(plan, original)
   const lanes = laneLayout(size.height)
   const zoomed = zoom > 1.001
   const changed = original !== null && differs(plan, original)
-  const configured = isConfigured(app.settings)
-  const recording = configured && app.settings.autoRecord
   const active = drag?.edge ?? keyboardEdge
   const activeBlock = active ? blocks.find((block) => sameEdge(block.edge, active)) ?? null : null
-  // Captions in the empty lanes stay at the visible left edge while scrolling.
-  const sticky = Math.min(Math.max(0, offset - Timeline.inset), Math.max(0, total * pps - 210))
+  /// The trainer's words a block came from: the exit's line and those under it, its own break's, «Все перерывы…».
+  const words = (block: PlanBlock) => {
+    const ids = linesOfPointer(link, blockPointer(block))
+    return link.lines.filter((line) => ids.has(line.id)).map((line) => PlanParser.stripDecorations(line.text))
+  }
 
   const startResize = (event: ReactPointerEvent, block: PlanBlock) => {
     if (event.button !== 0) return
@@ -209,17 +217,15 @@ export function PlanTimelineEditor() {
 
   return (
     <div className="timeline pte">
-      <div className={'timeline__header pte__header' + (changed ? ' pte__header--changed' : '')}>
+      <div className="timeline__header pte__header">
+        {/* «План» alone: its length is the card's «≈ 25 мин» and the flag at the plan's end. */}
         <span className="h3">{t('Plan')}</span>
-        <span className="muted tabular pte__total">
-          {PlanFormat.exits(plan.exits.length)} · {PlanFormat.estimate(plan)}
-        </span>
         {original && changed && (
           <>
             <span className="badge badge--accent tabular">
-              {total === TrainingPlan.estimatedDuration(original) ? t('changed') : t('%@ vs. trainer’s plan', PlanFormat.signed(total - TrainingPlan.estimatedDuration(original)))}
+              {total === TrainingPlan.estimatedDuration(original) ? t('changed') : PlanFormat.signed(total - TrainingPlan.estimatedDuration(original))}
             </span>
-            <Tooltip content={t('Restore the exits and breaks from the trainer’s text: %@', PlanFormat.estimate(original))}>
+            <Tooltip content={t('Restore the exits and breaks from the trainer’s text: %@', PlanFormat.approx(TrainingPlan.estimatedDuration(original)))}>
               <Button size="sm" icon={<RevertIcon />} onClick={() => setPlan((current) => revertedToOriginal(current, original))}>
                 {t('As the Trainer Wrote')}
               </Button>
@@ -229,16 +235,7 @@ export function PlanTimelineEditor() {
         <span className="spacer" />
         {plan.exits.length > 0 && (
           <>
-            <span className="pte__hint pte__hint--long">
-              <ResizeIcon />
-              {t('Drag a block’s edge to change its duration')}
-            </span>
-            <span className="pte__hint pte__hint--short">
-              <ResizeIcon />
-              {t('Drag a block’s edge')}
-            </span>
-            <span className="pte__sep" />
-            <span className="faint tabular pte__zoom">{Math.round(zoom * 100)}%</span>
+            <span className="muted tabular pte__zoom">{Math.round(zoom * 100)}%</span>
             <div className="row" style={{ gap: 2 }}>
               <Tooltip content={t('Zoom out (Ctrl+−, Ctrl+mouse wheel)')}>
                 <Button variant="subtle" size="sm" iconOnly className="pte__zoom-button" icon={<ZoomOutIcon />} aria-label={t('Zoom Out')} disabled={!zoomed} onClick={() => applyZoom(Timeline.steppedZoom(zoom, -1))} />
@@ -262,56 +259,36 @@ export function PlanTimelineEditor() {
       ) : (
         <div className="pte__body">
           <div className="pte__titles" style={{ width: TITLE_WIDTH }}>
-            <span className="pte__title" style={{ top: lanes.planTop, height: lanes.planHeight }}>
+            <span className="pte__title" style={{ top: PLAN_TOP, height: lanes.planHeight }}>
               {t('Plan')}
-            </span>
-            <span className="pte__title" style={{ top: lanes.factTop, height: lanes.factHeight }}>
-              {t('Actual')}
-            </span>
-            <span className="pte__title" style={{ top: lanes.recordTop, height: lanes.recordHeight }}>
-              {t('Record')}
             </span>
           </div>
           <div className="pte__main">
             <div className={'pte__scroll' + (zoomed ? '' : ' pte__scroll--fit')} ref={scrollRef} onScroll={(event) => setOffset(event.currentTarget.scrollLeft)}>
               {viewport > 0 && (
                 <div className={'pte__content' + (drag ? ' is-dragging' : '')} style={{ width: full }}>
-                  <Ruler pps={pps} total={total} width={full} height={size.height} lanes={lanes} />
+                  <Ruler pps={pps} total={total} width={full} height={size.height} bottom={lanes.bottom} />
                   {blocks.map((block) => (
                     <Block
                       key={edgeKey(block.edge)}
                       block={block}
                       pps={pps}
-                      top={lanes.planTop}
                       height={lanes.planHeight}
                       active={sameEdge(active, block.edge)}
                       lit={sameEdge(active, block.edge) || (!drag && hovered === edgeKey(block.edge))}
-                      help={drag ? null : blockHelp(block)}
+                      pointed={isPointed(block, pointer)}
+                      help={drag ? null : [blockHelp(block), ...words(block)].join('\n')}
+                      onPoint={onPoint && ((inside) => onPoint(inside ? blockPointer(block) : null))}
                       plan={plan}
                       onRevert={() => setPlan((current) => withOriginalBlock(current, original, block.edge))}
                       onCommonBreak={() => setPlan((current) => updateExit(current, current.exits[block.edge.index].id, { breakAfter: null }))}
                     />
                   ))}
-                  <div className="pte-lane pte-lane--fact" style={{ left: Timeline.inset, top: lanes.factTop, width: Math.max(2, total * pps), height: lanes.factHeight }}>
-                    <span className="pte-lane__text" style={{ transform: `translateX(${sticky}px)` }}>
-                      {t('appears after the start')}
-                    </span>
-                  </div>
-                  <div
-                    className={'pte-lane' + (recording ? ' pte-lane--rec' : ' pte-lane--fact')}
-                    style={{ left: Timeline.inset, top: lanes.recordTop, width: Math.max(2, total * pps), height: lanes.recordHeight }}
-                  >
-                    {configured && (
-                      <span className="pte-lane__text pte-lane__text--small" style={{ transform: `translateX(${sticky}px)` }}>
-                        {recording ? t('REC · starts with the training') : t('not recording — turn on “Record video”')}
-                      </span>
-                    )}
-                  </div>
                   {blocks.map((block) => (
                     <div
                       key={edgeKey(block.edge)}
                       className={'pte-handle' + (sameEdge(active, block.edge) ? ' is-active' : '')}
-                      style={{ left: Timeline.inset + blockEnd(block) * pps - 7, top: lanes.planTop, height: lanes.planHeight }}
+                      style={{ left: Timeline.inset + blockEnd(block) * pps - 7, top: PLAN_TOP, height: lanes.planHeight }}
                       role="slider"
                       tabIndex={0}
                       aria-label={blockHelp(block)}
@@ -332,36 +309,12 @@ export function PlanTimelineEditor() {
                       </span>
                     </div>
                   ))}
-                  {activeBlock && <EditGuide block={activeBlock} pps={pps} full={full} lanes={lanes} reference={activeBlock.original ?? (drag && sameEdge(drag.edge, activeBlock.edge) ? drag.startValue : null)} />}
+                  {activeBlock && <EditGuide block={activeBlock} pps={pps} full={full} bottom={lanes.bottom} reference={activeBlock.original ?? (drag && sameEdge(drag.edge, activeBlock.edge) ? drag.startValue : null)} />}
                 </div>
               )}
             </div>
-            <div className="pte__footer">
-              {zoomed && viewport > 0 ? (
-                <Overview blocks={blocks} pps={pps} full={full} offset={offset} viewport={viewport} onScroll={scrollTo} />
-              ) : (
-                <div className="pte__legend">
-                  <span className="legend">
-                    <span className="legend__swatch pte-swatch--exit" />
-                    {t('exit')}
-                  </span>
-                  <span className="legend">
-                    <span className="legend__swatch pte-swatch--break" />
-                    {t('break')}
-                  </span>
-                  <span className="legend">
-                    <span className="legend__swatch pte-swatch--own" />
-                    {t('own break')}
-                  </span>
-                  {original && (
-                    <span className="legend">
-                      <span className="pte-swatch--changed" />
-                      {t('changed from the trainer’s plan')}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
+            {/* Zoomed in: the whole plan in miniature. At 100 % nothing: the blocks say what they are. */}
+            <div className="pte__footer">{zoomed && viewport > 0 && <Overview blocks={blocks} pps={pps} full={full} offset={offset} viewport={viewport} onScroll={scrollTo} />}</div>
           </div>
         </div>
       )}
@@ -369,10 +322,8 @@ export function PlanTimelineEditor() {
   )
 }
 
-type Lanes = ReturnType<typeof laneLayout>
-
 /// Ruler with time from the start (the clock time is unknown until then), grid lines and the finish flag.
-function Ruler({ pps, total, width, height, lanes }: { pps: number; total: number; width: number; height: number; lanes: Lanes }) {
+function Ruler({ pps, total, width, height, bottom }: { pps: number; total: number; width: number; height: number; bottom: number }) {
   const ticks = Timeline.ticks(pps, width)
   const end = Timeline.inset + total * pps
   let minor = ''
@@ -393,10 +344,10 @@ function Ruler({ pps, total, width, height, lanes }: { pps: number; total: numbe
         <path d={grid} className="pte-ruler__grid" />
         <path d={minor} className="pte-ruler__minor" />
         <path d={major} className="pte-ruler__major" />
-        <path d={`M${end} 2V${lanes.recordTop + lanes.recordHeight}`} className="pte-ruler__finish" />
+        <path d={`M${end} 2V${bottom}`} className="pte-ruler__finish" />
       </svg>
       {ticks
-        .filter((tick) => tick.major && (tick.x < end - 46 || tick.x > end + 64))
+        .filter((tick) => tick.major && (tick.x < end - 46 || tick.x > end + Timeline.trailingRoom))
         .map((tick) => (
           <span key={tick.time} className="pte-ruler__label tabular" style={{ left: tick.x + 3 }}>
             {tick.time === 0 ? t('start') : '+' + DurationText.clock(tick.time)}
@@ -404,7 +355,7 @@ function Ruler({ pps, total, width, height, lanes }: { pps: number; total: numbe
         ))}
       <span className="pte-ruler__end tabular" style={{ left: end + 4 }}>
         <FinishLineIcon />
-        {DurationText.clock(total)}
+        {DurationText.short(total)}
       </span>
     </>
   )
@@ -413,23 +364,26 @@ function Ruler({ pps, total, width, height, lanes }: { pps: number; total: numbe
 function Block({
   block,
   pps,
-  top,
   height,
   active,
   lit,
+  pointed,
   help,
+  onPoint,
   plan,
   onRevert,
   onCommonBreak,
 }: {
   block: PlanBlock
   pps: number
-  top: number
   height: number
   active: boolean
   lit: boolean
+  /// Its lines are under the pointer in the trainer's text.
+  pointed: boolean
   /// Hidden while an edge is dragged (the guide shows the value).
   help: string | null
+  onPoint?: (inside: boolean) => void
   plan: TrainingPlan
   onRevert: () => void
   onCommonBreak: () => void
@@ -437,61 +391,70 @@ function Block({
   const width = Math.max(2, block.duration * pps - 1)
   const exit = block.edge.kind === 'exit'
   const changed = blockChanged(block)
-  // An exit of several times: solid up to its first time, the pink hatch after it, a tick at each later time; the
-  // number and the first time in the solid part, the last time at the hatch's end.
+  // An exit of several times: solid up to its first time, the pink hatch after it, a tick at each later time. Its number
+  // and «1 ч – 2 ч» stand in the wider of the two parts, not across the tick between them.
   const marked = exit && block.marks.length > 0 && block.duration > 0
   const at = (time: number) => `${(time / block.duration) * 100}%`
-  const solid = marked ? Math.max(2, block.marks[0] * pps) : width
+  const solid = marked ? Math.min(width, Math.max(2, block.marks[0] * pps)) : width
+  const inHatch = marked && width - solid > solid
+  const room = inHatch ? width - solid : solid
+  // «2 мин 30 с» where it fits, else the number alone.
+  const time = [PlannedExit.rangeText(block.duration, block.marks), PlanFormat.cell(block.duration)].find((text) => textWidth(text) <= room - 6)
   const className =
     'pte-block ' +
     (exit ? 'pte-block--exit' : block.own ? 'pte-block--pause pte-block--own' : 'pte-block--pause') +
     (marked ? ' pte-block--marked' : '') +
     (active ? ' is-active' : '') +
-    (lit ? ' is-lit' : '')
+    (lit || pointed ? ' is-lit' : '') +
+    (pointed && !active ? ' is-pointed' : '')
   const hasMenu = (changed && block.original !== null) || (!exit && block.own)
   const element = (
     <div
       className={className}
-      style={{ left: Timeline.inset + block.start * pps, top, width, height, ...(marked ? { ['--first' as string]: at(block.marks[0]) } : {}) }}
+      onPointerEnter={onPoint && (() => onPoint(true))}
+      onPointerLeave={onPoint && (() => onPoint(false))}
+      style={{ left: Timeline.inset + block.start * pps, top: PLAN_TOP, width, height, ...(marked ? { ['--first' as string]: at(block.marks[0]) } : {}) }}
     >
       {marked && (
         <>
-          <span className="pte-block__ext" style={{ left: at(block.marks[0]) }}>
-            {width - solid >= 40 && <span className="pte-block__ext-time tabular">{DurationText.clock(block.duration)}</span>}
-          </span>
+          <span className="pte-block__ext" style={{ left: at(block.marks[0]) }} />
           {block.marks.slice(1).map((mark) => (
             <span key={mark} className="pte-block__tick" style={{ left: at(mark) }} />
           ))}
         </>
       )}
       {exit ? (
-        <span className="pte-block__exit tabular" style={{ opacity: solid >= 11 ? 1 : 0, ...(marked ? { width: solid } : {}) }}>
+        <span className={'pte-block__exit tabular' + (inHatch ? ' pte-block__exit--hatch' : '')} style={{ opacity: room >= 11 ? 1 : 0, ...(marked ? { width: room, marginLeft: inHatch ? solid : 0 } : {}) }}>
           <span className="pte-block__number">
             {block.number}
-            {block.untilStanding && solid >= 46 && <StandIcon />}
+            {block.untilStanding && room >= 46 && <StandIcon />}
           </span>
-          {solid >= 34 && <span className="pte-block__time">{DurationText.clock(marked ? block.marks[0] : block.duration)}</span>}
+          {time && <span className="pte-block__time">{time}</span>}
         </span>
       ) : (
-        <span className="pte-block__pause tabular" style={{ opacity: width >= 48 ? 1 : 0 }}>
-          <BreakFilledIcon />
-          {PlanFormat.cell(block.duration)}
-          {block.own && width >= 96 && <span className="pte-block__own">{t(' · own')}</span>}
-        </span>
+        // «⏸ 5 мин» on a break of the exit's own. The common breaks, all alike, carry no words: their length is in the
+        // review's «⏸ 2 мин» and the pointer's tip.
+        block.own && width >= 48 && (
+          <span className="pte-block__pause tabular">
+            <BreakFilledIcon />
+            {PlanFormat.cell(block.duration)}
+          </span>
+        )
       )}
       {changed && width > 18 && <span className="pte-block__dot" />}
     </div>
   )
+  const tip = help && <span className="plan-tip">{help}</span>
   if (!hasMenu) {
     return (
-      <Tooltip content={help} side="top">
+      <Tooltip content={tip} side="top">
         {element}
       </Tooltip>
     )
   }
   return (
     <ContextMenu>
-      <Tooltip content={help} side="top">
+      <Tooltip content={tip} side="top">
         <ContextMenuTrigger asChild>{element}</ContextMenuTrigger>
       </Tooltip>
       <ContextMenuContent>
@@ -506,16 +469,31 @@ function Block({
   )
 }
 
-/// Vertical guide through the lanes plus the live label «Выход 6 · 2:30 (+0:30)».
-function EditGuide({ block, pps, full, lanes, reference }: { block: PlanBlock; pps: number; full: number; lanes: Lanes; reference: number | null }) {
+let measure: CanvasRenderingContext2D | null = null
+const widths = new Map<string, number>()
+
+/// How wide a block's time is («1 ч – 2 ч» in the block's 10 px).
+function textWidth(text: string): number {
+  const known = widths.get(text)
+  if (known !== undefined) return known
+  measure ??= document.createElement('canvas').getContext('2d')
+  if (!measure) return text.length * 6
+  measure.font = `500 10px ${getComputedStyle(document.documentElement).getPropertyValue('--font-text') || 'sans-serif'}`
+  const width = Math.ceil(measure.measureText(text).width)
+  widths.set(text, width)
+  return width
+}
+
+/// Vertical guide through the lane plus the live label «Выход 6 · 2 мин 30 с (+30 с)».
+function EditGuide({ block, pps, full, bottom, reference }: { block: PlanBlock; pps: number; full: number; bottom: number; reference: number | null }) {
   const x = Timeline.inset + blockEnd(block) * pps
   const name = block.edge.kind === 'exit' ? t('Exit %lld', block.number) : t('Break after %lld', block.number)
   const delta = reference !== null ? block.duration - reference : 0
   return (
     <>
-      <div className="pte-guide" style={{ left: x - 0.5, top: 24, height: lanes.recordTop + lanes.recordHeight + 4 - 24 }} />
+      <div className="pte-guide" style={{ left: x - 0.5, top: 24, height: bottom + 4 - 24 }} />
       <div className="pte-tip tabular" style={{ left: Math.min(Math.max(x, 110), full - 110) }}>
-        {name} · <b>{DurationText.clock(block.duration)}</b>
+        {name} · <b>{PlanFormat.cell(block.duration)}</b>
         {delta !== 0 && <span className="pte-tip__extra"> ({PlanFormat.signed(delta)})</span>}
         {block.edge.kind === 'pause' && block.own && <span className="pte-tip__extra">{t(' · own')}</span>}
       </div>

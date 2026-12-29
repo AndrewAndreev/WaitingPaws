@@ -4,7 +4,7 @@ import { DurationText } from '@core/durationText'
 import { PlannedExit, TrainingPlan } from '@core/models'
 import { call, ui } from '../store'
 import { formatTime } from '../model'
-import { ChartIcon, EditIcon } from '../ui/icons'
+import { ScheduleIcon } from '../ui/icons'
 import { Button } from '../ui/kit'
 import { DurationPopover } from '../plan/DurationEditor'
 import { PlanFormat } from '../plan/planEdit'
@@ -131,15 +131,9 @@ export function SessionTimeline({ live }: { live: LiveSession }) {
   return (
     <div className="timeline">
       <div className="timeline__header">
-        <span className="h3">{t('Timeline')}</span>
-        <span className="timeline__legend">
-          <Legend kind="exit" text={t('exit')} />
-          <Legend kind="break" text={t('break')} />
-          <Legend kind="over" text={t('over plan / false start')} />
-        </span>
         <span className="spacer" />
-        <Stats live={live} />
-        <Button icon={<EditIcon />} onClick={() => ui.set({ editingSessionPlan: true })} title={t('Change exits and breaks right during the training') + ' (Ctrl+E)'}>
+        <PlannedEnd live={live} />
+        <Button size="sm" icon={<ScheduleIcon />} onClick={() => ui.set({ editingSessionPlan: true })} title={t('Change exits and breaks right during the training') + ' (Ctrl+E)'}>
           {t('Schedule…')}
         </Button>
       </div>
@@ -213,31 +207,19 @@ export function SessionTimeline({ live }: { live: LiveSession }) {
   )
 }
 
-/// The whole training at a glance: exits, false starts, how long it runs, the planned end, how far from the plan.
-function Stats({ live }: { live: LiveSession }) {
-  const drift = live.drift
+/// «≈ 22:03» alone: the end already takes in how far the training runs from the plan, which is in the tip while the
+/// plan's own arithmetic holds (a false start repeats an exit).
+function PlannedEnd({ live }: { live: LiveSession }) {
+  const drift = live.falseStarts === 0 ? live.drift : null
+  const off =
+    drift === null || Math.abs(drift) < 1
+      ? null
+      : drift > 0
+        ? t('behind plan by %@', DurationText.clock(drift))
+        : t('ahead of plan by %@', DurationText.clock(-drift))
   return (
-    <span className="timeline__stats">
-      <Stat value={t('%lld of %lld', live.completedExits, live.plan.exits.length)} label={t('exits')} />
-      <Stat value={String(live.falseStarts)} label={t('false starts')} warn={live.falseStarts > 0} />
-      <Stat value={DurationText.clock((live.now - live.session.startedAt) / 1000)} label={t('training time')} />
-      <Stat value={`≈ ${formatTime(live.eta)}`} label={t('planned end')} />
-      {drift !== null && Math.abs(drift) >= 1 && (
-        <span title={drift > 0 ? t('behind plan by %@', DurationText.clock(drift)) : t('ahead of plan by %@', DurationText.clock(-drift))}>
-          <Stat value={(drift > 0 ? '+' : '−') + DurationText.clock(Math.abs(drift))} label={t('vs plan')} warn={drift > 60} />
-        </span>
-      )}
-    </span>
-  )
-}
-
-function Stat({ value, label, warn }: { value: string; label: string; warn?: boolean }) {
-  return (
-    <span className="stat">
-      <span className="stat__value tabular" style={warn ? { color: 'var(--warning)' } : undefined}>
-        {value}
-      </span>
-      <span className="stat__label">{label}</span>
+    <span className="timeline__end tabular" title={[t('planned end'), off].filter(Boolean).join(' · ')}>
+      ≈ {formatTime(live.eta)}
     </span>
   )
 }
@@ -387,7 +369,7 @@ function factSegments(live: LiveSession, plan: TrainingPlan): Segment[] {
 
 function recordSegments(live: LiveSession): Segment[] {
   if (live.recordingSince === null) return []
-  return [{ start: live.recordingSince, end: live.now, kind: 'rec', label: `REC ${DurationText.clock((live.now - live.recordingSince) / 1000)}` }]
+  return [{ start: live.recordingSince, end: live.now, kind: 'rec' }]
 }
 
 export function Lane({ title, segments, x, thin }: { title: string; segments: Segment[]; x: (time: number) => number; thin?: boolean }) {
@@ -423,11 +405,11 @@ function SegmentView({
   // the number in the solid part. One still ahead (dashed): only the ticks of its times.
   const ahead = segment.kind === 'future-exit'
   const marks = !split && segment.marks?.length ? segment.marks.map((mark) => x(mark) - left) : null
-  const solid = marks && !ahead ? Math.max(0, Math.min(width, marks[0])) : width
+  const solid = marks ? Math.max(0, Math.min(width, marks[0])) : width
   const label =
     segment.label &&
     (solid > 12 || thin) && (
-      <span className="seg__label tabular" style={marks && !ahead ? { position: 'absolute', left: 0, width: solid, textAlign: 'center' } : undefined}>
+      <span className="seg__label tabular" style={marks ? { position: 'absolute', left: 0, width: solid, textAlign: 'center' } : undefined}>
         {segment.label}
       </span>
     )
@@ -459,9 +441,14 @@ function Ruler({ start, end, x }: { start: number; end: number; x: (time: number
   const ticks: { time: number; major: boolean }[] = []
   const first = new Date(start)
   first.setSeconds(0, 0)
+  // Every five minutes a time; a two-hour exit leaves room for one in fifteen or thirty («3:15 PM» is ~50 px wide).
+  const minute = x(start + 60_000) - x(start)
+  const labels = [5, 10, 15, 30, 60].find((step) => step * minute >= 58) ?? 120
+  const every = labels > 5 ? labels / 5 : 1
   for (let time = first.getTime(); time <= end; time += 60_000) {
-    if (time < start) continue
-    ticks.push({ time, major: new Date(time).getMinutes() % 5 === 0 })
+    const minutes = new Date(time).getHours() * 60 + new Date(time).getMinutes()
+    if (time < start || minutes % every !== 0) continue
+    ticks.push({ time, major: minutes % labels === 0 })
   }
   return (
     <div className="ruler">
@@ -470,26 +457,6 @@ function Ruler({ start, end, x }: { start: number; end: number; x: (time: number
           {tick.major && <span className="tabular">{formatTime(tick.time)}</span>}
         </div>
       ))}
-    </div>
-  )
-}
-
-function Legend({ kind, text }: { kind: string; text: string }) {
-  return (
-    <span className="legend">
-      <span className={`legend__swatch seg--${kind}`} />
-      {text}
-    </span>
-  )
-}
-
-/// Before anything is pasted: where the plan will appear.
-export function EmptyTimeline() {
-  return (
-    <div className="empty-state" style={{ height: '100%' }}>
-      <ChartIcon style={{ width: 28, height: 28 }} />
-      <div className="empty-state__title">{t('The plan will appear here on a timeline')}</div>
-      <div style={{ fontSize: 13 }}>{t('After pasting a schedule, you can drag exits and breaks with the mouse to adjust them before the start.')}</div>
     </div>
   )
 }

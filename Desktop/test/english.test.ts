@@ -83,8 +83,8 @@ describe('English', () => {
     const text = SessionLogFormatter.text(session.makeRecord(null))
     const lines = text.split('\n').filter((line) => line.startsWith('Exit '))
     expect(lines).toEqual([
-      'Exit 1 — 5 s: false start, outside 0:02 ❌ · break 1:00 (plan 2 min)',
-      'Exit 1 — 5 s, attempt 2: outside 0:05 ✅ · break 2:00',
+      'Exit 1 — 5 s: false start, outside 0:02 ❌ · break after: 1:00 (plan 2 min)',
+      'Exit 1 — 5 s, attempt 2: outside 0:05 ✅ · break after: 2:00',
       'Exit 2 — 30 s or until the dog stands: outside 0:30 ✅',
     ])
     expect(text).toContain('exits 2 of 2 · false starts 1')

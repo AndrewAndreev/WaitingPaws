@@ -23,6 +23,20 @@ describe('CameraModes', () => {
   // These tests check the Russian texts (the default language of the app's first users).
   beforeEach(() => setCoreLanguage('ru'))
 
+  it('knows a camera that turns by what only such cameras declare', () => {
+    const turns = (json: string) => MiotSpec.cameraSpec(json).panTilt
+    // C302: human and pet tracking.
+    expect(turns(c302n)).toBe(true)
+    // Basic 1080p and Xiaofang (fixed): night mode, image flip, WDR only.
+    expect(turns(isaHlc7)).toBe(false)
+    expect(turns(chuangmiV6)).toBe(false)
+    // xiaomi.camera.c01a01 style: a PTZ action, no tracking property the app shows.
+    expect(turns('{"services": [{"iid": 2, "type": "urn:miot-spec-v2:service:camera-control:0000782F:x:1", "properties": [], "actions": [{"iid": 1, "type": "urn:miot-spec-v2:action:ptz-calibrate:00002837:x:1", "in": [], "out": []}]}]}')).toBe(true)
+    // chuangmi.camera.72ac1 (C300): a read-only `ptz-camera`.
+    const c300 = MiotSpec.cameraSpec('{"services": [{"iid": 2, "type": "urn:miot-spec-v2:service:camera-control:0000782F:x:1", "properties": [{"iid": 2, "type": "urn:miot-spec-v2:property:ptz-camera:000001AB:x:1", "format": "bool", "access": ["read", "notify"]}]}]}')
+    expect(c300).toEqual({ modes: [], panTilt: true })
+  })
+
   it('C302 offers picture settings in display order and skips the rest', () => {
     const options = modes(c302n)
     expect(options.map((o) => o.setting)).toEqual([

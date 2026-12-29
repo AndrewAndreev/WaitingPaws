@@ -47,3 +47,4 @@ export {
   sameUUID,
   swiftJSONString,
 } from './codable'
+export * from './syncRoles'

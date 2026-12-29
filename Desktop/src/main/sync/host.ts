@@ -9,6 +9,7 @@ import type { TrainingSessionSnapshot } from '@core/trainingSession'
 import { tr } from '@core/localization'
 import { type SyncCommand, SyncHello, SyncHostInfo, SyncMessage, SyncProtocol, type SyncState, type SyncWelcome } from '@core/syncProtocol'
 import { SyncDevice } from '@core/syncDevice'
+import { SyncFeature, SyncRoles } from '@core/syncRoles'
 import { SyncCrypto, type SyncHandshake } from '@core/node/syncCrypto'
 import { write as appLog } from '../log'
 import { BonjourAdvertiser, truncateLabel } from './bonjour'
@@ -73,6 +74,10 @@ export interface SyncHostView {
   enabled: boolean
   /// Names of the iPhones connected right now (one per device), sorted.
   connectedDevices: string[]
+  /// The same iPhones with their ids, for who runs the training; `viewOnly`: another one does.
+  linked: { id: string; name: string; model: string | null; viewOnly: boolean }[]
+  /// The main iPhone's name while its link is down and the others wait for it.
+  awayMain: string | null
   pairedDevices: {
     id: string
     name: string
@@ -130,6 +135,8 @@ interface Client {
   hello: SyncHello | null
   handshake: SyncHandshake | null
   approved: boolean
+  /// When it was let in, in order: the earliest one runs the training unless another was chosen.
+  order: number
   /// Set when the iPhone proved an earlier pairing; null for a new one (its secret comes on approval).
   pairingSecret: string | null
   /// The last state sent (encoded), so only changes go out.
@@ -157,6 +164,11 @@ export class SyncHost {
   private storeLoading = false
   private clients = new Map<string, Client>()
   private requests: PairingRequest[] = []
+  /// Which iPhone runs the training while several are linked; it stays the main one through a drop.
+  private readonly roles = new SyncRoles()
+  private approvals = 0
+  /// With no training the main iPhone's role runs out by itself (`SyncRoles.idleHold`): a look then.
+  private rolesTimer: NodeJS.Timeout | null = null
   private listenError: string | null = null
   private bonjourError: string | null = null
   private broadcastTimer: NodeJS.Timeout | null = null
@@ -225,7 +237,8 @@ export class SyncHost {
     this.generation += 1
     if (this.retryTimer) clearTimeout(this.retryTimer)
     if (this.broadcastTimer) clearTimeout(this.broadcastTimer)
-    this.retryTimer = this.broadcastTimer = null
+    if (this.rolesTimer) clearTimeout(this.rolesTimer)
+    this.retryTimer = this.broadcastTimer = this.rolesTimer = null
     this.broadcastPending = false
     for (const id of [...this.clients.keys()]) this.drop(id, false)
     this.requests = []
@@ -352,9 +365,40 @@ export class SyncHost {
 
   forget(deviceId: string): void {
     this.store?.remove(deviceId)
+    this.roles.leave(deviceId)
     for (const client of [...this.clients.values()]) if (client.hello?.deviceID === deviceId) this.drop(client.id)
     this.log(`[sync] forgot device ${deviceId}`)
     this.deps.onDeviceForgotten()
+    this.deps.onChange()
+  }
+
+  /// «Сделать основным»: this iPhone runs the training from now on; the others only watch.
+  makeMain(deviceId: string): void {
+    this.roles.choose(deviceId)
+    this.log(`[sync] ${this.deviceName(deviceId)} was made the main iPhone`)
+    this.broadcast()
+    this.deps.onChange()
+  }
+
+  private deviceName(id: string | null): string {
+    return (id && this.store?.find(id)?.name) || 'iPhone'
+  }
+
+  /// Who runs the training now (`SyncRoles`), after a change of the links and before every state.
+  private updateRoles(trainingRuns: boolean): void {
+    const { controllerID, isMainAway } = this.roles
+    const linked = [...this.clients.values()].filter((client) => client.approved && client.hello).sort((a, b) => a.order - b.order)
+    if (this.rolesTimer) clearTimeout(this.rolesTimer)
+    this.rolesTimer = null
+    this.roles.update(
+      linked.map((client) => ({ id: client.hello!.deviceID, knowsRoles: client.hello!.features?.includes(SyncFeature.roles) ?? false })),
+      trainingRuns,
+    )
+    if (this.roles.isMainAway && !trainingRuns) this.rolesTimer = setTimeout(() => this.broadcast(), SyncRoles.idleHold + 1000)
+    if (this.roles.controllerID === controllerID && this.roles.isMainAway === isMainAway) return
+    const name = this.deviceName(this.roles.mainID)
+    if (this.roles.isMainAway) this.log(`[sync] ${name} is the main iPhone and is off the link; the others still only watch`)
+    else if (this.roles.controllerID) this.log(`[sync] ${name} runs the training; the other iPhones only watch`)
     this.deps.onChange()
   }
 
@@ -369,8 +413,17 @@ export class SyncHost {
     for (const client of this.clients.values()) {
       if (client.approved && client.hello && !connected.has(client.hello.deviceID)) connected.set(client.hello.deviceID, client.hello.deviceName)
     }
+    const linked = [...this.clients.values()].filter((client) => client.approved && client.hello)
+    const { controllerID } = this.roles
     return {
       enabled: this.wanted,
+      linked: [...connected].map(([id, name]) => ({
+        id,
+        name,
+        model: linked.find((client) => client.hello?.deviceID === id)?.hello?.model ?? null,
+        viewOnly: controllerID !== null && controllerID !== id,
+      })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })),
+      awayMain: this.roles.isMainAway ? this.deviceName(controllerID) : null,
       connectedDevices: [...connected.values()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })),
       pairedDevices: (this.store?.devices ?? []).map((device) => ({
         id: device.deviceID,
@@ -413,7 +466,7 @@ export class SyncHost {
     }
     const id = randomUUID()
     const channel = new SyncChannel(connection, this.log)
-    const client: Client = { id, channel, hello: null, handshake: null, approved: false, pairingSecret: null, lastState: null, deadline: null }
+    const client: Client = { id, channel, hello: null, handshake: null, approved: false, order: 0, pairingSecret: null, lastState: null, deadline: null }
     this.clients.set(id, client)
     channel.onMessage = (message) => this.handle(message, id)
     channel.onClose = () => this.drop(id)
@@ -480,6 +533,15 @@ export class SyncHost {
       case 'command': {
         if (!client.approved) return
         const command = hostCommand(message.command)
+        const { controllerID } = this.roles
+        if (controllerID !== null && client.hello?.deviceID !== controllerID) {
+          // An iPhone that only watches: its buttons are off; this catches the rest. Its mirror gets the state again, so
+          // a press it showed as done goes away.
+          this.log(`[sync] ${client.hello?.deviceName ?? 'iPhone'} only watches: ${command.kind} ignored`)
+          client.lastState = null
+          this.broadcast()
+          return
+        }
         this.log(`[sync] command ${command.kind === 'session' ? `session ${command.command}` : command.kind}`)
         try {
           this.deps.command(command)
@@ -489,6 +551,11 @@ export class SyncHost {
         this.broadcast()
         return
       }
+      case 'leaving':
+        if (!client.approved || !client.hello) return
+        this.roles.leave(client.hello.deviceID)
+        this.drop(id)
+        return
       default:
         return
     }
@@ -516,6 +583,7 @@ export class SyncHost {
     if (!client?.hello || !client.handshake) return
     const hello = client.hello
     client.approved = true
+    client.order = ++this.approvals
     if (client.deadline) clearTimeout(client.deadline)
     client.deadline = null
     this.requests = this.requests.filter((item) => item.id !== id)
@@ -541,6 +609,8 @@ export class SyncHost {
       client.channel.send({ kind: 'state', state: { ...state, sentAt: Date.now() } })
     }
     this.log(`[sync] ${hello.deviceName} (${SyncDevice.modelTitle(device)}) joined`)
+    // The iPhones linked before learn who runs the training now.
+    this.broadcast()
     this.deps.onChange()
   }
 
@@ -555,6 +625,10 @@ export class SyncHost {
     const requested = this.requests.some((item) => item.id === id)
     if (requested) this.requests = this.requests.filter((item) => item.id !== id)
     if (client.approved) this.log(`[sync] ${client.hello?.deviceName ?? 'iPhone'} left`)
+    if (client.approved) {
+      // The others learn who runs the training now.
+      this.broadcast()
+    }
     if (notify && (client.approved || requested)) this.deps.onChange()
   }
 
@@ -599,7 +673,9 @@ export class SyncHost {
 
   private currentState(): SyncState | null {
     try {
-      return syncState(this.deps.state())
+      const state = this.deps.state()
+      this.updateRoles(state.session !== null)
+      return { ...syncState(state), controllerID: this.roles.controllerID }
     } catch (error) {
       this.log(`[sync] state unavailable: ${(error as Error).message}`)
       return null
@@ -627,6 +703,7 @@ export class SyncHost {
       hostID: identity.id || null,
       platform: identity.platform,
       model: identity.model || null,
+      features: [SyncFeature.roles, SyncFeature.leaving],
     }
   }
 }
@@ -648,6 +725,7 @@ export function syncState(state: SyncHostState): SyncState {
     cameraSource: state.cameraSource ?? null,
     streamRevision: state.streamRevision ?? null,
     sentAt: null,
+    controllerID: null,
   }
 }
 

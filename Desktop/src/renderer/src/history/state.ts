@@ -14,25 +14,31 @@ interface HistoryUI {
   scope: Scope
   search: string
   sort: Sort
-  period: Period
+  /// The chart's period picked last (kept); null until then: `compactPeriod` picks.
+  period: Period | null
   showsInspector: boolean
   inspectorWidth: number
   pendingDelete: PendingDelete | null
   confirmDeleteAll: boolean
-  /// Row whose log was just copied (the button says «Скопировано» for a moment).
+  /// Row whose log was just copied (the button shows a check mark for a moment).
   copiedKey: string | null
   /// Bumped when the table must bring the selection into view (chart click, a row opened from elsewhere).
   scrollRequest: number
-  /// Inspector sections the user folded («Итоги», «Лог», «Видео»).
+  /// Inspector sections the user folded («Лог», «Видео»).
   collapsed: string[]
   set: (patch: Partial<Omit<HistoryUI, 'set'>>) => void
 }
 
 const WIDTH_KEY = 'wp.history.inspectorWidth'
 const INSPECTOR_KEY = 'wp.history.showsInspector'
+const PERIOD_KEY = 'wp.history.period'
 
-export const INSPECTOR_MIN = 300
-export const INSPECTOR_MAX = 560
+/// The Mac's inspector column: 290…440, 320 at first.
+export const INSPECTOR_MIN = 290
+export const INSPECTOR_IDEAL = 320
+export const INSPECTOR_MAX = 440
+/// What the chart and the table keep beside it in a small window (also in history.css).
+export const MAIN_MIN = 560
 
 function readNumber(key: string, fallback: number): number {
   try {
@@ -52,6 +58,25 @@ function readFlag(key: string, fallback: boolean): boolean {
   }
 }
 
+function readPeriod(): Period | null {
+  try {
+    const value = localStorage.getItem(PERIOD_KEY)
+    return value === 'fourWeeks' || value === 'threeMonths' || value === 'all' ? value : null
+  } catch {
+    return null
+  }
+}
+
+/// From the menu: shown and kept for the next time the page opens.
+export function pickPeriod(period: Period): void {
+  useHistoryUI.getState().set({ period })
+  try {
+    localStorage.setItem(PERIOD_KEY, period)
+  } catch {
+    // A preference, not worth an error.
+  }
+}
+
 export function remember(key: 'width' | 'inspector', value: number | boolean): void {
   try {
     localStorage.setItem(key === 'width' ? WIDTH_KEY : INSPECTOR_KEY, typeof value === 'boolean' ? (value ? '1' : '0') : String(Math.round(value)))
@@ -64,9 +89,9 @@ export const useHistoryUI = create<HistoryUI>((set) => ({
   scope: 'all',
   search: '',
   sort: defaultSort,
-  period: 'fourWeeks',
+  period: readPeriod(),
   showsInspector: readFlag(INSPECTOR_KEY, true),
-  inspectorWidth: Math.min(INSPECTOR_MAX, Math.max(INSPECTOR_MIN, readNumber(WIDTH_KEY, 360))),
+  inspectorWidth: Math.min(INSPECTOR_MAX, Math.max(INSPECTOR_MIN, readNumber(WIDTH_KEY, INSPECTOR_IDEAL))),
   pendingDelete: null,
   confirmDeleteAll: false,
   copiedKey: null,

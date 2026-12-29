@@ -4,21 +4,26 @@ import { DurationText } from '@core/durationText'
 import { EarlyEntry, PlannedExit, TrainingPlan } from '@core/models'
 import {
   AddIcon,
+  CheckIcon,
   ChevronUpDownIcon,
   DeleteIcon,
-  DragHandleIcon,
   DuplicateIcon,
   EarlyEntryIcon,
   ExitNoteIcon,
+  LockIcon,
   MoveDownIcon,
   MoveUpIcon,
   SubtractIcon,
   TriggerIcon,
 } from '../ui/icons'
-import { Button, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, Kbd, Tooltip } from '../ui/kit'
+import { Button, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, MenuItem, MenuSeparator, Tooltip } from '../ui/kit'
 import { ExitMarksLine } from '../ui/ExitMarksLine'
-import { DurationPopover } from './DurationEditor'
+import { DurationMenu, DurationPopover } from './DurationEditor'
 import { PlanFormat, canDelete, canShift, moveExits, setBreakAfter, updateExit } from './planEdit'
+import { ExitBadge } from './TrainerTextView'
+import { trainerBreak, trainerExit, type PlanPointer, type PlanTextLink } from './trainerText'
+
+type SetPlan = (next: TrainingPlan | ((current: TrainingPlan) => TrainingPlan)) => void
 
 export interface ExitTableCommands {
   /// After the given exits (default: the selection); an empty list adds at the end.
@@ -28,24 +33,32 @@ export interface ExitTableCommands {
   shift: (delta: -1 | 1) => void
 }
 
-/// The parsed exits as an editable table: duration and break popovers, the source line, and under every exit a summary
-/// of what goes with it — «⚡ куртка · ключи  🏃 встала и пошла → 2:00 · легла → 0:30  📝» (the inspector below the
-/// table edits them). Click selects (Ctrl toggles, Shift extends), dragging a row (anywhere outside its controls)
-/// reorders, right click offers duplicate / add below / delete; the toolbar below repeats them with the shortcuts.
+/// The parsed exits as an editable table, one line per exit: its badge as at its line in the trainer's text (a plain
+/// number: added here), the time behind the door, a break of its own (a quiet «—» follows the common one), and what goes
+/// with it — «⚡ куртка · ключи  🏃 встала и пошла 2:00 · общие» (the inspector below the table edits them). A value the
+/// owner changed is white, not the colour of the trainer's words. Click selects (Ctrl toggles, Shift extends), dragging
+/// a row (anywhere outside its controls) reorders, right click offers duplicate / add below / delete; the toolbar below
+/// repeats them.
 export function PlanExitTable({
   plan,
   setPlan,
+  link,
+  fixedCount,
   selection,
   setSelection,
-  lineOfExit,
+  pointer,
+  onPoint,
   commands,
 }: {
   plan: TrainingPlan
-  setPlan: (next: TrainingPlan | ((current: TrainingPlan) => TrainingPlan)) => void
+  setPlan: SetPlan
+  link: PlanTextLink
+  /// During a training: the first exits (done or running) stay where they are.
+  fixedCount: number
   selection: string[]
   setSelection: (ids: string[]) => void
-  /// Which line of the trainer's text each exit came from; null hides the «Строка» column (no text).
-  lineOfExit: Map<string, number> | null
+  pointer: PlanPointer | null
+  onPoint: (target: PlanPointer, inside: boolean) => void
   commands: ExitTableCommands
 }) {
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -59,17 +72,27 @@ export function PlanExitTable({
     bodyRef.current?.focus({ preventScroll: true })
   }, [])
 
-  // The selected row stays in view (keyboard, a click on a line in the text, a new or duplicated row).
+  // The selected row stays in view (keyboard, a click on a line in the text, a new or duplicated row), also when the
+  // inspector opening under the table takes its room.
   const lastSelected = selection[selection.length - 1]
   useEffect(() => {
-    if (!lastSelected) return
-    bodyRef.current?.querySelector<HTMLElement>(`[data-exit="${lastSelected}"]`)?.scrollIntoView({ block: 'nearest' })
+    const body = bodyRef.current
+    if (!lastSelected || !body) return
+    const reveal = () => body.querySelector<HTMLElement>(`[data-exit="${lastSelected}"]`)?.scrollIntoView({ block: 'nearest' })
+    reveal()
+    let height = body.clientHeight
+    const observer = new ResizeObserver(() => {
+      if (body.clientHeight !== height) reveal()
+      height = body.clientHeight
+    })
+    observer.observe(body)
+    return () => observer.disconnect()
   }, [lastSelected])
 
   const onRowPointerDown = (event: ReactPointerEvent<HTMLDivElement>, exit: PlannedExit, index: number) => {
     if (event.button !== 0) return
     const target = event.target as HTMLElement
-    if (target.closest('input, button, label, textarea, select, a')) {
+    if (target.closest('button')) {
       if (!selected.has(exit.id)) setSelection([exit.id])
       anchor.current = exit.id
       return
@@ -93,30 +116,32 @@ export function PlanExitTable({
     const ids = wasSelected ? plan.exits.filter((item) => selected.has(item.id)).map((item) => item.id) : [exit.id]
     if (!wasSelected) setSelection([exit.id])
     anchor.current = exit.id
+    const movable = !plan.exits.slice(0, fixedCount).some((item) => ids.includes(item.id))
 
     // A press becomes a drag after a few pixels; a plain click on one of several selected rows selects just it.
     const startY = event.clientY
     let dragging = false
     let drop: number | null = null
     const move = (moveEvent: PointerEvent) => {
-      if (!dragging && Math.abs(moveEvent.clientY - startY) < 4) return
+      if (!movable || (!dragging && Math.abs(moveEvent.clientY - startY) < 4)) return
       dragging = true
       const body = bodyRef.current
       if (!body) return
       const box = body.getBoundingClientRect()
       if (moveEvent.clientY < box.top + 24) body.scrollTop -= 10
       else if (moveEvent.clientY > box.bottom - 24) body.scrollTop += 10
-      drop = dropIndex(body, moveEvent.clientY)
+      drop = Math.max(fixedCount, dropIndex(body, moveEvent.clientY))
       setDrag({ ids, drop })
     }
-    const up = () => {
+    const up = (upEvent: PointerEvent) => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
       setDrag(null)
       if (dragging && drop !== null) {
-        const target = drop
-        setPlan((current) => moveExits(current, ids, target))
+        if (upEvent.type === 'pointercancel') return
+        const at = drop
+        setPlan((current) => moveExits(current, ids, at, fixedCount))
         setSelection(ids)
       } else if (!dragging && wasSelected) {
         setSelection([exit.id])
@@ -131,19 +156,12 @@ export function PlanExitTable({
   const dragging = new Set(drag?.ids ?? [])
 
   return (
-    <div className={'plan-table' + (lineOfExit ? '' : ' plan-table--no-lines')}>
+    <div className={'plan-table' + (TrainingPlan.hasExitMarks(plan) ? ' plan-table--ranges' : '') + (fixedCount > 0 ? ' plan-table--fixed' : '')} role="grid" aria-multiselectable>
       <div className="plan-table__head" role="row">
-        <span className="plan-cell--num" role="columnheader">
-          {t('№')}
-        </span>
-        <span role="columnheader">{t('Start|column')}</span>
+        <span role="columnheader">{t('№')}</span>
         <span role="columnheader">{t('Outside')}</span>
         <span role="columnheader">{t('Break After')}</span>
-        {lineOfExit && (
-          <span className="plan-cell--line" role="columnheader">
-            {t('Line')}
-          </span>
-        )}
+        <span role="columnheader">{t('Conditions')}</span>
       </div>
       <ContextMenu>
         <ContextMenuTrigger asChild>
@@ -154,16 +172,19 @@ export function PlanExitTable({
                 plan={plan}
                 exit={exit}
                 index={index}
+                link={link}
+                fixed={index < fixedCount}
                 selected={selected.has(exit.id)}
+                pointed={(pointer?.kind === 'exit' || pointer?.kind === 'breakAfter') && pointer.id === exit.id}
                 dragged={dragging.has(exit.id)}
-                line={lineOfExit ? lineOfExit.get(exit.id) ?? null : undefined}
                 setPlan={setPlan}
+                onPoint={onPoint}
                 onPointerDown={(event) => onRowPointerDown(event, exit, index)}
                 onContextMenu={() => {
                   if (!selected.has(exit.id)) setSelection([exit.id])
                 }}
                 commands={commands}
-                canDelete={canDelete(plan, selected.has(exit.id) ? selection : [exit.id])}
+                canDelete={canDelete(plan, selected.has(exit.id) ? selection : [exit.id], fixedCount)}
               />
             ))}
             {dropTop !== null && <div className="plan-drop" style={{ top: dropTop }} />}
@@ -177,20 +198,11 @@ export function PlanExitTable({
       </ContextMenu>
       <div className="plan-toolbar">
         <ToolButton icon={<AddIcon />} label={t('Add Exit') + ' (Ctrl+N)'} onClick={() => commands.add()} />
-        <ToolButton icon={<SubtractIcon />} label={t('Delete selected') + ' (Del)'} disabled={!canDelete(plan, selection)} onClick={() => commands.remove()} />
+        <ToolButton icon={<SubtractIcon />} label={t('Delete selected') + ' (Del)'} disabled={!canDelete(plan, selection, fixedCount)} onClick={() => commands.remove()} />
         <span className="plan-toolbar__sep" />
         <ToolButton icon={<DuplicateIcon />} label={t('Duplicate') + ' (Ctrl+D)'} disabled={!hasSelection} onClick={() => commands.duplicate()} />
-        <ToolButton icon={<MoveUpIcon />} label={t('Move up') + ' (Alt+↑)'} disabled={!canShift(plan, selection, -1)} onClick={() => commands.shift(-1)} />
-        <ToolButton icon={<MoveDownIcon />} label={t('Move down') + ' (Alt+↓)'} disabled={!canShift(plan, selection, 1)} onClick={() => commands.shift(1)} />
-        <span className="spacer" />
-        <span className="plan-toolbar__hint plan-toolbar__hint--long">{t('Drag a row to change the order')}</span>
-        <span className="plan-toolbar__hint plan-toolbar__hint--short">{t('Rows can be dragged')}</span>
-        <span className="plan-toolbar__keys">
-          <Kbd keys="Ctrl+D" />
-          {t('duplicate')}
-          <Kbd keys="Del" />
-          {t('delete')}
-        </span>
+        <ToolButton icon={<MoveUpIcon />} label={t('Move up') + ' (Alt+↑)'} disabled={!canShift(plan, selection, -1, fixedCount)} onClick={() => commands.shift(-1)} />
+        <ToolButton icon={<MoveDownIcon />} label={t('Move down') + ' (Alt+↓)'} disabled={!canShift(plan, selection, 1, fixedCount)} onClick={() => commands.shift(1)} />
       </div>
     </div>
   )
@@ -210,9 +222,9 @@ function dropLineTop(body: HTMLElement | null, drop: number): number | null {
   if (!body) return null
   const rows = [...body.querySelectorAll<HTMLElement>('[data-exit]')]
   if (!rows.length) return null
-  if (drop < rows.length) return rows[drop].offsetTop - 2
+  if (drop < rows.length) return rows[drop].offsetTop - 1
   const last = rows[rows.length - 1]
-  return last.offsetTop + last.offsetHeight
+  return last.offsetTop + last.offsetHeight - 1
 }
 
 function ToolButton({ icon, label, disabled, onClick }: { icon: ReactNode; label: string; disabled?: boolean; onClick: () => void }) {
@@ -227,10 +239,13 @@ function ExitRow({
   plan,
   exit,
   index,
+  link,
+  fixed,
   selected,
+  pointed,
   dragged,
-  line,
   setPlan,
+  onPoint,
   onPointerDown,
   onContextMenu,
   commands,
@@ -239,22 +254,26 @@ function ExitRow({
   plan: TrainingPlan
   exit: PlannedExit
   index: number
+  link: PlanTextLink
+  fixed: boolean
   selected: boolean
+  /// The pointer is over it, here or in the trainer's text.
+  pointed: boolean
   dragged: boolean
-  /// undefined: no «Строка» column.
-  line: number | null | undefined
-  setPlan: (next: TrainingPlan | ((current: TrainingPlan) => TrainingPlan)) => void
+  setPlan: SetPlan
+  onPoint: (target: PlanPointer, inside: boolean) => void
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void
   onContextMenu: () => void
   commands: ExitTableCommands
   canDelete: boolean
 }) {
-  const isLast = index === plan.exits.length - 1
-  const update = (patch: Partial<Omit<PlannedExit, 'id'>>) => setPlan((current) => updateExit(current, exit.id, patch))
-  // The marks the exit had when its time editor opened: a time typed digit by digit passes under them on the way.
-  const marksWhenOpened = useRef<number[] | null>(null)
-  // An exit of several times: «50 мин – 1 ч 30 мин» with its line under it (ticks, the hatched extension, the times).
-  const marked = PlannedExit.hasMarks(exit)
+  const number = (
+    <span className="plan-cell--num" role="gridcell">
+      {fixed && <LockIcon className="plan-cell__lock" />}
+      {link.ordinals.has(exit.id) ? <ExitBadge number={exit.number} filled={pointed || selected} /> : <span className="plan-cell__manual tabular">{exit.number}</span>}
+    </span>
+  )
+  const tip = summaryTip(plan, exit)
   return (
     <ContextMenu
       onOpenChange={(open) => {
@@ -263,77 +282,36 @@ function ExitRow({
     >
       <ContextMenuTrigger asChild>
         <div
-          className={'plan-row' + (selected ? ' is-selected' : '') + (dragged ? ' is-dragged' : '')}
+          className={'plan-row' + (selected ? ' is-selected' : '') + (pointed ? ' is-pointed' : '') + (dragged ? ' is-dragged' : '')}
           data-exit={exit.id}
           role="row"
           aria-selected={selected}
           onPointerDown={onPointerDown}
+          onPointerEnter={() => onPoint({ kind: 'exit', id: exit.id }, true)}
+          onPointerLeave={() => onPoint({ kind: 'exit', id: exit.id }, false)}
         >
-          <div className={'plan-row__main' + (marked ? ' plan-row__main--marked' : '')}>
-            <span className="plan-cell--num tabular">
-              <DragHandleIcon className="plan-row__grip" />
-              {exit.number}
+          {fixed ? <Tooltip content={t('This exit is done or running: it can be changed, but not removed or moved')}>{number}</Tooltip> : number}
+          <span role="gridcell">
+            <DurationCell exit={exit} trainer={trainerExit(link, exit)} setPlan={setPlan} />
+          </span>
+          <span
+            role="gridcell"
+            onPointerEnter={() => onPoint({ kind: 'breakAfter', id: exit.id }, true)}
+            onPointerLeave={(event) => {
+              // Back to the row, or off it.
+              onPoint({ kind: 'breakAfter', id: exit.id }, false)
+              const row = event.currentTarget.parentElement
+              if (event.relatedTarget instanceof Node && row?.contains(event.relatedTarget)) onPoint({ kind: 'exit', id: exit.id }, true)
+            }}
+          >
+            {/* After the last exit the training ends: nothing to set. */}
+            {index < plan.exits.length - 1 && <BreakCell plan={plan} exit={exit} trainerValue={trainerBreak(link, exit)} setPlan={setPlan} />}
+          </span>
+          <Tooltip content={<span className="plan-tip">{tip}</span>}>
+            <span role="gridcell" className="plan-cell--summary">
+              <ExitSummary plan={plan} exit={exit} />
             </span>
-            <span className="plan-cell--start tabular">+{DurationText.clock(PlanFormat.start(index, plan))}</span>
-            <span className={marked ? 'plan-cell--range' : undefined}>
-              <DurationPopover
-                value={exit.duration}
-                onOpenChange={(open) => {
-                  marksWhenOpened.current = open ? exit.marks : null
-                }}
-                onChange={(value) => {
-                  const duration = Math.max(0, value ?? exit.duration)
-                  update(marksWhenOpened.current ? { duration, marks: marksWhenOpened.current } : { duration })
-                }}
-                title={t('Exit %lld — Outside', exit.number)}
-                presets={PlanFormat.exitPresets}
-                tint="exit"
-                tooltip={t('Exit %lld: %@ — click to change', exit.number, PlannedExit.durationDescription(exit))}
-              >
-                <button type="button" className="plan-value plan-value--exit tabular">
-                  {marked ? <span className="ellipsis">{PlannedExit.timeText(exit)}</span> : PlanFormat.cell(exit.duration)}
-                  <ChevronUpDownIcon className="plan-value__chevron" />
-                </button>
-              </DurationPopover>
-              {marked && <ExitMarksLine className="plan-cell__marks" marks={exit.marks} duration={exit.duration} elapsed={null} />}
-            </span>
-            <span>
-              {isLast ? (
-                <Tooltip content={t('The training ends after the last exit')}>
-                  <span className="faint plan-end">{t('end')}</span>
-                </Tooltip>
-              ) : (
-                <DurationPopover
-                  value={exit.breakAfter}
-                  onChange={(value) => setPlan((current) => setBreakAfter(current, exit.id, value))}
-                  title={t('Break After Exit %lld', exit.number)}
-                  presets={PlanFormat.breakPresets}
-                  defaultValue={plan.defaultBreak}
-                  tint="break"
-                  tooltip={
-                    exit.breakAfter === null
-                      ? t('Break after exit %lld — default. Choose a value to give it its own break', exit.number)
-                      : t('Own break after exit %lld', exit.number)
-                  }
-                >
-                  <button type="button" className={'plan-value tabular' + (exit.breakAfter !== null ? ' plan-value--own' : ' plan-value--common')}>
-                    {exit.breakAfter !== null ? t('%@ · own', PlanFormat.cell(exit.breakAfter)) : PlanFormat.cell(plan.defaultBreak)}
-                    <ChevronUpDownIcon className="plan-value__chevron" />
-                  </button>
-                </DurationPopover>
-              )}
-            </span>
-            {line === undefined ? null : line !== null ? (
-              <Tooltip content={t('Line %lld of the trainer’s text', line)}>
-                <span className="plan-cell--line tabular">{line}</span>
-              </Tooltip>
-            ) : (
-              <Tooltip content={t('Not in the trainer’s text — added here')}>
-                <span className="plan-cell--line">{t('manual')}</span>
-              </Tooltip>
-            )}
-          </div>
-          <ExitSummary plan={plan} exit={exit} />
+          </Tooltip>
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
@@ -352,33 +330,122 @@ function ExitRow({
   )
 }
 
-/// The second line of a row: triggers, conditions for coming back early, the note. The icons are always there, an
-/// empty one dimmed with «—», so the column reads the same on every exit.
+/// Time behind the door: pink value (white once it is not the trainer's); click → minutes and seconds or a preset. An
+/// exit of several times: «50 мин – 1 ч 30 мин», a small line with its marks under it.
+function DurationCell({ exit, trainer, setPlan }: { exit: PlannedExit; trainer: PlannedExit | null; setPlan: SetPlan }) {
+  // The marks the exit had when its time editor opened: a time typed digit by digit passes under them on the way.
+  const marksWhenOpened = useRef<number[] | null>(null)
+  const marked = PlannedExit.hasMarks(exit)
+  const edited = trainer !== null && PlannedExit.timeText(trainer) !== PlannedExit.timeText(exit)
+  const value = t('Exit %lld · %@', exit.number, PlannedExit.durationDescription(exit))
+  return (
+    <DurationPopover
+      value={exit.duration}
+      onOpenChange={(open) => {
+        marksWhenOpened.current = open ? exit.marks : null
+      }}
+      onChange={(next) => {
+        const duration = Math.max(0, next ?? exit.duration)
+        setPlan((current) => updateExit(current, exit.id, marksWhenOpened.current ? { duration, marks: marksWhenOpened.current } : { duration }))
+      }}
+      title={t('Exit %lld — Outside', exit.number)}
+      presets={PlanFormat.exitPresets}
+      tint="exit"
+      tooltip={edited ? t('%@ · trainer wrote %@', value, PlannedExit.timeText(trainer)) : value}
+    >
+      <button type="button" className={'plan-value plan-value--exit tabular' + (edited ? ' is-edited' : '') + (marked ? ' plan-value--marked' : '')}>
+        <span className="plan-value__line">
+          <span className="ellipsis">{PlannedExit.timeText(exit)}</span>
+          <ChevronUpDownIcon className="plan-value__chevron" />
+        </span>
+        {marked && <ExitMarksLine className="plan-value__marks" marks={exit.marks} duration={exit.duration} elapsed={null} labels={false} />}
+      </button>
+    </DurationPopover>
+  )
+}
+
+/// Break after an exit: a quiet «—» follows the common break (a click sets one of its own), a blue «5 мин ⌄» is the
+/// exit's own break, white once the owner set it.
+function BreakCell({ plan, exit, trainerValue, setPlan }: { plan: TrainingPlan; exit: PlannedExit; trainerValue: number | null; setPlan: SetPlan }) {
+  const own = exit.breakAfter
+  const edited = trainerValue !== null && trainerValue !== (own ?? plan.defaultBreak)
+  const set = (value: number | null) => setPlan((current) => setBreakAfter(current, exit.id, value))
+  const base = own === null ? t('Break after exit %lld — default. Choose a value to give it its own break', exit.number) : t('Own break after exit %lld', exit.number)
+  return (
+    <DurationMenu
+      tooltip={edited ? t('%@ · trainer wrote %@', base, DurationText.short(trainerValue)) : base}
+      items={
+        <>
+          <MenuItem icon={own === null ? <CheckIcon /> : null} onSelect={() => set(null)}>
+            {t('Default — %@', DurationText.short(plan.defaultBreak))}
+          </MenuItem>
+          <MenuSeparator />
+          {PlanFormat.breakPresets
+            .filter((preset) => preset !== plan.defaultBreak)
+            .map((preset) => (
+              <MenuItem key={preset} icon={own === preset ? <CheckIcon /> : null} onSelect={() => set(preset)}>
+                {DurationText.short(preset)}
+              </MenuItem>
+            ))}
+        </>
+      }
+      editor={{
+        value: own,
+        onChange: set,
+        title: t('Break After Exit %lld', exit.number),
+        presets: PlanFormat.breakPresets,
+        defaultValue: plan.defaultBreak,
+        tint: 'break',
+      }}
+    >
+      <button type="button" className={'plan-value tabular' + (own === null ? ' plan-value--common' : ' plan-value--own' + (edited ? ' is-edited' : ''))} aria-label={base}>
+        <span className="plan-value__line">
+          {own === null ? '—' : PlanFormat.cell(own)}
+          <ChevronUpDownIcon className="plan-value__chevron" />
+        </span>
+      </button>
+    </DurationMenu>
+  )
+}
+
+/// What goes with the exit, in one line: «⚡ куртка · ключ  🏃 встала и пошла 1:00 · общие  💬 заметка». Nothing where
+/// there is nothing.
 function ExitSummary({ plan, exit }: { plan: TrainingPlan; exit: PlannedExit }) {
   const entries = TrainingPlan.earlyEntries(plan, exit)
   const note = PlannedExit.noteText(exit)
   return (
-    <div className="plan-sum">
-      <span className={'plan-sum__item plan-sum__item--trigger' + (exit.triggers.length ? '' : ' is-empty')}>
-        <TriggerIcon />
-        <span className="ellipsis">{exit.triggers.length ? exit.triggers.join(' · ') : '—'}</span>
-      </span>
-      <span className={'plan-sum__item plan-sum__item--entry' + (entries.length ? '' : ' is-empty')}>
-        <EarlyEntryIcon />
-        <span className="ellipsis">{entries.length ? entries.map(EarlyEntry.summary).join(' · ') : '—'}</span>
-      </span>
-      {note ? (
-        <Tooltip content={<span className="plan-sum__tip">{note}</span>}>
-          <span className="plan-sum__item plan-sum__item--note" aria-label={t('Note')}>
-            <ExitNoteIcon />
-          </span>
-        </Tooltip>
-      ) : (
-        <span className="plan-sum__item plan-sum__item--note is-empty">
-          <ExitNoteIcon />
-          <span>—</span>
+    <>
+      {exit.triggers.length > 0 && (
+        <span className="plan-sum plan-sum--trigger">
+          <TriggerIcon />
+          {exit.triggers.join(' · ')}
         </span>
       )}
-    </div>
+      {entries.length > 0 && (
+        <span className="plan-sum plan-sum--entry">
+          <EarlyEntryIcon />
+          {entries.map(PlanFormat.entryWords).join(' · ')}
+          {TrainingPlan.usesCommonEarlyEntries(plan, exit) && <span className="plan-sum__common"> {t('· common')}</span>}
+        </span>
+      )}
+      {note !== null && (
+        <span className="plan-sum plan-sum--note">
+          <ExitNoteIcon />
+          {note.replace(/\s*\n\s*/g, ' ')}
+        </span>
+      )}
+    </>
   )
+}
+
+/// The summary in full, for the tooltip.
+function summaryTip(plan: TrainingPlan, exit: PlannedExit): string {
+  const entries = TrainingPlan.earlyEntries(plan, exit)
+  const note = PlannedExit.noteText(exit)
+  const parts = [
+    exit.triggers.length > 0 && '⚡ ' + exit.triggers.join(' · '),
+    entries.length > 0 && '🏃 ' + entries.map(EarlyEntry.summary).join(' · '),
+    note !== null && '📝 ' + note,
+  ].filter((part) => part !== false)
+  return parts.length ? parts.join('\n') : t('Select the row to add triggers, conditions and a note')
 }

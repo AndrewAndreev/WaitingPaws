@@ -7,7 +7,9 @@ import { call, callStrict, toast, ui, useStore } from '../store'
 import { formatTime } from '../model'
 import { formatBytes } from '../format'
 import {
+  CheckIcon,
   ChevronDownIcon,
+  ClipIcon,
   CloseIcon,
   CopyIcon,
   DeleteIcon,
@@ -16,9 +18,7 @@ import {
   InspectorIcon,
   NoResultsIcon,
   PawIcon,
-  ProgressChartIcon,
   SearchIcon,
-  ClipIcon,
 } from '../ui/icons'
 import { Button, Dialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Segmented, Tooltip } from '../ui/kit'
 import '../styles/history.css'
@@ -26,7 +26,6 @@ import {
   buildRows,
   filterRows,
   keyOf,
-  longestStay,
   neighbourAfterRemoval,
   nextSort,
   rowKey,
@@ -38,14 +37,13 @@ import {
 import { dayMonth, recordingsText, trainingsAccusative, trainingsText } from './format'
 import { checkFiles, useMedia } from './media'
 import { useRecoveries } from './recovery'
-import { INSPECTOR_MAX, INSPECTOR_MIN, historyUI, player, remember, useHistoryUI } from './state'
-import { HistoryTable, type RowActions } from './HistoryTable'
+import { INSPECTOR_IDEAL, INSPECTOR_MAX, INSPECTOR_MIN, MAIN_MIN, historyUI, player, remember, useHistoryUI } from './state'
+import { DeleteItems, HistoryTable, type RowActions } from './HistoryTable'
 import { ProgressPanel } from './ProgressPanel'
 import { Inspector } from './Inspector'
 
-/// «История» (the Mac app's History window as a page): progress over the last weeks on top, every training and
-/// recording in a sortable table, the selected row in the inspector on the right (video with the exits, totals,
-/// the log for the trainer).
+/// «История» (the Mac app's History window as a page): the longest exits over time on top, every training and recording
+/// in a sortable table, the selected row in the inspector on the right (video with the exits, the log for the trainer).
 export function HistoryPage() {
   const historyRevision = useStore((store) => store.app?.historyRevision ?? 0)
   const finalizingKey = useStore((store) => (store.app?.finalizing ?? []).join('\n'))
@@ -90,7 +88,6 @@ export function HistoryPage() {
   const selectedKey = selection ? rowKey(selection.kind, selection.id) : null
   const selected = allRows.find((row) => keyOf(row) === selectedKey) ?? null
   const isEmpty = list !== null && records.length === 0 && clips.length === 0
-  const longestEver = useMemo(() => records.reduce((best, record) => Math.max(best, longestStay(record)), 0), [records])
 
   /// The key of the selection the page has dealt with (a different one was set from elsewhere).
   const handled = useRef<string | null>(null)
@@ -153,12 +150,8 @@ export function HistoryPage() {
       select,
       activate: (row) => {
         select(row)
-        if (row.video) {
-          historyUI.set({ showsInspector: true })
-          player.play(row.video.fileName)
-        } else {
-          historyUI.set({ showsInspector: true })
-        }
+        historyUI.set({ showsInspector: true })
+        if (row.video) player.play(row.video.fileName)
       },
       togglePlayback: (row) => {
         if (!row.video) return
@@ -214,7 +207,9 @@ export function HistoryPage() {
       }
       if (ctrl && !event.shiftKey && !event.altKey && key === 'f') {
         event.preventDefault()
-        document.querySelector<HTMLInputElement>('.hsearch input')?.focus()
+        const field = document.querySelector<HTMLInputElement>('.hsearch input')
+        field?.focus()
+        field?.select()
         return
       }
       if (ctrl && event.altKey && key === 'i') {
@@ -264,30 +259,20 @@ export function HistoryPage() {
           <div className="empty-state history__empty">
             <PawIcon style={{ width: 40, height: 40 }} />
             <div className="empty-state__title h2">{t('No Trainings Yet')}</div>
-            <div className="history__empty-text">
-              {t('Paste the trainer’s schedule (Ctrl+Shift+V) and run a training — its log, video and a chart of how long the dog calmly waits outside will appear here.')}
-            </div>
-            <Button variant="primary" onClick={() => ui.set({ route: 'training' })} style={{ marginTop: 8 }}>
+            <Button onClick={() => ui.set({ route: 'training' })} style={{ marginTop: 8 }}>
               {t('Go to Training')}
             </Button>
           </div>
         </div>
       ) : (
         <div className="history__main">
-          {records.length === 0 ? (
-            <div className="history__noprogress muted">
-              <ProgressChartIcon />
-              {t('The progress chart will appear after the first training.')}
-            </div>
-          ) : (
-            <ProgressPanel records={records} selectedId={selected?.record?.id ?? null} onReveal={(id) => reveal(rowKey('record', id))} />
-          )}
+          {/* Only recordings so far: no chart, the table alone. */}
+          {records.length > 0 && <ProgressPanel records={records} selectedId={selected?.record?.id ?? null} onReveal={(id) => reveal(rowKey('record', id))} />}
           <HistoryTable
             rows={rows}
             selectedKey={selectedKey}
             sort={sort}
             onSort={(key) => historyUI.set({ sort: nextSort(historyUI.get().sort, key) })}
-            longestEver={longestEver}
             finalizing={finalizing}
             scrollRequest={scrollRequest}
             actions={actions}
@@ -301,10 +286,12 @@ export function HistoryPage() {
           <div className="hinspector__scroll" key={selected ? keyOf(selected) : 'none'}>
             <Inspector
               row={selected}
+              clips={clips}
               preparing={selected?.video ? finalizing.has(selected.video.fileName) : false}
               recovery={selected?.video ? recoveries.get(selected.video.fileName) ?? null : null}
               recoveredParts={selected?.video ? list.recoveredParts[selected.video.fileName] ?? null : null}
               actions={actions}
+              onSelectClip={(fileName) => reveal(rowKey('clip', fileName))}
             />
           </div>
         </aside>
@@ -314,11 +301,12 @@ export function HistoryPage() {
     </div>
   )
 
-  function toggleInspector() {
-    const next = !historyUI.get().showsInspector
-    historyUI.set({ showsInspector: next })
-    remember('inspector', next)
-  }
+}
+
+function toggleInspector(): void {
+  const next = !historyUI.get().showsInspector
+  historyUI.set({ showsInspector: next })
+  remember('inspector', next)
 }
 
 /// "11 тренировок, 3 записи · 5,8 ГБ".
@@ -332,6 +320,8 @@ function summaryText(trainings: number, clips: number, bytes: number): string {
 
 // MARK: - Command bar
 
+/// The Mac's toolbar in its order: what is there, the filter, the log and its file, delete, the inspector, search over
+/// the inspector.
 function CommandBar({ isEmpty, selected, summary, actions }: { isEmpty: boolean; selected: HistoryRow | null; summary: string; actions: RowActions }) {
   const scope = useHistoryUI((store) => store.scope)
   const showsInspector = useHistoryUI((store) => store.showsInspector)
@@ -339,6 +329,9 @@ function CommandBar({ isEmpty, selected, summary, actions }: { isEmpty: boolean;
   const explorerHelp = selected?.video ? t('Show the video in Explorer') : selected?.record ? t('Show Log in Explorer') : t('Show the history folder in Explorer')
   return (
     <div className="hbar" role="toolbar" aria-label={t('History')}>
+      <span className="hbar__summary ellipsis tabular" title={summary}>
+        {summary}
+      </span>
       <Segmented<Scope>
         value={scope}
         disabled={isEmpty}
@@ -349,81 +342,58 @@ function CommandBar({ isEmpty, selected, summary, actions }: { isEmpty: boolean;
           { value: 'clips', label: t('Videos Only') },
         ]}
       />
-      <SearchBox disabled={isEmpty} />
-      <span className="hbar__summary ellipsis tabular">{summary}</span>
-      <span className="spacer" />
-      <Tooltip content={t('Copy the log for the trainer') + ' (Ctrl+Shift+C)'}>
-        <Button variant="subtle" icon={<CopyIcon />} disabled={!selected?.record} onClick={() => selected && actions.copyLog(selected)}>
-          <span className="hbar__label">{copied ? t('Copied') : t('Copy Log')}</span>
-        </Button>
-      </Tooltip>
-      <Tooltip content={explorerHelp}>
-        <Button
-          variant="subtle"
-          iconOnly
-          icon={<FolderIcon />}
-          aria-label={explorerHelp}
-          onClick={() => (selected ? actions.reveal(selected) : void call('shell.showItem', 'documents'))}
-        />
+      <div className="hbar__actions">
+        {/* Windows gives desktop apps no share sheet: the log goes to the clipboard, ready to paste to the trainer. */}
+        <Tooltip content={copied ? t('Copied') : t('Copy the log for the trainer') + ' (Ctrl+Shift+C)'}>
+          <Button variant="subtle" iconOnly icon={copied ? <CheckIcon /> : <CopyIcon />} aria-label={copied ? t('Copied') : t('Copy Log')} disabled={!selected?.record} onClick={() => selected && actions.copyLog(selected)} />
+        </Tooltip>
+        <Tooltip content={explorerHelp}>
+          <Button
+            variant="subtle"
+            iconOnly
+            icon={<FolderIcon />}
+            aria-label={explorerHelp}
+            onClick={() => (selected ? actions.reveal(selected) : void call('shell.showItem', 'documents'))}
+          />
+        </Tooltip>
+        <span className="hbar__sep" />
+        <DeleteButton isEmpty={isEmpty} selected={selected} actions={actions} />
+        <span className="hbar__sep" />
+        <Tooltip content={(showsInspector ? t('Hide inspector') : t('Show inspector')) + ' (Ctrl+Alt+I)'}>
+          <Button variant="subtle" iconOnly aria-pressed={showsInspector} aria-label={t('Inspector')} disabled={isEmpty} icon={showsInspector ? <InspectorFilledIcon /> : <InspectorIcon />} onClick={toggleInspector} />
+        </Tooltip>
+      </div>
+      <SearchBox />
+    </div>
+  )
+}
+
+/// A split button: a click deletes the selected row, the arrow has both ways and «Удалить всё…»; each asks first.
+function DeleteButton({ isEmpty, selected, actions }: { isEmpty: boolean; selected: HistoryRow | null; actions: RowActions }) {
+  return (
+    <div className="hsplit">
+      <Tooltip content={t('Delete selected|items') + ' (Delete)'}>
+        <Button variant="subtle" iconOnly icon={<DeleteIcon />} aria-label={t('Delete')} disabled={isEmpty || !selected} onClick={() => selected && actions.confirmDelete(selected, null)} />
       </Tooltip>
       <Menu>
-        <Tooltip content={t('Delete selected|items') + ' (Delete)'}>
-          <MenuTrigger asChild>
-            <button type="button" className="btn btn--subtle" disabled={isEmpty}>
-              <DeleteIcon />
-              <span className="hbar__label">{t('Delete')}</span>
-              <ChevronDownIcon className="hbar__chevron" />
-            </button>
-          </MenuTrigger>
-        </Tooltip>
+        <MenuTrigger asChild>
+          <button type="button" className="btn btn--subtle hsplit__more" aria-label={t('Delete…')} disabled={isEmpty}>
+            <ChevronDownIcon />
+          </button>
+        </MenuTrigger>
         <MenuContent align="end">
-          {selected && <DeleteItems row={selected} actions={actions} />}
+          {selected && <DeleteItems row={selected} actions={actions} Item={MenuItem} />}
           {selected && <MenuSeparator />}
           <MenuItem icon={<DeleteIcon />} danger onSelect={() => historyUI.set({ confirmDeleteAll: true })}>
             {t('Delete All…')}
           </MenuItem>
         </MenuContent>
       </Menu>
-      <span className="hbar__sep" />
-      <Tooltip content={(showsInspector ? t('Hide inspector') : t('Show inspector')) + ' (Ctrl+Alt+I)'}>
-        <Button
-          variant="subtle"
-          iconOnly
-          aria-pressed={showsInspector}
-          aria-label={t('Inspector')}
-          disabled={isEmpty}
-          icon={showsInspector ? <InspectorFilledIcon /> : <InspectorIcon />}
-          onClick={() => {
-            const next = !showsInspector
-            historyUI.set({ showsInspector: next })
-            remember('inspector', next)
-          }}
-        />
-      </Tooltip>
     </div>
   )
 }
 
-/// Delete commands for one row (MacHistoryDeleteItems); each asks for confirmation.
-function DeleteItems({ row, actions }: { row: HistoryRow; actions: RowActions }) {
-  if (row.kind === 'clip') {
-    return (
-      <MenuItem icon={<DeleteIcon />} danger onSelect={() => actions.confirmDelete(row, false)}>
-        {t('Delete Recording…')}
-      </MenuItem>
-    )
-  }
-  return (
-    <>
-      <MenuItem icon={<DeleteIcon />} danger onSelect={() => actions.confirmDelete(row, false)}>
-        {row.video ? t('Delete Training and Video…') : t('Delete Training…')}
-      </MenuItem>
-      {row.video && <MenuItem onSelect={() => actions.confirmDelete(row, true)}>{t('Delete Log Only, Keep Video…')}</MenuItem>}
-    </>
-  )
-}
-
-function SearchBox({ disabled }: { disabled: boolean }) {
+function SearchBox() {
   const search = useHistoryUI((store) => store.search)
   return (
     <div className="hsearch">
@@ -434,7 +404,6 @@ function SearchBox({ disabled }: { disabled: boolean }) {
         placeholder={t('Search')}
         aria-label={t('Search')}
         value={search}
-        disabled={disabled}
         spellCheck={false}
         onChange={(event) => historyUI.set({ search: event.target.value })}
         onKeyDown={(event) => {
@@ -449,7 +418,7 @@ function SearchBox({ disabled }: { disabled: boolean }) {
         }}
       />
       {search && (
-        <button type="button" className="hsearch__clear" aria-label={t('Clear search')} onClick={() => historyUI.set({ search: '' })}>
+        <button type="button" className="hsearch__clear" aria-label={t('Clear')} title={t('Clear')} onClick={() => historyUI.set({ search: '' })}>
           <CloseIcon />
         </button>
       )}
@@ -472,7 +441,6 @@ function NoRows({ scope, search }: { scope: Scope; search: string }) {
       <div className="empty-state htable__empty">
         <ClipIcon style={{ width: 32, height: 32 }} />
         <div className="empty-state__title">{t('No Recordings Without a Training')}</div>
-        <div>{t('Videos recorded with the record button outside a training, and videos whose log was deleted, appear here.')}</div>
       </div>
     )
   }
@@ -480,7 +448,6 @@ function NoRows({ scope, search }: { scope: Scope; search: string }) {
     <div className="empty-state htable__empty">
       <PawIcon style={{ width: 32, height: 32 }} />
       <div className="empty-state__title">{t('No Trainings Yet|window')}</div>
-      <div>{t('There are only recordings without a training — find them under “Videos Only”.')}</div>
     </div>
   )
 }
@@ -491,7 +458,8 @@ function Splitter() {
   const start = useRef<{ x: number; width: number } | null>(null)
   const onMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!start.current) return
-    const width = Math.min(INSPECTOR_MAX, Math.max(INSPECTOR_MIN, start.current.width + (start.current.x - event.clientX)))
+    const room = (event.currentTarget.closest('.history')?.clientWidth ?? Infinity) - MAIN_MIN
+    const width = Math.max(INSPECTOR_MIN, Math.min(INSPECTOR_MAX, room, start.current.width + (start.current.x - event.clientX)))
     historyUI.set({ inspectorWidth: width })
   }
   return (
@@ -502,7 +470,7 @@ function Splitter() {
       aria-label={t('Inspector width')}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId)
-        start.current = { x: event.clientX, width: historyUI.get().inspectorWidth }
+        start.current = { x: event.clientX, width: event.currentTarget.parentElement!.offsetWidth }
       }}
       onPointerMove={onMove}
       onPointerUp={() => {
@@ -510,8 +478,8 @@ function Splitter() {
         remember('width', historyUI.get().inspectorWidth)
       }}
       onDoubleClick={() => {
-        historyUI.set({ inspectorWidth: 360 })
-        remember('width', 360)
+        historyUI.set({ inspectorWidth: INSPECTOR_IDEAL })
+        remember('width', INSPECTOR_IDEAL)
       }}
     />
   )
@@ -549,7 +517,7 @@ function DeleteDialog({ visible, onDeleted }: { visible: HistoryRow[]; onDeleted
     <Dialog
       open
       onOpenChange={(open) => !open && close()}
-      icon={<DeleteIcon style={{ color: 'var(--danger)', width: 24, height: 24, marginTop: 2 }} />}
+      icon={<DeleteIcon style={{ color: 'var(--danger)', width: 24, height: 24, marginTop: 2, flex: 'none' }} />}
       title={title}
       description={description}
       width={row.kind === 'record' && onlyLog === null ? 700 : 480}
@@ -589,7 +557,7 @@ function DeleteAllDialog({ trainings, clips }: { trainings: number; clips: numbe
     <Dialog
       open
       onOpenChange={(value) => !value && close()}
-      icon={<DeleteIcon style={{ color: 'var(--danger)', width: 24, height: 24, marginTop: 2 }} />}
+      icon={<DeleteIcon style={{ color: 'var(--danger)', width: 24, height: 24, marginTop: 2, flex: 'none' }} />}
       title={t('Delete All History?')}
       description={t('Logs and videos will be deleted from this computer.')}
       width={480}

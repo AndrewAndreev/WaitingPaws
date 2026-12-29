@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { t } from '@shared/i18n'
 import { DurationText } from '@core/durationText'
-import { ui, useApp, useNow } from '../store'
-import { StopFilledIcon } from '../ui/icons'
+import { call, ui, useApp, useNow } from '../store'
+import { isRecording } from '../model'
+import { InspectorIcon, RecordIcon, StopFilledIcon, WatchIcon } from '../ui/icons'
 import { Button, Tooltip } from '../ui/kit'
 
 type Position = 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right'
@@ -17,8 +18,9 @@ function savedPosition(): Position {
   }
 }
 
-/// Recording without a training: the clock and «Остановить» on a panel floating over the picture. Drag it anywhere;
-/// it settles in the nearest corner or edge middle and stays there next time.
+/// Recording without a training: the clock and «Остановить» on a panel floating over the picture. In «Только камера»
+/// (not recording) the same panel offers to record or to bring the panels back. Drag it anywhere; it settles in the
+/// nearest corner or edge middle and stays there next time.
 export function ClipRecordingHUD() {
   const app = useApp()
   const now = useNow(1000)
@@ -70,15 +72,32 @@ export function ClipRecordingHUD() {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
         >
-          <span className="dot dot--rec" style={{ width: 12, height: 12 }} />
-          <span className="clip-hud__time tabular">{since ? DurationText.clock((now - since) / 1000) : '0:00'}</span>
-          <div className="clip-hud__text">
-            <strong>{t('Recording without training')}</strong>
-            <span>{app.recording.resuming ? t("The camera dropped out — recording resumes when it's back") : t('The video will appear in History')}</span>
-          </div>
-          <Button variant="danger-solid" size="lg" icon={<StopFilledIcon />} shortcut="Ctrl+R" onClick={() => ui.set({ confirmStopRecording: true })}>
-            {t('Stop')}
-          </Button>
+          {isRecording(app) ? (
+            <>
+              <span className="dot dot--rec clip-hud__dot" />
+              <span className="clip-hud__time tabular">{since ? DurationText.clock((now - since) / 1000) : '0:00'}</span>
+              <div className="clip-hud__text">
+                <strong>{t('Recording without training')}</strong>
+                {app.recording.resuming && <span>{t("The camera dropped out — recording resumes when it's back")}</span>}
+              </div>
+              <Button variant="danger-solid" size="lg" icon={<StopFilledIcon />} shortcut="Ctrl+R" onClick={() => ui.set({ confirmStopRecording: true })}>
+                {t('Stop')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <WatchIcon className="clip-hud__eye" />
+              <div className="clip-hud__text">
+                <strong>{t('Camera Only')}</strong>
+              </div>
+              <Button size="lg" icon={<RecordIcon />} shortcut="Ctrl+R" onClick={() => void call('recording.start')}>
+                {t('Record')}
+              </Button>
+              <Button size="lg" icon={<InspectorIcon />} shortcut="Esc" onClick={() => ui.set({ cameraOnly: false })}>
+                {t('Panels')}
+              </Button>
+            </>
+          )}
         </div>
       </Tooltip>
     </div>

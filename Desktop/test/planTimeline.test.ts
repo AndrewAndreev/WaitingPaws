@@ -7,8 +7,10 @@ import {
   blockChanged,
   blockEnd,
   blockHelp,
+  blockPointer,
   blockValue,
   differs,
+  isPointed,
   planBlocks,
   revertedToOriginal,
   withBlockValue,
@@ -50,6 +52,19 @@ describe('plan blocks', () => {
     expect(blockChanged(block)).toBe(true)
     expect(blockHelp(block)).toBe('Выход 2 · 1 мин 30 с или до вставания · у тренера 1 мин')
     expect(blockHelp(planBlocks(plan, plan)[3])).toBe('Перерыв после выхода 2 · 5 мин, свой')
+  })
+
+  it('lights with its lines in the trainer’s text', () => {
+    const plan = PlanParser.parse(text)
+    const blocks = planBlocks(plan, plan)
+    expect(blocks.map(blockPointer).map((pointer) => pointer.kind)).toEqual(['exit', 'breakAfter', 'exit', 'breakAfter', 'exit'])
+    const lit = (pointer: Parameters<typeof isPointed>[1]) => blocks.flatMap((block, index) => (isPointed(block, pointer) ? [index] : []))
+    expect(lit(null)).toEqual([])
+    expect(lit({ kind: 'exit', id: plan.exits[1].id })).toEqual([2])
+    expect(lit({ kind: 'breakAfter', id: plan.exits[1].id })).toEqual([3])
+    // «Все перерывы…»: the breaks that follow it, not the exit's own.
+    expect(lit({ kind: 'commonBreak' })).toEqual([1])
+    expect(lit({ kind: 'quietRule' })).toEqual([])
   })
 
   it('knows when the plan differs from the trainer’s', () => {
@@ -121,7 +136,9 @@ describe('scale and zoom', () => {
     expect(Timeline.minorStep(0.6, 120)).toBe(30)
     expect(Timeline.labelStep(7)).toBe(10)
     expect(Timeline.minorStep(7, 10)).toBe(5)
-    expect(Timeline.labelStep(0.01)).toBe(900)
+    expect(Timeline.labelStep(0.05)).toBe(1800)
+    expect(Timeline.minorStep(0.05, 1800)).toBe(300)
+    expect(Timeline.labelStep(0.01)).toBe(3600)
     const ticks = Timeline.ticks(1, 400)
     expect(ticks[0]).toEqual({ time: 0, x: Timeline.inset, major: true })
     expect(ticks.filter((tick) => tick.major).map((tick) => tick.time)).toEqual([0, 120, 240, 360])

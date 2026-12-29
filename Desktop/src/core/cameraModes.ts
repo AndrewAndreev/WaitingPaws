@@ -275,6 +275,8 @@ interface SpecService {
   iid: number
   type: string
   properties: SpecProperty[] | null
+  /** Type URNs of the service's actions. */
+  actions: string[] | null
 }
 
 function decodeSpecValue(value: unknown, path: string): SpecValue {
@@ -304,6 +306,7 @@ function decodeSpecService(value: unknown, path: string): SpecService {
     iid: json.int('iid'),
     type: json.string('type'),
     properties: json.optional('properties', (item, itemPath) => expectArray(item, itemPath, decodeSpecProperty)),
+    actions: json.optional('actions', (item, itemPath) => expectArray(item, itemPath, (action, path) => new ObjectReader(action, path).string('type'))),
   }
 }
 
@@ -370,20 +373,27 @@ function kindFor(setting: CameraSetting, property: SpecProperty): CameraModeKind
   return choices.length >= 2 ? { type: 'choice', choices } : null
 }
 
-/** Reads device specs published on miot-spec.org (the same ones Mi Home uses). */
-export const MiotSpec = {
+/** What the app reads from a camera's spec: the settings it shows and whether the camera turns. */
+export interface CameraSpec {
+  modes: CameraModeOption[]
   /**
-   * The settings from `CameraSetting` that the spec (`/miot-spec-v2/instance?type=…`) declares as readable
-   * and writable, with their choices translated. Value meanings come from the spec: night-shot 0 is
-   * "Off" on some models and "On" on others. Accepts the JSON text, its UTF-8 bytes or the parsed value.
+   * A pan/tilt camera. The spec has no commands for turning (that goes over the P2P session), so this is read from what
+   * only such cameras declare: `ptz-camera`, a PTZ action (`ptz-calibrate`) or a tracking switch.
    */
-  cameraModes(spec: string | Uint8Array | unknown): CameraModeOption[] {
-    let services: SpecService[]
-    try {
-      services = new ObjectReader(parseJSONInput(spec)).array('services', decodeSpecService)
-    } catch (error) {
-      throw new MiotSpecError(error)
-    }
+  panTilt: boolean
+}
+
+/** Fixed cameras (Xiaofang, the Basic 1080p) declare none of these; a camera that follows does so by turning. */
+function isPanTilt(services: readonly SpecService[]): boolean {
+  return services.some((service) => {
+    const name = MiotSpec.urnName(service.type)
+    if (name.includes('ptz') || name.includes('motor')) return true
+    if (service.properties?.some((property) => /^ptz|tracking$/.test(MiotSpec.urnName(property.type)))) return true
+    return service.actions?.some((action) => /^ptz|motor/.test(MiotSpec.urnName(action))) ?? false
+  })
+}
+
+function modesIn(services: readonly SpecService[]): CameraModeOption[] {
     const found = new Map<CameraSetting, CameraModeOption>()
     for (const service of services) {
       const serviceName = MiotSpec.urnName(service.type)
@@ -404,6 +414,28 @@ export const MiotSpec = {
       const option = found.get(setting)
       return option ? [option] : []
     })
+}
+
+/** Reads device specs published on miot-spec.org (the same ones Mi Home uses). */
+export const MiotSpec = {
+  /**
+   * The settings from `CameraSetting` that the spec (`/miot-spec-v2/instance?type=…`) declares as readable
+   * and writable, with their choices translated. Value meanings come from the spec: night-shot 0 is
+   * "Off" on some models and "On" on others. Accepts the JSON text, its UTF-8 bytes or the parsed value.
+   */
+  cameraModes(spec: string | Uint8Array | unknown): CameraModeOption[] {
+    return MiotSpec.cameraSpec(spec).modes
+  },
+
+  /** The settings (see `cameraModes`) and whether the camera turns. */
+  cameraSpec(spec: string | Uint8Array | unknown): CameraSpec {
+    let services: SpecService[]
+    try {
+      services = new ObjectReader(parseJSONInput(spec)).array('services', decodeSpecService)
+    } catch (error) {
+      throw new MiotSpecError(error)
+    }
+    return { modes: modesIn(services), panTilt: isPanTilt(services) }
   },
 
   /** Type URN of the newest spec for `model` in the instance list (`/miot-spec-v2/instances?status=released`). */

@@ -10,26 +10,25 @@
 /* ---------- Training page («Пульт») ---------- */
 .console {
   display: grid;
-  /* Two fifths of the window for the readout: the timer and the buttons read from across the room. */
-  grid-template-columns: minmax(0, 1fr) clamp(440px, 42%, 610px);
-  grid-template-rows: minmax(0, 1fr) 236px;
+  /* The panel as wide as leaves the camera just the picture (TrainingPage `usePanelWidth`), or as dragged. */
+  grid-template-columns: minmax(0, 1fr) var(--panel-width, 380px);
+  grid-template-rows: minmax(0, 1fr) 232px;
   grid-template-areas:
     'camera panel'
     'timeline timeline';
   height: 100%;
+}
+.console--no-timeline {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'camera panel';
 }
 .console--clip {
   grid-template-columns: 1fr;
   grid-template-rows: 1fr;
   grid-template-areas: 'camera';
 }
-@media (max-width: 1180px) {
-  .console {
-    grid-template-columns: minmax(0, 1fr) 360px;
-  }
-}
 @media (max-height: 760px) {
-  .console {
+  .console:not(.console--no-timeline, .console--clip) {
     grid-template-rows: minmax(0, 1fr) 196px;
   }
 }
@@ -42,6 +41,8 @@
 }
 .console__panel {
   grid-area: panel;
+  position: relative;
+  min-width: 0;
   min-height: 0;
   border-left: 1px solid var(--border-subtle);
   background: var(--bg-surface);
@@ -54,9 +55,21 @@
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-app);
 }
-.panel-scroll {
-  flex: 1;
-  overflow: auto;
+/* The panel's edge: a few points to grab on either side of the line. */
+.console__edge {
+  position: absolute;
+  left: -4px;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  z-index: 3;
+  cursor: col-resize;
+}
+.camera__demo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 /* ---------- Camera ---------- */
@@ -302,83 +315,98 @@
 .exit-strip__gap--active {
   background: var(--info);
 }
-.readout__about {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: 14px;
-}
 .readout__title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  height: 28px;
+  margin-top: 12px;
   font-family: var(--font-display);
   font-size: 22px;
   font-weight: 700;
-  line-height: 28px;
 }
-.readout__attempt {
-  font-size: 15px;
-  font-weight: 600;
+.readout__undo {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: var(--bg-control-hover);
+  color: var(--text-primary);
+  font: 600 12.5px var(--font-text);
+  cursor: pointer;
+}
+.readout__undo:hover {
+  background: var(--bg-pressed);
+}
+/* One quiet line about the exit, as tall as the plan's tallest: every variant in the same grid cell, one shown. */
+.info-line {
+  display: grid;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
   color: var(--text-secondary);
 }
-.readout__info {
+.info-line__items {
+  grid-area: 1 / 1;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: flex-start;
+  align-content: flex-start;
+  gap: 4px 6px;
+}
+.info-line__items.is-sizer {
+  visibility: hidden;
+}
+.info-item {
+  display: inline-flex;
+  align-items: baseline;
   gap: 5px;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-primary);
 }
-/* ⚡2 🏃2 📝 at the right of «Выход 8». */
-.readout__cluster {
-  display: inline-flex;
+.info-item svg {
   align-self: center;
-  gap: 4px;
-  margin-left: auto;
-}
-.cluster-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 26px;
-  height: 24px;
-  padding: 0 5px;
-  border-radius: 7px;
-  background: var(--bg-control-hover);
-  font-family: var(--font-text);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-.cluster-badge svg {
+  flex: none;
   width: 14px;
   height: 14px;
 }
-.cluster-badge.is-empty {
-  color: var(--text-disabled);
+.info-item b {
+  font-weight: 700;
+  color: var(--text-primary);
 }
-/* The timer: big digits in the phase's colour, the progress line, the caption. */
+.info-item--rule svg {
+  color: var(--danger);
+}
+.info-item--trigger {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.info-item--trigger svg {
+  color: var(--warning);
+}
+/* The number, in the text's colour («+0:05» in orange past the plan), and the thin line in the phase's. */
 .readout__timer {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 22px;
+  margin-top: 12px;
   container-type: inline-size;
 }
 .readout__digits {
   font-family: var(--font-display);
-  font-size: min(88px, 24cqw);
+  font-size: min(88px, 25cqw);
   line-height: 0.95;
   font-weight: 600;
   letter-spacing: -0.02em;
   white-space: nowrap;
-  color: var(--tint);
-}
-.readout__digits--neutral {
   color: var(--text-primary);
+}
+.readout__digits--quiet {
+  color: var(--text-tertiary);
+}
+.readout__digits--over {
+  color: var(--phase-over);
 }
 .readout__line {
   height: 6px;
@@ -399,19 +427,6 @@
   border-radius: 3px;
   background: var(--tint);
   transition: width 250ms linear;
-}
-.readout__caption {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.readout__caption--over {
-  color: var(--tint);
-}
-/* An exit of several times counts up: the plain colour before its first time, the extension's pale pink up to its
-   last, past it the overtime's tint (`LiveSession.rangeStage`). */
-.readout__digits--main {
-  color: var(--text-primary);
 }
 .readout__digits--extension {
   color: var(--extension-text);
@@ -496,17 +511,6 @@
 .marks-line__label.is-passed {
   color: var(--text-secondary);
 }
-.stat__value {
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 16px;
-}
-.stat__label {
-  font-size: 10px;
-  line-height: 13px;
-  color: var(--text-secondary);
-}
 .transport {
   display: flex;
   container-type: inline-size;
@@ -526,22 +530,16 @@
   opacity: 0;
   pointer-events: none;
 }
-/* Narrow panel: the keys go, the titles stay (Space and Backspace still work). */
-@container (max-width: 420px) {
-  .step .kbd {
-    display: none;
-  }
-}
-/* The label stays centred while there is room; on a narrow panel it gives way to the key, then ellipsises. */
 .step {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+  display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 7px;
   height: 42px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: 10px;
   border: none;
-  background: var(--bg-control-hover);
+  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
   color: var(--text-primary);
   font-size: 15px;
   font-weight: 600;
@@ -551,33 +549,16 @@
   overflow: hidden;
   transition:
     background var(--duration-fast) var(--ease),
-    transform var(--duration-fast) var(--ease),
     flex-grow 250ms var(--ease),
     margin 250ms var(--ease),
     padding 250ms var(--ease),
     opacity 200ms var(--ease);
 }
 .step:active {
-  transform: scale(0.98);
-}
-.step__label {
-  grid-column: 2;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
+  opacity: 0.8;
 }
 .step svg {
   flex: none;
-}
-.step .kbd {
-  grid-column: 3;
-  justify-self: end;
-  margin-left: 6px;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  border-color: transparent;
-  color: inherit;
-  opacity: 0.8;
 }
 .step--primary {
   background: var(--accent);
@@ -594,305 +575,121 @@
 .step--rest:hover {
   filter: brightness(1.06);
 }
+/* Orange, like a false start in the log and the history. */
 .step--warn {
-  color: var(--danger);
+  color: var(--warning);
 }
 .step--warn:hover {
-  background: color-mix(in srgb, var(--bg-control-hover) 100%, var(--danger) 6%);
+  background: color-mix(in srgb, var(--text-primary) 13%, transparent);
 }
 /* «Ещё выход» in the last break: there, but not the obvious step. */
 .step--secondary:hover {
-  background: color-mix(in srgb, var(--bg-control-hover) 100%, var(--text-primary) 6%);
-}
-/* How long the false start is still there (outside, with «в первые 20 секунд» in the schedule). */
-.step__countdown {
-  flex: none;
-  font-size: 13px;
-  font-weight: 600;
-  opacity: 0.75;
-}
-/* The narrowest panel: the time goes in place of the icon, so the title stays whole. */
-@container (max-width: 360px) {
-  .step--counting .step__label > svg {
-    display: none;
-  }
+  background: color-mix(in srgb, var(--text-primary) 13%, transparent);
 }
 .step__window {
   position: absolute;
   left: 10px;
   right: 10px;
   bottom: 4px;
-  height: 2px;
-  border-radius: 1px;
+  height: 3px;
+  border-radius: 2px;
   background: currentColor;
-  opacity: 0.45;
+  opacity: 0.7;
   transform-origin: left center;
   transition: transform 250ms linear;
 }
 
-/* ---------- Under the buttons: the exit's conditions, what to prepare, the trainer's text ---------- */
-
-/* The trainer's colour of a condition: 🟡 / 🟢, grey without one. */
-.tone-dot {
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--text-tertiary);
-}
-.tone-dot--yellow {
-  background: var(--warning);
-}
-.tone-dot--green {
-  background: var(--success);
-}
-.brief {
+/* ---------- The trainer's text, before the start and during the training ---------- */
+.trainer-panel {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  flex: none;
-  padding: 10px;
-  border-radius: 14px;
-  background: var(--bg-sunken);
-  border: 1px solid var(--border-subtle);
-}
-.brief__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 2px 2px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
-.brief__title > svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
-/* A condition: the dot, what the dog does with the rest of the trainer's sentence under it, «через 2:00». */
-.plate {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 42px;
-  padding: 4px 12px;
-  border-radius: 10px;
-  background: var(--bg-control-hover);
-}
-.plate__lead {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  color: var(--text-secondary);
-}
-.plate__what {
   flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  min-height: 0;
 }
-.plate__event {
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 19px;
-}
-.plate__detail {
-  font-size: 12.5px;
-  line-height: 16px;
-  color: var(--text-secondary);
-}
-.plate__then {
+.trainer-panel--folded {
   flex: none;
+}
+.trainer-fold {
   display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.plate__then small {
-  font-family: var(--font-text);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-.plate__then--now,
-.plate__then--stop {
-  font-family: var(--font-text);
-  font-size: 15px;
-  font-weight: 600;
-}
-.plate__then--words {
-  max-width: 45%;
-  font-family: var(--font-text);
-  font-size: 13px;
-  font-weight: 600;
-}
-.plate--stop {
-  background: color-mix(in srgb, var(--danger) 13%, transparent);
-}
-.plate--stop .plate__lead,
-.plate__then--stop {
-  color: var(--danger);
-}
-.plate--trigger {
-  min-height: 38px;
-}
-.plate--trigger .plate__lead {
-  width: 16px;
-  height: 16px;
-  color: var(--warning);
-}
-.brief__then {
-  display: flex;
+  align-self: flex-start;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  margin: 2px 2px 0;
-  font-size: 13px;
+  height: 24px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--text-secondary);
-}
-.brief__then svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
-/* «Заметка к выходу»: one line until clicked. */
-.brief--note {
-  width: 100%;
-  text-align: left;
-  color: var(--text-primary);
-  font: inherit;
+  font: 600 12.5px var(--font-text);
   cursor: pointer;
 }
-.brief--note:hover {
-  border-color: var(--border-default);
+.trainer-fold:hover {
+  color: var(--text-primary);
 }
-.brief__chevron {
-  width: 15px;
-  height: 15px;
-  transition: transform var(--duration-fast) var(--ease);
+.trainer-fold svg {
+  width: 16px;
+  height: 16px;
 }
-.brief--note.is-open .brief__chevron {
-  transform: rotate(180deg);
-}
-.brief__note {
-  display: block;
-  margin: 0 2px;
-  font-size: 14px;
-  line-height: 19px;
-  white-space: pre-wrap;
-}
-.brief__note.ellipsis {
-  white-space: nowrap;
-  color: var(--text-secondary);
-}
-
-/* «Текст тренера»: takes what is left of the panel, scrolls inside. */
-.trainer-text {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex: 1 1 0;
-  min-height: 92px;
-  padding: 10px 6px 6px 10px;
-  border-radius: 14px;
-  background: var(--bg-sunken);
-  border: 1px solid var(--border-subtle);
-}
-.trainer-text .brief__title {
-  margin-right: 0;
-}
-.trainer-text__expand.btn {
-  width: 26px;
-  height: 24px;
-  margin: -4px 0;
-}
-.trainer-text__expand svg {
+.trainer-fold .trainer-fold__chevron {
   width: 14px;
   height: 14px;
+  transition: transform var(--duration-normal) var(--ease);
 }
-.trainer-text__lines {
-  position: relative;
+.trainer-fold.is-open .trainer-fold__chevron {
+  transform: rotate(180deg);
+}
+.trainer-panel__text {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding-right: 6px;
+  border-radius: var(--radius-xl);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border-subtle);
   font-size: 13px;
   line-height: 18px;
-}
-.trainer-text__lines--large {
-  font-size: 15px;
-  line-height: 22px;
-}
-.dialog__body.trainer-text__dialog {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding-top: 4px;
-}
-.trainer-line {
-  margin: 0;
-  padding: 3px 8px;
-  border-radius: 6px;
-  color: color-mix(in srgb, var(--text-primary) 82%, transparent);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.trainer-line--blank {
-  height: 6px;
-  padding: 0;
-}
-.trainer-line--header {
-  font-weight: 700;
-  color: var(--text-primary);
-}
-.trainer-line--note {
-  color: var(--text-secondary);
-}
-.trainer-line--exit {
-  font-weight: 500;
-  color: var(--text-primary);
-}
-.trainer-line--doNotEnter {
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-  color: color-mix(in srgb, var(--danger) 55%, var(--text-primary));
-}
-.trainer-line__label {
-  font-weight: 600;
-  color: var(--warning);
-}
-.trainer-line.is-past {
-  color: var(--text-tertiary);
-}
-.trainer-line.is-current {
-  background: color-mix(in srgb, var(--phase-outside) 9%, transparent);
-  box-shadow: inset 3px 0 0 var(--phase-outside);
-  color: var(--text-primary);
-}
-.trainer-line--exit.is-current {
-  background: color-mix(in srgb, var(--phase-outside) 15%, transparent);
-  font-weight: 600;
 }
 
 /* ---------- New training panel ---------- */
 .new-training {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  height: 100%;
   padding: 16px;
+  overflow: auto;
+}
+.new-training > .divider {
+  flex: none;
+  width: 100%;
+  margin: 0;
+}
+/* The trainer's text over the panel, about to be dropped. */
+.new-training.is-targeted::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1.5px dashed var(--accent);
+  border-radius: var(--radius-lg);
+  pointer-events: none;
 }
 .today {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  flex: none;
+  padding: 14px;
+  border-radius: var(--radius-xl);
   background: var(--bg-sunken);
+  border: 1px solid var(--border-subtle);
+}
+.today__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.today__head > .grow {
+  min-width: 0;
 }
 .today__title {
   font-family: var(--font-display);
@@ -900,30 +697,36 @@
   font-weight: 600;
   line-height: 24px;
 }
-.caption {
-  font-size: 12px;
-  line-height: 16px;
-  margin: 0;
+.today__summary {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
 }
-.paste-zone {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 20px 18px;
-  border-radius: var(--radius-lg);
-  border: 1.5px dashed var(--border-strong);
-  transition:
-    border-color var(--duration-fast) var(--ease),
-    background var(--duration-fast) var(--ease);
+.icon-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
 }
-.paste-zone--compact {
-  flex-direction: row;
-  padding: 10px 12px;
+.icon-btn:hover,
+.icon-btn[data-state='open'] {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
-.paste-zone--targeted {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
+.without-training {
+  width: 100%;
+  justify-content: center;
+  flex: none;
+}
+.without-training svg:last-child {
+  width: 14px;
+  height: 14px;
 }
 
 /* ---------- Timeline ---------- */
@@ -1049,26 +852,9 @@
 .tl-tip__delta {
   color: rgba(0, 0, 0, 0.55);
 }
-/* Items that do not fit wrap to a second row that is cut off: a legend entry goes whole, never half-hidden
-   under the numbers next to it. */
-.timeline__legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 14px;
-  height: 16px;
-  min-width: 0;
-  overflow: hidden;
-}
-.timeline__stats {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex: none;
-}
-.stat {
-  display: inline-flex;
-  flex-direction: column;
+.timeline__end {
+  font-size: 13px;
+  font-weight: 600;
 }
 .seg__label {
   font-size: 11px;
@@ -1130,8 +916,10 @@
 .seg--outside {
   background: var(--brand);
 }
-.seg--over,
 .seg--false {
+  background: repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.32) 0 1.6px, transparent 1.6px 5px), var(--warning);
+}
+.seg--over {
   background: var(--warning);
 }
 /* A break past its plan: the same yellow as an exit past its plan. */
@@ -1286,6 +1074,13 @@
   font-size: 12px;
   color: rgba(255, 255, 255, 0.65);
 }
+.clip-hud__dot {
+  width: 12px;
+  height: 12px;
+}
+.clip-hud__eye {
+  color: rgba(255, 255, 255, 0.66);
+}
 .clip-hud__text strong {
   font-size: 13px;
   color: #fff;
@@ -1293,13 +1088,13 @@
 
 /* ---------- Summary dialog ---------- */
 .summary-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
   padding: 10px 0;
   border-radius: var(--radius-lg);
   background: var(--bg-sunken);
 }
 .summary-stat {
+  flex: 1 1 0;
   text-align: center;
 }
 .summary-stat + .summary-stat {
@@ -1315,18 +1110,54 @@
   font-size: 12px;
   color: var(--text-secondary);
 }
-.log-box {
-  margin: 0;
-  max-height: 140px;
+.log-table-box {
+  max-height: 320px;
   overflow: auto;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-sunken);
-  font-family: var(--font-mono);
-  font-size: 12px;
+}
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
   line-height: 18px;
-  white-space: pre-wrap;
+}
+.log-table th {
+  position: sticky;
+  top: 0;
+  padding: 0 0 6px;
+  background: var(--bg-surface-2);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text-secondary);
+}
+.log-table td {
+  padding: 4px 0;
+  vertical-align: baseline;
+}
+.log-table th + th,
+.log-table td + td {
+  padding-left: 16px;
+}
+.log-table .is-number {
+  text-align: right;
+  white-space: nowrap;
+}
+.log-table .is-plan {
+  color: var(--text-secondary);
+}
+.log-table .is-fact {
+  font-weight: 600;
+}
+.log-table .is-false-start {
+  color: var(--warning);
+}
+.log-table__note {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.log-table__note span {
+  color: var(--text-secondary);
 }
 .file-row--stacked {
   display: flex;
@@ -1340,69 +1171,107 @@
   background: var(--bg-surface-2);
   gap: 10px;
 }
-.bars {
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-  padding-bottom: 18px;
-  position: relative;
+
+/* ---------- Turning a pan/tilt camera (PanTilt.tsx) ---------- */
+.turn-frame {
+  position: absolute;
+  inset: 0;
+  border: 3px solid color-mix(in srgb, var(--brand) 85%, transparent);
+  pointer-events: none;
 }
-.bars__axis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  font-size: 10px;
-  color: var(--text-tertiary);
-  padding-right: 6px;
-  text-align: right;
-  min-width: 34px;
-}
-.bars__group {
-  flex: 1;
+.turn-pad {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 0;
-  position: relative;
+  gap: 8px;
+  color: #fff;
 }
-.bars__plot {
+.turn-pad__circle {
   position: relative;
-  flex: 1;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  border-bottom: 1px solid var(--border-default);
+  width: 156px;
+  height: 156px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
-.bars__plan {
+.turn-pad__circle button {
   position: absolute;
-  bottom: 0;
-  left: 15%;
-  right: 15%;
-  border-radius: 3px 3px 0 0;
-  background: color-mix(in srgb, var(--brand) 32%, transparent);
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
 }
-.bars__facts {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 100%;
-  width: 40%;
+.turn-pad__arrow {
+  width: 46px;
+  height: 46px;
+  background: rgba(255, 255, 255, 0.08);
 }
-.bars__fact {
-  flex: 1;
-  border-radius: 3px 3px 0 0;
+.turn-pad__arrow:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.turn-pad__arrow.is-held {
   background: var(--brand);
-  min-height: 1px;
+  color: #000;
+  scale: 0.92;
 }
-.bars__fact--false {
-  background: var(--warning);
-  flex: 0.5;
+.turn-pad__arrow--up {
+  left: 54px;
+  top: 5px;
 }
-.bars__label {
-  position: absolute;
-  bottom: -18px;
+.turn-pad__arrow--down {
+  left: 54px;
+  bottom: 5px;
+}
+.turn-pad__arrow--left {
+  left: 5px;
+  top: 54px;
+}
+.turn-pad__arrow--right {
+  right: 5px;
+  top: 54px;
+}
+.turn-pad__arrow--up svg {
+  transform: rotate(180deg);
+}
+.turn-pad__arrow--left svg {
+  transform: rotate(90deg);
+}
+.turn-pad__arrow--right svg {
+  transform: rotate(-90deg);
+}
+/* «Готово»: its ring runs down to the moment the mode switches itself off. */
+.turn-pad__done {
+  left: 50px;
+  top: 50px;
+  width: 54px;
+  height: 54px;
+  background:
+    radial-gradient(circle, #3a3637 0 21px, transparent 22px),
+    conic-gradient(var(--brand) var(--left), rgba(255, 255, 255, 0.14) 0);
+}
+.turn-pad__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 220px;
+  padding: 5px 10px;
+  border-radius: var(--radius-lg);
+  background: rgba(0, 0, 0, 0.6);
   font-size: 11px;
-  color: var(--text-secondary);
+  line-height: 15px;
+  text-align: center;
+}
+.turn-pad__text strong {
+  font-size: 12px;
+}
+.turn-pad__text span {
+  color: rgba(255, 255, 255, 0.65);
+}
+.turn-pad__text .is-failure {
+  color: #ffb84d;
 }

@@ -1,41 +1,32 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { t } from '@shared/i18n'
-import { DurationText } from '@core/durationText'
 import { TrainingPlan } from '@core/models'
 import { TrainingSession, type TrainingSessionSnapshot } from '@core/trainingSession'
 import { startPending, startTitle } from '../actions'
+import { useSize } from '../history/useSize'
 import { isConfigured } from '../model'
 import { call, toast, ui, useApp } from '../store'
-import { CalendarIcon, CheckIcon, ChevronDownIcon, EditIcon, PlayFilledIcon, SuccessFilledIcon, WarningFilledIcon } from '../ui/icons'
+import { CheckIcon, CloseIcon, PlayFilledIcon, SourcePaneFilledIcon, SourcePaneIcon, WarningFilledIcon } from '../ui/icons'
 import { Button, Checkbox, Dialog, Tooltip } from '../ui/kit'
-import { DurationPopover } from './DurationEditor'
-import { CommonEntriesBar, ExitInspector, PlanRuleChips } from './PlanConditions'
+import { CommonEntriesBar, ExitInspector } from './PlanConditions'
 import { PlanExitTable, type ExitTableCommands } from './PlanExitTable'
-import { PlanMiniBar } from './PlanMiniBar'
-import { PlanSourcePane } from './PlanSourcePane'
-import {
-  PlanFormat,
-  addExit,
-  dateFromInput,
-  dateInputValue,
-  deleteExits,
-  duplicateExits,
-  ownBreaks,
-  resetOwnBreaks,
-  selectedIndices,
-  setDefaultBreak,
-  shiftExits,
-} from './planEdit'
-import { PlanLine, classifyLines, exitLines, type PlanTextLine } from './planText'
+import { PlanForm } from './PlanForm'
+import { addExit, deleteExits, duplicateExits, selectedIndices, shiftExits } from './planEdit'
+import { TrainerTextView } from './TrainerTextView'
+import { planTextLink, samePointer, type PlanPointer } from './trainerText'
 import { flushPendingPlan, usePendingPlan } from './usePendingPlan'
 import '../styles/plan.css'
 
-/// «Расписание разобрано» — the dialog over the training page right after a paste (port of `MacPlanReviewSheet`):
-/// the trainer's text on the left as a read-only source view (recognised lines marked in the gutter), the parsed
-/// exits as an editable table on the right — the rules of the whole training as chips and the common conditions
-/// above it, the selected exit's triggers, conditions and note in the inspector below — the summary and the start in
-/// the footer. Selecting a row highlights its lines in the text; clicking an exit line selects its row. Every edit
-/// goes straight to the waiting plan.
+type SetPlan = (next: TrainingPlan | ((current: TrainingPlan) => TrainingPlan)) => void
+
+/// The plan to check, the dialog over the training page right after a paste (port of `MacPlanReviewSheet`): the
+/// trainer's text on the left as she wrote it, the plan made of it on the right — the training's name as the title
+/// (edited in place), the trainers, date and common break without labels, the parsed exits as an editable table, the
+/// selected exit's triggers, conditions and note under it, «Готово» and «Начать тренировку» at the bottom; «Готово»
+/// (Esc) and ✕ keep the plan on the training page without starting. The two sides are linked both ways: every exit line
+/// carries its row's number, a selected row lights its lines, a line under the pointer lights its row's number (a click
+/// selects the row), a chip or cell under the pointer lights its line. A value the owner changed is white in the table
+/// while the text keeps the trainer's words, struck through. Every edit goes straight to the waiting plan.
 export function PlanReviewDialog() {
   const { plan, setPlan } = usePendingPlan()
   if (!plan) return null
@@ -48,15 +39,14 @@ export function PlanReviewDialog() {
 }
 
 /// The running training's schedule in the same dialog («Изменить расписание»): edits stay in a draft until
-/// «Сохранить» (`session.updatePlan`). The exits already done and the current one keep their place — an edit that
-/// drops or moves them is not taken.
+/// «Сохранить» (`session.updatePlan`). The exits already done and the current one keep their place.
 export function SessionPlanDialog() {
   const session = useApp().session as TrainingSessionSnapshot | null
   const [draft, setDraft] = useState<TrainingPlan | null>(() => (session?.plan as TrainingPlan | undefined) ?? null)
   if (!session || !draft) return null
   const close = () => ui.set({ editingSessionPlan: false })
   // Functional: the inspector may send two edits from one event (a trigger typed in, then the note).
-  const setPlan = (next: TrainingPlan | ((current: TrainingPlan) => TrainingPlan)) =>
+  const setPlan: SetPlan = (next) =>
     setDraft((current) => {
       if (!current) return current
       const value = TrainingPlan.keepingCommonEntriesScope(typeof next === 'function' ? next(current) : next, current)
@@ -69,6 +59,22 @@ export function SessionPlanDialog() {
   return <PlanDialog plan={draft} setPlan={setPlan} fixedExits={TrainingSession.fixedExitCount(session)} onStart={() => void save()} onDone={close} />
 }
 
+/// The trainer's text beside the table: open unless the owner folded it away.
+const SHOWS_SOURCE_KEY = 'wp.plan.showsSource'
+
+function readShowsSource(): boolean {
+  try {
+    return localStorage.getItem(SHOWS_SOURCE_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+/// The text's width by its edge; the table keeps its least width on a small window.
+const SOURCE_MIN = 300
+const SOURCE_MAX = 620
+const TABLE_MIN = 600
+
 function PlanDialog({
   plan,
   setPlan,
@@ -77,341 +83,264 @@ function PlanDialog({
   onDone,
 }: {
   plan: TrainingPlan
-  setPlan: (next: TrainingPlan | ((current: TrainingPlan) => TrainingPlan)) => void
-  /// During a training: how many exits from the start are done or running.
+  setPlan: SetPlan
+  /// During a training: how many exits from the start are done or running (can't be removed or moved).
   fixedExits?: number
   onStart: () => void
   onDone: () => void
 }) {
   const running = fixedExits !== undefined
-  const [rawSelection, setRawSelection] = useState<string[]>([])
-  // A rule chip above the table marks its lines in the text until a row is picked.
-  const [focus, setFocus] = useState<{ key: string | null; lines: number[] }>({ key: null, lines: [] })
-  // «Выбрать» in the common conditions bar: the exits are ticked one by one in the inspector.
-  const [picking, setPicking] = useState(false)
-  const setSelection = (ids: string[]) => {
-    setRawSelection(ids)
-    setFocus({ key: null, lines: [] })
-  }
-  const [sourceWidth, setSourceWidth] = useState<number | null>(null)
-  const splitRef = useRef<HTMLDivElement>(null)
-  const rawText = plan?.rawText ?? ''
-  const lines = useMemo(() => classifyLines(rawText), [rawText])
+  const fixed = fixedExits ?? 0
+  const [rawSelection, setSelection] = useState<string[]>([])
+  const [pointer, setPointer] = useState<PlanPointer | null>(null)
+  const [showsSource, setShowsSource] = useState(readShowsSource)
+  // The text has been beside the table in this dialog: folded away, it leaves its room to the table and the dialog
+  // stays as wide.
+  const [wide, setWide] = useState(showsSource)
+  const [sourceWidth, setSourceWidth] = useState(420)
+  const [panes, panesRef] = useSize<HTMLDivElement>()
+  const rootRef = useRef<HTMLDivElement>(null)
 
-  const lineOfExit = exitLines(plan, lines)
+  const link = useMemo(() => planTextLink(plan), [plan])
   const ids = new Set(plan.exits.map((exit) => exit.id))
   const selection = rawSelection.filter((id) => ids.has(id))
   const valid = TrainingPlan.isValid(plan)
-  const hasSource = lines.some((line) => line.kind.kind !== 'blank')
+  const source = link.hasText && showsSource
+  const widest = Math.max(SOURCE_MIN, Math.min(SOURCE_MAX, panes.width > 0 ? panes.width - 1 - TABLE_MIN : SOURCE_MAX))
+  const width = Math.min(widest, Math.max(SOURCE_MIN, sourceWidth))
 
-  const done = onDone
+  /// The pointer over `target` on the plan's side, or off it.
+  const point = (target: PlanPointer, inside: boolean) =>
+    setPointer((current) => (inside ? target : samePointer(current, target) ? null : current))
+
+  const toggleSource = () => {
+    setWide(true)
+    setShowsSource(!showsSource)
+    try {
+      localStorage.setItem(SHOWS_SOURCE_KEY, showsSource ? '0' : '1')
+    } catch {
+      // A private window: only for this dialog.
+    }
+  }
+
   const start = () => {
     if (valid) onStart()
   }
 
   const commands: ExitTableCommands = {
     add: (after = selection) => {
-      const edit = addExit(plan, after)
+      const edit = addExit(plan, after, fixed)
       setPlan(edit.plan)
       setSelection(edit.selection)
     },
     duplicate: (from = selection) => {
-      const edit = duplicateExits(plan, from)
+      const edit = duplicateExits(plan, from, fixed)
       if (!edit) return
       setPlan(edit.plan)
       setSelection(edit.selection)
     },
     remove: (from = selection) => {
-      const edit = deleteExits(plan, from)
+      const edit = deleteExits(plan, from, fixed)
       if (!edit) return
       setPlan(edit.plan)
       setSelection(edit.selection)
     },
     shift: (delta) => {
-      const next = shiftExits(plan, selection, delta)
+      const next = shiftExits(plan, selection, delta, fixed)
       if (next) setPlan(next)
     },
   }
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement
+  const onKey = (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null
+    const dialog = rootRef.current?.closest('[role="dialog"]')
+    // A menu or a flyout open over the dialog has its own keys.
+    if (!target || (target !== document.body && !dialog?.contains(target)) || document.querySelector('[role="menu"], .duration-editor')) return
     const typing = target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
     const ctrl = event.ctrlKey || event.metaKey
-    const key = event.key.toLowerCase()
     const handled = () => {
       event.preventDefault()
       event.stopPropagation()
     }
     if (ctrl && !event.shiftKey && !event.altKey) {
-      if (key === 'enter') {
+      if (event.key === 'Enter') {
         handled()
-        return start()
-      }
-      if (key === 'n') {
+        // What is being typed goes into the plan first (a trigger is added when its field is left).
+        if (typing) target.blur()
+        window.setTimeout(() => latest.current.start())
+      } else if (isLetter(event, 'n')) {
         handled()
-        return commands.add()
-      }
-      if (key === 'd') {
+        commands.add()
+      } else if (isLetter(event, 'd')) {
         handled()
-        return commands.duplicate()
-      }
-      if (key === 'a' && !typing) {
+        commands.duplicate()
+      } else if (isLetter(event, 'a') && !typing) {
         handled()
-        return setSelection(plan.exits.map((exit) => exit.id))
+        setSelection(plan.exits.map((exit) => exit.id))
       }
+      return
     }
-    // Keys in the inspector (a chip's ✕ focused, the colour dot) are not about the table's rows.
-    if (typing || ctrl || event.shiftKey || target.closest('.popover, [role="menu"], .plan-inspector, .plan-common, .plan-rules')) return
-    if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    // The rest is about the table's rows: not while a field or a button elsewhere has the keyboard.
+    if (typing || ctrl || event.shiftKey || target.closest('.plan-inspector, .plan-common, .plan-form, .plan-head, .dialog__footer')) return
+    const up = event.key === 'ArrowUp'
+    if (up || event.key === 'ArrowDown') {
       handled()
-      return commands.shift(event.key === 'ArrowUp' ? -1 : 1)
-    }
-    if (event.altKey) return
-    if (event.key === 'Delete' || event.key === 'Backspace') {
-      if (!selection.length) return
-      handled()
-      return commands.remove()
-    }
-    if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && target.closest('.plan-table__body')) {
-      handled()
+      if (event.altKey) return commands.shift(up ? -1 : 1)
       const indices = selectedIndices(plan, selection)
-      const from = indices.length ? (event.key === 'ArrowUp' ? indices[0] : indices[indices.length - 1]) : -1
-      const next = Math.min(plan.exits.length - 1, Math.max(0, event.key === 'ArrowUp' ? from - 1 : from + 1))
-      setSelection([plan.exits[next].id])
+      const next = !indices.length ? (up ? plan.exits.length - 1 : 0) : up ? indices[0] - 1 : indices[indices.length - 1] + 1
+      const exit = plan.exits[Math.min(plan.exits.length - 1, Math.max(0, next))]
+      if (exit) setSelection([exit.id])
+    } else if (!event.altKey && (event.key === 'Delete' || event.key === 'Backspace') && selection.length) {
+      handled()
+      commands.remove()
     }
   }
+  const latest = useRef({ onKey, start })
+  latest.current = { onKey, start }
+  // On the window, before the app's own shortcuts: the keys work wherever the focus is in the dialog, also on nothing
+  // (after a click on the trainer's text).
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => latest.current.onKey(event)
+    window.addEventListener('keydown', listener, true)
+    return () => window.removeEventListener('keydown', listener, true)
+  }, [])
 
   const onSplitterDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.preventDefault()
-    const pane = (event.currentTarget.previousElementSibling as HTMLElement | null)?.getBoundingClientRect().width ?? 400
-    const total = splitRef.current?.getBoundingClientRect().width ?? 1200
     const startX = event.clientX
-    const move = (moveEvent: PointerEvent) => {
-      const max = Math.max(280, Math.min(620, total - 600))
-      setSourceWidth(Math.round(Math.min(max, Math.max(280, pane + moveEvent.clientX - startX))))
-    }
+    const move = (moveEvent: PointerEvent) => setSourceWidth(Math.min(widest, Math.max(SOURCE_MIN, width + moveEvent.clientX - startX)))
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
       document.body.classList.remove('is-resizing-columns')
     }
     document.body.classList.add('is-resizing-columns')
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => !open && done()}
-      icon={
-        running ? (
-          <EditIcon className="plan-review__icon" style={{ color: 'var(--info)' }} />
-        ) : valid ? (
-          <SuccessFilledIcon className="plan-review__icon" style={{ color: 'var(--success)' }} />
-        ) : (
-          <WarningFilledIcon className="plan-review__icon" style={{ color: 'var(--warning)' }} />
-        )
-      }
-      title={running ? t('Training Schedule') : valid ? t('Schedule Recognized') : t('No Exits in the Schedule')}
-      description={
-        <span className="plan-review__summary-text">
-          {running
-            ? t("The training is running: changes apply right away, to the current break too. Exits already done and the current one can't be removed or moved.")
-            : summary(plan, lines)}
-        </span>
-      }
-      width={1440}
-      height={1000}
-      bodyClassName="plan-review"
-      footer={<Footer plan={plan} valid={valid} running={running} onStart={start} onDone={done} />}
-    >
-      <div className="plan-review__split" ref={splitRef} onKeyDown={onKeyDown}>
-        {hasSource && (
-          <>
-            <PlanSourcePane
-              lines={lines}
+    <Dialog open bare onOpenChange={(open) => !open && onDone()} title={running ? t('Training Schedule') : plan.title} width={wide && link.hasText ? 1220 : 900} height={760}>
+      <div className="plan-review" ref={rootRef}>
+        <header className="plan-head">
+          {link.hasText && (
+            <Tooltip content={showsSource ? t('Hide Trainer’s Text') : t('Show Trainer’s Text')}>
+              <Button
+                variant="subtle"
+                iconOnly
+                icon={showsSource ? <SourcePaneFilledIcon /> : <SourcePaneIcon />}
+                aria-label={showsSource ? t('Hide Trainer’s Text') : t('Show Trainer’s Text')}
+                aria-pressed={showsSource}
+                onClick={toggleSource}
+              />
+            </Tooltip>
+          )}
+          {!valid && (
+            <Tooltip content={t('No Exits in the Schedule')}>
+              <WarningFilledIcon className="plan-head__warning" aria-label={t('No Exits in the Schedule')} />
+            </Tooltip>
+          )}
+          <input
+            className="plan-head__title"
+            value={plan.title}
+            placeholder={t('Training')}
+            aria-label={t('Name')}
+            spellCheck={false}
+            onChange={(event) => setPlan((current) => ({ ...current, title: event.target.value }))}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) event.currentTarget.blur()
+            }}
+          />
+          {!running && (
+            <Tooltip content={t('Close')}>
+              <Button variant="subtle" iconOnly className="dialog__close" icon={<CloseIcon />} aria-label={t('Close')} onClick={onDone} />
+            </Tooltip>
+          )}
+        </header>
+        <div className="plan-review__split" ref={panesRef}>
+          {link.hasText && (
+            <section
+              className={'plan-source' + (source ? '' : ' is-folded')}
+              style={{ width: width + 1, marginLeft: source ? 0 : -(width + 1) }}
+              aria-label={t('Trainer’s Text')}
+              aria-hidden={!source}
+            >
+              <TrainerTextView
+                className="plan-source__text"
+                plan={plan}
+                lit={new Set(selection)}
+                dimmed={NONE}
+                focusExit={plan.exits.find((exit) => selection.includes(exit.id))?.id ?? null}
+                pointed={pointer}
+                onPoint={setPointer}
+                onSelectExit={(id) => setSelection([id])}
+              />
+              <div className="plan-splitter" role="separator" aria-orientation="vertical" onPointerDown={onSplitterDown} />
+            </section>
+          )}
+          <section className="plan-editor">
+            <PlanForm plan={plan} setPlan={setPlan} pointer={pointer} onPoint={point} />
+            {plan.commonEarlyEntries.length > 0 && <CommonEntriesBar plan={plan} setPlan={setPlan} pointer={pointer} onPoint={point} />}
+            <PlanExitTable
               plan={plan}
-              lineOfExit={lineOfExit}
+              setPlan={setPlan}
+              link={link}
+              fixedCount={fixed}
               selection={selection}
-              focus={focus.lines}
-              onSelect={(id) => setSelection([id])}
-              width={sourceWidth}
+              setSelection={setSelection}
+              pointer={pointer}
+              onPoint={point}
+              commands={commands}
             />
-            <div className="plan-splitter" role="separator" aria-orientation="vertical" onPointerDown={onSplitterDown} />
-          </>
-        )}
-        <section className="plan-editor">
-          <PlanForm plan={plan} setPlan={setPlan} />
-          <PlanRuleChips plan={plan} lines={lines} focused={focus.key} onFocus={(key, ids) => setFocus({ key, lines: ids })} />
-          {plan.commonEarlyEntries.length > 0 && <CommonEntriesBar plan={plan} setPlan={setPlan} lines={lines} picking={picking} setPicking={setPicking} />}
-          <PlanExitTable plan={plan} setPlan={setPlan} selection={selection} setSelection={setSelection} lineOfExit={hasSource ? lineOfExit : null} commands={commands} />
-          <ExitInspector plan={plan} setPlan={setPlan} selection={selection} lines={lines} lineOfExit={hasSource ? lineOfExit : null} />
-        </section>
+            {selection.length === 1 && <ExitInspector plan={plan} setPlan={setPlan} exitId={selection[0]} />}
+          </section>
+        </div>
+        <footer className="dialog__footer plan-review__footer">
+          {running ? (
+            <>
+              <Tooltip content={t('Close without changes · Esc')} side="top">
+                <Button onClick={onDone}>{t('Cancel|verb')}</Button>
+              </Tooltip>
+              <Button variant="primary" icon={<CheckIcon />} shortcut="Ctrl+Enter" disabled={!valid} onClick={start}>
+                {t('Save')}
+              </Button>
+            </>
+          ) : (
+            <PendingButtons valid={valid} onStart={start} onDone={onDone} />
+          )}
+        </footer>
       </div>
     </Dialog>
   )
 }
 
-/// «8 выходов, 4 триггера, условия раннего входа у выходов 4, 6 и 8, правило фальстарта и 5 заметок. Проверьте…».
-function summary(plan: TrainingPlan, lines: PlanTextLine[]): string {
-  if (plan.rawText === '') {
-    return t('%@. Check the durations and breaks before you start.', PlanFormat.exits(plan.exits.length))
-  }
-  const parts = [PlanFormat.exits(lines.filter(PlanLine.isExit).length)]
-  const breaks = lines.filter(PlanLine.isBreak).length
-  if (breaks > 0) parts.push(PlanFormat.breaks(breaks))
-  const triggers = plan.exits.reduce((sum, exit) => sum + exit.triggers.length, 0)
-  if (triggers > 0) parts.push(PlanFormat.triggers(triggers))
-  const early = plan.exits.filter((exit) => TrainingPlan.earlyEntries(plan, exit).length > 0)
-  if (early.length > 0 && early.length === plan.exits.length) parts.push(t('coming back early on every exit'))
-  else if (early.length === 1) parts.push(t('coming back early on exit %lld', early[0].number))
-  else if (early.length > 1) parts.push(t('coming back early on exits %@', PlanFormat.list(early.map((exit) => String(exit.number)))))
-  if (lines.some((line) => line.kind.kind === 'doNotEnter')) parts.push(t('the “don’t come in” rule'))
-  if (lines.some((line) => line.kind.kind === 'rule')) parts.push(t('false start rule'))
-  const notes = lines.filter((line) => line.kind.kind === 'note').length
-  if (notes > 0) parts.push(PlanFormat.notes(notes))
-  return t('%@. Check them and fix anything that was read wrong.', PlanFormat.capitalizedFirst(PlanFormat.list(parts)))
+const NONE: ReadonlySet<string> = new Set()
+
+/// Ctrl+letter, in the Russian layout too.
+function isLetter(event: KeyboardEvent, letter: string): boolean {
+  const key = event.key.toLowerCase()
+  return /^[ -~]$/.test(key) ? key === letter : event.code === `Key${letter.toUpperCase()}`
 }
 
-// MARK: - Title, date, trainers, the common break
-
-function PlanForm({ plan, setPlan }: { plan: TrainingPlan; setPlan: (next: TrainingPlan | ((current: TrainingPlan) => TrainingPlan)) => void }) {
-  const own = ownBreaks(plan)
-  const resetHelp = own.length
-    ? t('Remove own breaks: %@', own.map((exit) => t('after #%lld — %@', exit.number, DurationText.short(exit.breakAfter ?? 0))).join(', '))
-    : t('All exits use the default break')
-  return (
-    <div className="plan-form">
-      <label className="plan-form__label" htmlFor="plan-title">
-        {t('Title:')}
-      </label>
-      <input id="plan-title" className="input" value={plan.title} placeholder={t('Training')} onChange={(event) => setPlan((current) => ({ ...current, title: event.target.value }))} />
-      <label className="plan-form__label" htmlFor="plan-date">
-        {t('Date:')}
-      </label>
-      <DateField id="plan-date" value={plan.date} onChange={(date) => setPlan((current) => ({ ...current, date }))} />
-      <label className="plan-form__label" htmlFor="plan-trainers">
-        {t('Trainers:')}
-      </label>
-      <input id="plan-trainers" className="input" value={plan.trainers} placeholder={t('Who’s training')} onChange={(event) => setPlan((current) => ({ ...current, trainers: event.target.value }))} />
-      <span className="plan-form__label">{t('Break:')}</span>
-      <div className="row plan-form__breaks">
-        <DurationPopover
-          value={plan.defaultBreak}
-          onChange={(value) => {
-            if (value !== null) setPlan((current) => setDefaultBreak(current, value))
-          }}
-          title={t('Break Between Exits')}
-          presets={PlanFormat.breakPresets}
-          tint="break"
-          tooltip={t('Break between exits — for every exit except those with their own break')}
-        >
-          <button type="button" className="btn plan-form__break tabular">
-            {DurationText.short(plan.defaultBreak)}
-            <ChevronDownIcon className="plan-form__chevron" />
-          </button>
-        </DurationPopover>
-        <Tooltip content={resetHelp}>
-          <span className="plan-form__reset">
-            <Button disabled={!own.length} onClick={() => setPlan(resetOwnBreaks)}>
-              {t('Use %@ Everywhere', DurationText.short(plan.defaultBreak))}
-            </Button>
-          </span>
-        </Tooltip>
-      </div>
-    </div>
-  )
-}
-
-/// The schedule's date in the app's format («04.10.2026»); the system date picker opens on click.
-function DateField({ id, value, onChange }: { id: string; value: number | null; onChange: (date: number) => void }) {
-  const input = useRef<HTMLInputElement>(null)
-  return (
-    <div className="plan-form__date">
-      <input
-        ref={input}
-        type="date"
-        className="plan-form__date-input"
-        tabIndex={-1}
-        aria-hidden
-        value={dateInputValue(value)}
-        onChange={(event) => {
-          const date = dateFromInput(event.target.value)
-          if (date !== null) onChange(date)
-        }}
-      />
-      <button
-        id={id}
-        type="button"
-        className="btn plan-form__date-button tabular"
-        onClick={() => {
-          try {
-            input.current?.showPicker()
-          } catch {
-            input.current?.focus()
-          }
-        }}
-      >
-        <span className="grow" style={{ textAlign: 'left' }}>
-          {TrainingPlan.formatDate(value ?? Date.now())}
-        </span>
-        <CalendarIcon />
-      </button>
-    </div>
-  )
-}
-
-// MARK: - Footer
-
-function Footer({ plan, valid, running, onStart, onDone }: { plan: TrainingPlan; valid: boolean; running: boolean; onStart: () => void; onDone: () => void }) {
-  return (
-    <>
-      <div className="plan-summary">
-        <div className="plan-summary__line tabular">
-          <span className="plan-summary__main">
-            {PlanFormat.exits(plan.exits.length)} · {PlanFormat.estimate(plan)}
-          </span>
-          {valid && (
-            <span className="muted ellipsis">
-              {t('outside %@, breaks %@', DurationText.short(PlanFormat.exitsTotal(plan)), DurationText.short(PlanFormat.breaksTotal(plan)))}
-            </span>
-          )}
-        </div>
-        <PlanMiniBar plan={plan} />
-      </div>
-      <span className="spacer" />
-      {running ? (
-        <>
-          <Tooltip content={t('Close without changes · Esc')}>
-            <Button onClick={onDone}>{t('Cancel|verb')}</Button>
-          </Tooltip>
-          <Button variant="primary" icon={<CheckIcon />} shortcut="Ctrl+Enter" disabled={!valid} onClick={onStart}>
-            {t('Save')}
-          </Button>
-        </>
-      ) : (
-        <PendingButtons valid={valid} onStart={onStart} onDone={onDone} />
-      )}
-    </>
-  )
-}
-
+/// Whether the training is recorded is the box's; the button only starts it, as on the Mac. The plan's numbers are the
+/// rows' and the card's on the training page: none here.
 function PendingButtons({ valid, onStart, onDone }: { valid: boolean; onStart: () => void; onDone: () => void }) {
   const app = useApp()
   return (
     <>
       {isConfigured(app.settings) && (
-        <Tooltip content={t('Record the camera during the training')}>
-          <span className="plan-summary__record">
+        <Tooltip content={t('Record the camera during the training')} side="top">
+          <span className="plan-review__record">
             <Checkbox checked={app.settings.autoRecord} onChange={(autoRecord) => void call('settings.update', { autoRecord })}>
               {t('Record video')}
             </Checkbox>
           </span>
         </Tooltip>
       )}
-      <Tooltip content={t('Keep the schedule in the main window and adjust it on the timeline · Esc')}>
+      <Tooltip content={t('Keep the schedule in the main window and adjust it on the timeline · Esc')} side="top">
         <Button onClick={onDone}>{t('Done')}</Button>
       </Tooltip>
       <Button variant="primary" icon={<PlayFilledIcon />} shortcut="Ctrl+Enter" disabled={!valid} onClick={onStart}>

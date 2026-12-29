@@ -4,6 +4,7 @@
 import { t } from '@shared/i18n'
 import { deepEqual } from '@core/codable'
 import { PlannedExit, TrainingPlan } from '@core/models'
+import type { PlanPointer } from './trainerText'
 
 export type BlockKind = 'exit' | 'pause'
 
@@ -15,6 +16,7 @@ export interface BlockEdge {
 
 export interface PlanBlock {
   edge: BlockEdge
+  exitId: string
   /// Seconds from the start of the training.
   start: number
   duration: number
@@ -35,6 +37,17 @@ export const edgeKey = (edge: BlockEdge) => `${edge.kind}:${edge.index}`
 export const sameEdge = (a: BlockEdge | null | undefined, b: BlockEdge | null | undefined) =>
   !!a && !!b && a.index === b.index && a.kind === b.kind
 
+/// What the pointer is over when it is over the block: its lines light in the trainer's text.
+export const blockPointer = (block: PlanBlock): PlanPointer => ({ kind: block.edge.kind === 'exit' ? 'exit' : 'breakAfter', id: block.exitId })
+
+/// The block's lines are under the pointer in the trainer's text (a common break: «Все перерывы…»).
+export function isPointed(block: PlanBlock, pointer: PlanPointer | null): boolean {
+  if (pointer === null) return false
+  if (pointer.kind === 'commonBreak') return block.edge.kind === 'pause' && !block.own
+  const own = blockPointer(block)
+  return 'id' in pointer && 'id' in own && pointer.kind === own.kind && pointer.id === own.id
+}
+
 export const blockEnd = (block: PlanBlock) => block.start + block.duration
 /// The exit's time is the trainer's when both its length and its marks are.
 export const blockChanged = (block: PlanBlock) =>
@@ -50,6 +63,7 @@ export function planBlocks(plan: TrainingPlan, original: TrainingPlan | null): P
     const source = original ? original.exits.findIndex((item) => item.id === exit.id) : -1
     result.push({
       edge: { index, kind: 'exit' },
+      exitId: exit.id,
       start: time,
       duration: exit.duration,
       original: source >= 0 ? original!.exits[source].duration : null,
@@ -64,6 +78,7 @@ export function planBlocks(plan: TrainingPlan, original: TrainingPlan | null): P
       const pause = TrainingPlan.breakAfter(plan, index)
       result.push({
         edge: { index, kind: 'pause' },
+        exitId: exit.id,
         start: time,
         duration: pause,
         original: source >= 0 ? TrainingPlan.breakAfter(original!, source) : null,
@@ -151,8 +166,8 @@ export function withOriginalBlock(plan: TrainingPlan, original: TrainingPlan | n
 export const Timeline = {
   /// Left padding of the lanes inside the scrolled area.
   inset: 12,
-  /// Room after the plan for the finish flag and its time.
-  trailingRoom: 72,
+  /// Room after the plan for the finish flag and its time, «2 ч 4 мин 25 с».
+  trailingRoom: 116,
   zoomSteps: [1, 1.5, 2, 3, 4, 6, 8, 12] as readonly number[],
   maxZoom: 12,
   /// Drag step with Shift (and of the arrow keys); a plain drag goes by the second.
@@ -172,9 +187,9 @@ export const Timeline = {
     return Math.max(width, Timeline.inset + Math.max(span, total) * pps + Timeline.trailingRoom)
   },
 
-  /// Ruler labels at least ~64 px apart.
+  /// Ruler labels at least ~64 px apart, up to one an hour (several exits of «1 час - 2 часа»).
   labelStep(pps: number): number {
-    return [10, 15, 30, 60, 120, 300, 600, 900].find((step) => step * pps >= 64) ?? 900
+    return [10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].find((step) => step * pps >= 64) ?? 3600
   },
 
   minorStep(pps: number, label: number): number {
