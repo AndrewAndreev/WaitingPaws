@@ -1,9 +1,9 @@
 # Waiting Paws Privacy Policy
 
-Effective December 3, 2026.
+Effective December 29, 2026.
 
 ## In short
-There is no Waiting Paws account, and no ads, analytics or tracking. The developer does not collect, receive or sell any of your data. Everything the app works with stays on your devices; what briefly leaves them to connect your iPhone and Mac away from home is described under "iPhone and computer".
+There is no Waiting Paws account, and no ads, analytics or tracking. The developer does not collect, receive or sell any of your data. Everything the app works with stays on your devices; what briefly leaves them to connect your iPhone and Mac away from home is described under "iPhone and computer", and the live stream you can start yourself under "Live stream to Telegram".
 
 ## What stays on your device
 Settings, training schedules, training logs, video recordings and the app's diagnostic log are stored only on your device: in the app's storage on iPhone and Mac, in the Documents\Waiting Paws and %APPDATA%\Waiting Paws folders on Windows. Device backups (iCloud, Time Machine and others) may include them; iPhone backups leave out the diagnostic log. You can delete trainings and videos in History at any time.
@@ -32,6 +32,9 @@ Away from home, an iPhone linked with a Mac connects to it directly over the int
 To get through the routers of both networks, each device asks the public STUN servers stun.cloudflare.com and stun.l.google.com for its address as the internet sees it; they see that address and nothing else. While the Mac accepts linked iPhones, it asks them every 25 seconds, which keeps its way in through your router open. For half an hour after an iPhone leaves the home network, the Mac also sends packets without any data to the internet address the iPhone last used, so that your router lets it back in.
 
 When the iPhone can't reach the Mac otherwise, it leaves a connection request in the app's public database in iCloud, Apple's service, and the Mac leaves its reply there; both devices need to be signed in to iCloud for this. A request and a reply hold the devices' internet addresses and one-time connection keys, encrypted with the key of your paired devices: Apple and the developer can see that such entries exist, but can't read them. Each device deletes its own entries once they have served: the request when the reply arrives or the iPhone stops waiting, the reply a minute after it was left; one left behind when the app closed is deleted the next time it opens. iCloud is covered by Apple's privacy policy.
+
+## Live stream to Telegram
+On the Mac you can stream the camera to your own Telegram channel or group. Nothing is streamed until you paste the server address and the stream key from Telegram and start the stream, on the Mac or from a linked iPhone. While it runs, the Mac sends the camera's picture, and its sound unless you turn it off, to that address; Telegram delivers it to whoever can watch the channel, and Telegram's own privacy policy applies. With the rtmps:// address Telegram gives, the connection is encrypted. The stream key is kept in the Mac's Keychain; you can remove it in Settings → Live Stream. The developer receives none of this.
 
 ## Photos
 With your permission, the app adds training videos to your Photos library. It can only add videos and cannot read your photos.

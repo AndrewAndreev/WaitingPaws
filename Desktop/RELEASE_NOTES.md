@@ -1,6 +1,23 @@
 **Waiting Paws for Windows** — the training console of the Mac app as a Windows desktop app.
 
-**New in 1.7.26**
+**New in 1.7.27**
+
+* The training, the schedule check and the history are redrawn after the current Mac app: fewer numbers at once, one
+  big timer, the trainer's text with the current exit marked and its times and triggers in colour.
+* Before the start there is one button to paste the schedule; the pointer over a line of the trainer's text lights
+  its block on the timeline and the other way round. The panel's edge can be dragged, and «Camera Only»
+  (Ctrl+Shift+F) gives the picture the whole page.
+* The schedule check is one table with one line per exit; the rarer settings open for the exit you select.
+* The history has the exits, the longest one, a player and the log with what was marked during an exit.
+* A pan/tilt Xiaomi camera turns from the app: «Turn» in the title bar, then the arrows on the picture or the keyboard.
+* «False Start» can be taken back: «Cancel» right after it, Ctrl+Z through the whole break. «Finish» asks first.
+* Several iPhones on one computer: one marks the exits, the others watch; the main one keeps its role when its link
+  drops («Make Main» in the title bar swaps them).
+* Logs of trainings recorded on a Mac keep the marks («lay down at 0:20») when opened here.
+* The live stream to Telegram and the iPhone link away from home of the Mac app are not in the Windows app; the second
+  camera is still only to look at.
+
+**In 1.7.26**
 
 * An exit of several times («4 выход - 50мин - 1ч 10мин - 1ч 30мин») is the last time with marks at the others: the
   big number counts up from the start of the exit, the line has a tick at each time and the rest is hatched pink.

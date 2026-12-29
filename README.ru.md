@@ -138,7 +138,7 @@ Windows 10 или 11, 64-бит. Приложение пока не подпис
 
 ### iPhone и Mac
 
-**Скоро в App Store**: одно приложение для iPhone (iOS 17 и новее) и Mac (macOS 26 и новее).
+**Скоро в App Store**: одно приложение для iPhone (iOS 17 и новее) и Mac (macOS 14 и новее).
 
 А пока его можно собрать из исходников в Xcode, см. [DEVELOPMENT.md](DEVELOPMENT.md).
 

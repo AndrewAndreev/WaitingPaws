@@ -139,7 +139,7 @@ your PC": choose **More info → Run anyway**.
 
 ### iPhone and Mac
 
-**Coming soon to the App Store**: one app for iPhone (iOS 17 or later) and Mac (macOS 26 or later).
+**Coming soon to the App Store**: one app for iPhone (iOS 17 or later) and Mac (macOS 14 or later).
 
 Until then you can build it from source with Xcode, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
