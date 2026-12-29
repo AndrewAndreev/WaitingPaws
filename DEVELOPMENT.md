@@ -17,6 +17,7 @@ App/Sources                      — общий SwiftUI-код для обеих
   Views/Onboarding               — приветствие → вход в Xiaomi → камера (iPhone; на Mac — Mac/Onboarding)
   Views/History, Views/Settings
   Views/Camera/CameraStreamView  — WKWebView с плеером go2rtc
+  Mac/Shared/MacCompat.swift     — замены для macOS 14–15 (интерфейс рисуется под macOS 26: стекло, тулбар, прокрутка)
   Go2RTC/EmbeddedGo2RTC.swift    — запуск встроенного go2rtc (конфиг, статус)
 GoMobile/                        — Go-обёртка go2rtc и build.sh для сборки xcframework (desktop/ — go2rtc.exe для Windows)
 Desktop/                         — версия для Windows (Electron + React, ядро портировано на TypeScript)
@@ -98,6 +99,15 @@ Mac собирают схемой `WaitingPaws-macOS-Direct`: в ней те ж�
 собственные строки — в `Desktop/src/shared/strings/*.ru.json`). Текст, который по-русски пишется так же («REC»,
 «go2rtc %@»), переводится сам в себя; ключам без букв («%@», «—») запись не нужна. Строки `Info.plist` по-русски —
 `App/Resources/InfoPlist.xcstrings`.
+
+### Старые macOS
+
+Минимум — macOS 14 (`deploymentTarget` в `project.yml`): самая старая, которую Apple ещё обновляла в декабре 2026. Всё
+новее macOS 14 идёт через `MacCompat.swift`: на новой системе — ровно её API, на старой — ближайшая замена. Собирается
+ещё не значит работает: подготовка видео под `#if os(iOS)` на macOS 14 молча ничего не делала, и видно это было только
+на живой системе. Перед выпуском, где менялся Mac-код, — запуск в виртуалке (например, `tart` с образом Sonoma): плеер
+с `-playerMode mse`, запись и её подготовка, все окна. Копия без подписи там падает на CloudKit; подпись Developer ID с
+профилем и правами выпущенного приложения достаточна.
 
 ### Перед публикацией
 

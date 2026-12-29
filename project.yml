@@ -18,7 +18,9 @@ packages:
   # Updates of the direct-download Mac app (WaitingPaws-macOS-Direct only).
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
-    from: 2.10.1
+    # Exactly this one: a release build resolves packages afresh, and a new Sparkle would go out untested (its
+    # generate_appcast also asks for the update key again). Raise it on its own, with an update tried end to end.
+    exactVersion: 2.10.1
 
 settings:
   base:

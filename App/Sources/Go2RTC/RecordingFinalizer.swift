@@ -324,7 +324,8 @@ enum RecordingFinalizer {
         return range.duration.seconds > 0
     }
 
-    /// `export(to:as:)` where the system has it (iOS 18, macOS 15), the old completion-style export before.
+    /// `export(to:as:)` where the system has it (iOS 18, macOS 15), the old completion-style export before (iOS 17,
+    /// macOS 14).
     private static func export(_ session: AVAssetExportSession, to output: URL, progress: ProgressHandler? = nil) async throws {
         nonisolated(unsafe) let session = session
         if #available(iOS 18, macOS 15, *) {
@@ -338,7 +339,6 @@ enum RecordingFinalizer {
                 throw FinalizeError.failed(exporting.isCancelled ? String(localized: "the export stalled") : error.localizedDescription)
             }
         } else {
-            #if os(iOS)
             let watcher = Task.detached { await watch(session, progress) { session.cancelExport() } }
             defer { watcher.cancel() }
             session.outputURL = output
@@ -348,7 +348,6 @@ enum RecordingFinalizer {
                 try? FileManager.default.removeItem(at: output)
                 throw FinalizeError.failed(session.error?.localizedDescription ?? String(localized: "the export didn’t finish"))
             }
-            #endif
         }
     }
 

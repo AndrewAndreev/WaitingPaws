@@ -414,6 +414,13 @@ struct CameraWebView {
           #still { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: \(fit); pointer-events: none; }
         </style>
         </head><body>
+        <script>
+          // What stops the page's own script (a WebKit that lacks something it uses, a server without `video-rtc.js`)
+          // goes to the app log: from outside it only looks like «Подключаемся к камере…» for good.
+          const reportError = (text) => { try { window.webkit.messageHandlers.log.postMessage('page error: ' + text); } catch (e) {} };
+          window.addEventListener('error', (e) => reportError((e.message || 'load ' + (e.target && e.target.src)) + (e.lineno ? ' at line ' + e.lineno : '')), true);
+          window.addEventListener('unhandledrejection', (e) => reportError(String(e.reason)));
+        </script>
         <script type="module">
           import { VideoRTC } from './video-rtc.js';
           // The app may already have toggled the sound while the page was loading.
