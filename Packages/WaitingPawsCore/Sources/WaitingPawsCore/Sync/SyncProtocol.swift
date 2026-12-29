@@ -314,11 +314,14 @@ public enum SyncMessage: Codable, Equatable {
     /// Either way: an offer or answer of the direct link (`SyncP2PSignal`). Only to a side that lists
     /// `SyncFeature.p2p`: an older build fails to decode it and closes the link.
     case p2p(SyncP2PSignal)
+    /// iPhone → Mac: «Отключиться» was pressed there, so it is not a drop: the main iPhone gives its role away
+    /// (`SyncRoles`). Only to a host that lists `SyncFeature.leaving`.
+    case leaving
 
     /// Messages that only ever travel sealed.
     public var needsSealing: Bool {
         switch self {
-        case .welcome, .state, .command, .p2p: return true
+        case .welcome, .state, .command, .p2p, .leaving: return true
         default: return false
         }
     }

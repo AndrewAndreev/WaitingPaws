@@ -408,10 +408,26 @@ final class SyncClient {
 
     /// "Отключиться": stop mirroring and don't reconnect on our own.
     func disconnect() {
-        if let id = host?.id ?? reconnecting?.id { onStopped?(id) }
+        let id = host?.id ?? reconnecting?.id
         autoReconnectID = nil
         legacyAutoReconnectName = nil
-        channel?.cancel()
+        if case .connected = status, hostFeatures.contains(SyncFeature.leaving), let channel {
+            // The host tells this from a drop by the message: the main iPhone's role goes to the next one at once.
+            channel.onMessage = nil
+            channel.onStateChange = nil
+            channel.send(.leaving)
+            // Over the direct link the message needs that link for a moment longer.
+            let direct = route == .direct
+            if !direct, let id { onStopped?(id) }
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(300))
+                channel.cancel()
+                if direct, let self, let id, self.host?.id != id { self.onStopped?(id) }
+            }
+        } else {
+            channel?.cancel()
+            if let id { onStopped?(id) }
+        }
         channel = nil
         reset(to: .idle)
     }
@@ -558,7 +574,7 @@ final class SyncClient {
         case .p2p(let signal):
             guard case .connected(let device) = status else { return }
             onP2PSignal?(signal, device.id)
-        case .hello, .proof, .sealed, .command:
+        case .hello, .proof, .sealed, .command, .leaving:
             break
         }
     }

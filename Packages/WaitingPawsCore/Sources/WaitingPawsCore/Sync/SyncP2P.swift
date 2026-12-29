@@ -15,6 +15,8 @@ public enum SyncFeature {
     /// watch. A Mac names a main iPhone only while every linked iPhone lists this (an older one would not know it
     /// only watches, and its presses would vanish).
     public static let roles = "roles"
+    /// The host understands `SyncMessage.leaving`.
+    public static let leaving = "leaving"
 }
 
 /// One signal of a direct link, passed through untouched: the Go side writes and reads `payload`.

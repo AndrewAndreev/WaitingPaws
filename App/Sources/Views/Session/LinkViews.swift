@@ -157,6 +157,11 @@ struct MacLinkedPhones: View {
                     }
                 }
             }
+            if let away = host.awayController {
+                Text("\(away.name) is the main iPhone and is offline. It marks the exits again once it is back.")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(host.controllerID == nil
                  ? String(localized: "Every iPhone here can mark the exits (one of them is from an older Waiting Paws).")
                  : String(localized: "One iPhone marks the exits; the others see the camera and the timer. A new iPhone joins view-only."))

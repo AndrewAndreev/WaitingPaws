@@ -42,11 +42,15 @@ final class SyncHost {
     /// The iPhones connected right now (one entry per device), sorted by name.
     private(set) var connectedDevices: [SyncDevice] = []
     private(set) var pairedDevices: [PairedDevice] = []
-    /// With several iPhones linked (all knowing `SyncFeature.roles`): the one that runs the training; the others only
-    /// watch, and their commands are ignored. Nil with one iPhone (or an older one among them): every iPhone may.
-    private(set) var controllerID: String?
-    /// The iPhone chosen to run the training («Сделать основным»), or the earliest one; it stays while it is linked.
-    @ObservationIgnored private var preferredControllerID: String?
+    /// Which iPhone runs the training while several are linked; it stays the main one through a drop (`SyncRoles`).
+    private var roles = SyncRoles()
+    /// The main iPhone; the others only watch, and their commands are ignored. Nil while every iPhone may.
+    var controllerID: String? { roles.controllerID }
+    /// The main iPhone while its link is down and the others wait for it.
+    var awayController: SyncDevice? {
+        guard roles.isMainAway, let id = roles.controllerID else { return nil }
+        return pairedDevices.first { $0.deviceID == id }?.device
+    }
     private(set) var isRunning = false
     private(set) var lastError: String?
 
@@ -255,6 +259,7 @@ final class SyncHost {
 
     func forget(_ device: PairedDevice) {
         onForget?(device.deviceID)
+        roles.leave(device.deviceID)
         pairedDevices.removeAll { $0.deviceID == device.deviceID }
         savePairings()
         for (id, client) in clients where client.hello?.deviceID == device.deviceID { drop(id) }
@@ -376,6 +381,11 @@ final class SyncHost {
         case .p2p(let signal):
             guard client.approved, let hello = client.hello else { return }
             onP2PSignal?(signal, hello.deviceID)
+        case .leaving:
+            guard client.approved, let hello = client.hello else { return }
+            print("[sync] \(hello.deviceName) left")
+            roles.leave(hello.deviceID)
+            drop(id)
         case .challenge, .pending, .rejected, .sealed, .welcome, .state:
             break
         }
@@ -427,23 +437,31 @@ final class SyncHost {
         connectedDevices = clients.values.filter(\.approved).compactMap { $0.hello?.device }
             .filter { seen.insert($0.id).inserted }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        // Who runs the training: the chosen iPhone while it is linked, else the one linked longest.
+        updateRoles(trainingRuns: stateProvider?().session != nil)
+    }
+
+    /// Who runs the training, after a change of the links and on every tick (the role of an iPhone that stays away
+    /// runs out by itself).
+    private func updateRoles(trainingRuns: Bool) {
         let linked = clients.values.filter(\.approved).sorted { ($0.approvedAt ?? .distantPast) < ($1.approvedAt ?? .distantPast) }
-        let ids = linked.compactMap { $0.hello?.deviceID }
-        if preferredControllerID.map({ !ids.contains($0) }) ?? true { preferredControllerID = ids.first }
-        let everyoneKnows = linked.allSatisfy { $0.hello?.features?.contains(SyncFeature.roles) == true }
-        let controller = Set(ids).count > 1 && everyoneKnows ? preferredControllerID : nil
-        if controller != controllerID {
-            controllerID = controller
-            if let controller, let name = linked.first(where: { $0.hello?.deviceID == controller })?.hello?.deviceName {
-                print("[sync] \(name) runs the training; the other iPhones only watch")
-            }
+            .compactMap(\.hello)
+        var updated = roles
+        updated.update(linked: linked.map { SyncRoles.Linked(id: $0.deviceID, knowsRoles: $0.features?.contains(SyncFeature.roles) == true) },
+                       trainingRuns: trainingRuns)
+        guard updated != roles else { return }
+        let before = roles
+        roles = updated
+        let name = pairedDevices.first { $0.deviceID == updated.mainID }?.name ?? "?"
+        if updated.isMainAway, !before.isMainAway {
+            print("[sync] \(name) is the main iPhone and is off the link; the others still only watch")
+        } else if let main = updated.controllerID, main != before.controllerID || before.isMainAway {
+            print("[sync] \(name) runs the training; the other iPhones only watch")
         }
     }
 
     /// «Сделать основным»: this iPhone runs the training from now on; the others only watch.
     func makeController(_ deviceID: String) {
-        preferredControllerID = deviceID
+        roles.choose(deviceID)
         updateConnected()
         broadcastIfChanged()
     }
@@ -456,6 +474,7 @@ final class SyncHost {
     /// Sends the state to every approved iPhone when it changed, and refreshes the Bonjour TXT record.
     func broadcastIfChanged() {
         guard var state = stateProvider?() else { return }
+        updateRoles(trainingRuns: state.session != nil)
         state.controllerID = controllerID
         settleName()
         let info = currentInfo(state)
@@ -510,7 +529,7 @@ final class SyncHost {
         return SyncWelcome(hostName: hostName, go2rtcPort: access.port, username: access.username,
                            password: access.password, addresses: Self.ipv4Addresses(), hostID: SyncIdentity.deviceID,
                            platform: SyncIdentity.platform.rawValue, model: SyncIdentity.model,
-                           features: [SyncFeature.p2p, SyncFeature.roles])
+                           features: [SyncFeature.p2p, SyncFeature.roles, SyncFeature.leaving])
     }
 
     /// LAN IPv4 addresses of this Mac (Wi-Fi / Ethernet), for the iPhone's go2rtc URL.
