@@ -103,6 +103,9 @@ final class AppModel {
     private var tickTask: Task<Void, Never>?
     private var awakeActivity: NSObjectProtocol?
     #if os(iOS)
+    /// What keeps the screen on: a training or a recording (`keepAwake`), a camera's live picture (`followCameraWatch`).
+    @ObservationIgnored private var awakeForWork = false { didSet { updateScreenSleep() } }
+    @ObservationIgnored private var awakeForCamera = false { didSet { updateScreenSleep() } }
     @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private var recordingCutByBackground = false
     /// Background time asked for while a stopped recording is joined and remuxed (`beginFinishingInBackground`).
@@ -2014,7 +2017,7 @@ final class AppModel {
 
     private func keepAwake(_ on: Bool) {
         #if os(iOS)
-        UIApplication.shared.isIdleTimerDisabled = on
+        awakeForWork = on
         #else
         if on, awakeActivity == nil {
             awakeActivity = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated],
@@ -2025,6 +2028,41 @@ final class AppModel {
         }
         #endif
     }
+
+    #if os(iOS)
+    /// The live camera on the main screen, as far as the screen's sleep goes.
+    struct CameraWatch: Equatable {
+        /// A camera's player is on screen: this iPhone's own camera or a linked Mac's.
+        var hasPlayer: Bool
+        /// The picture of one of the cameras moves.
+        var isPlaying: Bool
+        /// The app is in front: coming back starts the wait for the picture again.
+        var isActive: Bool
+    }
+
+    /// How long the screen stays on with a player but no picture (connecting, the camera dropped off the Wi-Fi).
+    private static let awakeWithoutPicture: Duration = .seconds(120)
+
+    /// Watching the camera keeps the screen on, as watching a video does, with or without a training. A camera that is
+    /// off for good doesn't: without a picture for `awakeWithoutPicture` the iPhone may lock as usual, until the
+    /// picture is back. Run as a task per `watch`: a change cancels the wait.
+    func followCameraWatch(_ watch: CameraWatch) async {
+        awakeForCamera = watch.hasPlayer
+        guard watch.hasPlayer, !watch.isPlaying else { return }
+        try? await Task.sleep(for: Self.awakeWithoutPicture)
+        if !Task.isCancelled { awakeForCamera = false }
+    }
+
+    /// The main screen is gone (back to the first-launch setup), its player with it.
+    func endCameraWatch() { awakeForCamera = false }
+
+    private func updateScreenSleep() {
+        let on = awakeForWork || awakeForCamera
+        guard UIApplication.shared.isIdleTimerDisabled != on else { return }
+        UIApplication.shared.isIdleTimerDisabled = on
+        print("[screen] \(CameraWebView.LogHandler.clock.string(from: Date())) \(on ? "stays on" : "may sleep") (training or recording: \(awakeForWork), camera: \(awakeForCamera))")
+    }
+    #endif
 }
 
 /// A video recorded without a training session: no plan and no log.

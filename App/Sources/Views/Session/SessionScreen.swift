@@ -162,6 +162,9 @@ struct SessionScreen: View {
         .background(Color.black.ignoresSafeArea())
         #if os(iOS)
         .modifier(LinkNoticeOverlay())
+        // The screen doesn't go to sleep over a live camera.
+        .task(id: cameraWatch) { await model.followCameraWatch(cameraWatch) }
+        .onDisappear { model.endCameraWatch() }
         #endif
         .task(id: model.settings.streamName) { await model.refreshXiaomiQuality() }
         .task(id: model.settings.secondStreamName) { await model.refreshSecondCameraSource() }
@@ -440,6 +443,15 @@ struct SessionScreen: View {
         if !model.isLinkedToMac, model.settings.connectionMode == .embedded, !model.embedded.status.isRunning { return false }
         return model.activeServer != nil && !model.activeStreamName.isEmpty
     }
+
+    #if os(iOS)
+    /// Both cameras count: the one not shown plays too. A status outlives its player, so only with one on screen.
+    private var cameraWatch: AppModel.CameraWatch {
+        let hasPlayer = showsStreamStatus && !hasNoCamera
+        let playing = firstStatus.phase == .playing || (model.hasSecondCamera && secondStatus.phase == .playing)
+        return .init(hasPlayer: hasPlayer, isPlaying: hasPlayer && playing, isActive: scenePhase == .active)
+    }
+    #endif
 
     @ViewBuilder
     private func clipOverlay(_ clipMode: Bool) -> some View {
